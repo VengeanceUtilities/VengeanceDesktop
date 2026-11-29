@@ -8,11 +8,11 @@
 
 **Hybrid Music Streaming, Realtime DSP Engine & Liquid Glass UI for Windows**
 
-[![Version](https://img.shields.io/badge/VERSION-1.0.0-purple?style=for-the-badge)](https://github.com/VengeanceUtilities/VengeanceDesktop/releases/latest)
+[![Version](https://img.shields.io/github/v/release/VengeanceUtilities/VengeanceDesktop?style=for-the-badge&label=VERSION&color=purple)](https://github.com/VengeanceUtilities/VengeanceDesktop/releases/latest)
 [![Platform](https://img.shields.io/badge/PLATFORM-WINDOWS%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/VengeanceUtilities/VengeanceDesktop/releases)
 [![Website](https://img.shields.io/badge/WEBSITE-vengeanceutilities.de-blue?style=for-the-badge)](https://vengeanceutilities.de)
 [![Instagram](https://img.shields.io/badge/INSTAGRAM-@upperechelon.dev-E4405F?style=for-the-badge&logo=instagram)](https://instagram.com/UpperEchelon.dev)
-[![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
 <br/>
 
@@ -75,7 +75,7 @@ No account or subscription required. No tracking or telemetry. Never.
 
 ---
 
-## What's Inside v1.0.0
+## What's inside
 
 ### Hybrid Streaming & Library Sync
 - **Multi-Platform Playback:** Stream seamlessly from YouTube Music, YouTube, SoundCloud, and local audio files (`MP3`, `FLAC`, `WAV`, `OPUS`, `M4A`, `OGG`) in one unified app.
@@ -92,6 +92,8 @@ No account or subscription required. No tracking or telemetry. Never.
 - **Click-Through Gaming HUD (`Ctrl+Shift+H`):** Focus-free floating overlay for borderless games with persistent saved position across restarts, hover playback controls, live progress bar, and BPM/Key badges.
 - **Moonlit Sky & Specular Glass:** GPU-composited volumetric clouds, twinkling stars, 3D specular hover cards, animated MP4/WebM video covers, and full Light/Dark + dynamic accent theming.
 - **Synced Lyrics & TV Karaoke:** Word-by-word and line-synced lyrics (LRCLIB, Genius, Musixmatch, KuGou, NetEase) with fullscreen karaoke mode.
+- **Smart Shuffle:** three-state shuffle (off → shuffle → smart) that weights picks by what you actually listen to.
+- **Adaptive performance:** renderer idles in the background (30 fps unfocused, paused when hidden), blur budget and `will-change` hygiene keep the glass UI cheap; `Ctrl+Shift+P` shows the live performance HUD.
 - **Discord Rich Presence & Customization:** Native Discord RPC with album art and timestamps, built-in Monaco CSS editor, plugin support, and live performance diagnostics (`Ctrl+Shift+D`).
 
 ---
@@ -99,12 +101,32 @@ No account or subscription required. No tracking or telemetry. Never.
 ## Installation
 
 1. Open the [Latest Release](https://github.com/VengeanceUtilities/VengeanceDesktop/releases/latest) page.
-2. Download the latest Windows installer (`Vengeance-Desktop-Setup-1.0.0.exe`) or portable archive.
-3. Run the installer and launch **Vengeance Desktop**.
-4. *(Optional)* On first launch, let the built-in setup fetch `yt-dlp` and `FFmpeg` for downloads and audio conversion.
+2. Download `vengeance-<version>-win-x64.exe` (≈ 104 MB).
+   Ignore `latest.yml` and the `.blockmap` — those are auto-updater metadata, not installers.
+3. Run it. Windows SmartScreen warns about an unknown publisher because the build is not
+   code-signed yet; [docs/install-windows.md](docs/install-windows.md) explains the
+   "More info → Run anyway" path and how to verify the SHA-256.
+4. *(Optional)* On first launch, let the built-in setup fetch `yt-dlp` and `FFmpeg` for
+   downloads and audio conversion.
 
----
+Installed copies update themselves through the built-in updater (GitHub releases channel).
+Every release note lists the SHA-256 of the installer it ships.
 
+## Build from source
+
+Requirements: Node.js 20+, npm, Windows 10/11.
+
+```bash
+git clone https://github.com/VengeanceUtilities/VengeanceDesktop.git
+cd VengeanceDesktop
+npm install
+npm start            # run in development
+npm run dist         # build the NSIS installer into dist/
+npm run verify:asar  # re-hash every file inside the packed archive
+```
+
+`npm run dist` verifies the generated `app.asar` and fails the build if a single file hash
+does not match — a corrupted archive otherwise only surfaces as a crash on the user's machine.
 ## Tech Stack
 
 - **Core:** Electron, Node.js, HTML5 / CSS3 / Vanilla JavaScript
@@ -116,7 +138,12 @@ No account or subscription required. No tracking or telemetry. Never.
 
 ## License
 
-**All Rights Reserved** — Copyright (c) 2026 VengeanceUtilities (UpperEchelon). See the `LICENSE` file for details.
+Vengeance Desktop is free software under the **GNU General Public License v3.0** — see
+[LICENSE](LICENSE). You can fork it, change it and redistribute it, as long as derivative
+works stay under the same license and their source stays available.
+
+The name **Vengeance** and the app icon are not covered by the license. If you ship a modified
+build, please give it a different name so users do not confuse it with this project.
 
 > Actively maintained and updated regularly. Found a bug or have a feature idea? Reach out on Discord or Instagram:
 >
