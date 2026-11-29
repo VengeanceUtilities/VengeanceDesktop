@@ -27,7 +27,9 @@ try {
   process.exit(1);
 }
 
-const bodyStart = 16 + headerSize + 1;
+// Der JSON-Header wird auf 4 Byte aufgefuellt, der Body beginnt danach.
+// (+1 waere nur bei JSON-Laenge % 4 === 3 richtig und bricht auf anderen Builds.)
+const bodyStart = 16 + Math.ceil(headerSize / 4) * 4;
 const entries = [];
 (function walk(node, prefix) {
   for (const [name, info] of Object.entries(node.files || {})) {
