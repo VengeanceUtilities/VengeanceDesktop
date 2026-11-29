@@ -1,0 +1,479 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const RPC = require('discord-rpc');
+
+const DEFAULT_CLIENT_ID = '1573181641017397278';
+const DEFAULT_WEBSITE_URL = 'https://vengeanceutilities.de';
+const RECONNECT_DELAY_MS = 5000;
+const MANUAL_RECONNECT_DELAY_MS = 2000;
+const GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
+
+let configPath = '';
+try {
+  const { app } = require('electron');
+  if (app) configPath = path.join(app.getPath('userData'), 'discord-rpc-config.json');
+} catch (_) {}
+
+let config = {
+  enabled: true,
+  clientId: DEFAULT_CLIENT_ID,
+  appName: 'Vengeance Desktop',
+  appVersion: '0.7.6',
+  activityType: 2, // 0=Playing, 1=Streaming (Gateway), 2=Listening, 3=Watching, 5=Competing
+  platform: 'desktop', // desktop, xbox, ps5, ios, android, samsung
+  userToken: '',
+  showButtons: true,
+  showWebsiteButton: true,
+  websiteUrl: DEFAULT_WEBSITE_URL,
+  streamUrl: 'https://twitch.tv/vengeance'
+};
+
+let rpcClient = null;
+let gwSocket = null;
+let gwHeartbeatTimer = null;
+let gwSeq = null;
+let isConnected = false;
+let isConnecting = false;
+let lastConnectedAt = 0;
+let isEnabled = true;
+let lastTrackInfo = null;
+let lastSentKey = '';
+let reconnectTimer = null;
+let isDestroying = false;
+const externalAssetCache = new Map();
+
+function loadConfig() {
+  if (!configPath) return;
+  try {
+    if (fs.existsSync(configPath)) {
+      const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      if (saved && typeof saved === 'object') {
+        config = { ...config, ...saved, clientId: DEFAULT_CLIENT_ID };
+      }
+    }
+  } catch (_) {}
+}
+
+function saveConfig() {
+  if (!configPath) return;
+  try {
+    fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+loadConfig();
+isEnabled = config.enabled !== false;
+
+function upgradeCoverUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  let u = url.trim();
+  if (u.includes('i.scdn.co/image/')) {
+    u = u.replace(/ab67616d0000(?:4851|1e02)/g, 'ab67616d0000b273');
+  }
+  if (u.includes('googleusercontent.com') || u.includes('ggpht.com')) {
+    if (/=w\d+-h\d+/i.test(u)) {
+      u = u.replace(/=w\d+-h\d+[^&]*/i, '=w1000-h1000-l90-rj');
+    } else if (/=s\d+/i.test(u)) {
+      u = u.replace(/=s\d+[^&]*/i, '=s1000');
+    }
+  }
+  if (u.includes('mzstatic.com') && /\d+x\d+bb\./i.test(u)) {
+    u = u.replace(/\d+x\d+bb\./i, '1000x1000bb.');
+  }
+  return u;
+}
+
+async function resolveGatewayImage(url) {
+  if (!url || !url.startsWith('https://')) return '';
+  if (externalAssetCache.has(url)) return externalAssetCache.get(url);
+
+  const token = String(config.userToken || '').trim();
+  if (!token || typeof fetch !== 'function') return '';
+
+  try {
+    const res = await fetch(`https://discord.com/api/v10/applications/${DEFAULT_CLIENT_ID}/external-assets`, {
+      method: 'POST',
+      headers: {
+        Authorization: token,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ urls: [url] })
+    });
+    if (!res.ok) return '';
+    const data = await res.json();
+    const assetPath = Array.isArray(data) && data[0]?.external_asset_path;
+    if (assetPath) {
+      const mp = assetPath.startsWith('mp:') ? assetPath : `mp:${assetPath}`;
+      externalAssetCache.set(url, mp);
+      if (externalAssetCache.size > 100) {
+        externalAssetCache.delete(externalAssetCache.keys().next().value);
+      }
+      return mp;
+    }
+  } catch (_) {}
+  return '';
+}
+
+function getWebSocketCtor() {
+  if (typeof globalThis.WebSocket === 'function') return globalThis.WebSocket;
+  try { return require('ws'); } catch (_) { return null; }
+}
+
+function shouldUseGateway() {
+  return Boolean(config.userToken && String(config.userToken).trim().length > 20);
+}
+
+function buildActivityPayload(trackInfo, forGateway = false, resolvedGatewayImg = '') {
+  const isPaused = Boolean(trackInfo.isPaused);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const startSec = trackInfo.startTimestamp || nowSec;
+  const endSec = (trackInfo.duration && trackInfo.duration > 0)
+    ? startSec + Math.floor(trackInfo.duration)
+    : undefined;
+
+  const title = String(trackInfo.title || 'Unknown Track').trim().substring(0, 128).padEnd(2, ' ');
+  const baseArtist = String(trackInfo.artist || 'Unknown Artist').trim();
+  const artist = (isPaused ? `${baseArtist} (Paused)` : baseArtist).substring(0, 128).padEnd(2, ' ');
+  const appLabel = String(config.appName || 'Vengeance Desktop').trim().substring(0, 128);
+  const album = String(trackInfo.album || '').trim();
+  const largeText = (album ? `${album} — ${appLabel}` : appLabel).substring(0, 128);
+  const coverUrl = upgradeCoverUrl(trackInfo.thumbnail || trackInfo.cover || '');
+  let type = Number.isInteger(Number(config.activityType)) ? Number(config.activityType) : 2;
+
+  if (!forGateway && ![0, 2, 3, 5].includes(type)) {
+    type = 2;
+  }
+
+  const assets = {};
+  if (forGateway) {
+    if (resolvedGatewayImg) {
+      assets.large_image = resolvedGatewayImg;
+      assets.large_text = largeText;
+    }
+  } else if (coverUrl && coverUrl.startsWith('https://') && coverUrl.length <= 256) {
+    assets.large_image = coverUrl;
+    assets.large_text = largeText;
+  }
+
+  const activity = {
+    type,
+    details: title,
+    state: artist,
+    ...(Object.keys(assets).length ? { assets } : {}),
+    instance: false
+  };
+
+  if (!isPaused) {
+    activity.timestamps = forGateway
+      ? { start: startSec * 1000, ...(endSec ? { end: endSec * 1000 } : {}) }
+      : { start: startSec, ...(endSec ? { end: endSec } : {}) };
+  }
+
+  if (forGateway && type === 1 && config.streamUrl) {
+    activity.url = config.streamUrl;
+  }
+
+  if (forGateway) {
+    activity.name = appLabel;
+    activity.application_id = DEFAULT_CLIENT_ID;
+    if (config.platform && config.platform !== 'desktop') {
+      activity.platform = config.platform;
+    }
+  } else if (config.showButtons !== false) {
+    const buttons = [];
+    if (trackInfo.url && typeof trackInfo.url === 'string' && trackInfo.url.startsWith('https://') && trackInfo.url.length <= 512) {
+      buttons.push({ label: 'Listen to Track', url: trackInfo.url });
+    }
+    const siteUrl = String(config.websiteUrl || DEFAULT_WEBSITE_URL).trim();
+    if (config.showWebsiteButton !== false && siteUrl.startsWith('https://') && siteUrl.length <= 512) {
+      buttons.push({ label: 'Vengeance Utilities', url: siteUrl });
+    }
+    if (buttons.length > 0) {
+      activity.buttons = buttons.slice(0, 2);
+    }
+  }
+
+  return activity;
+}
+
+function initGateway() {
+  if (gwSocket || isConnecting || isConnected || isDestroying || !isEnabled) return;
+  const WS = getWebSocketCtor();
+  if (!WS) {
+    initLocalIPC();
+    return;
+  }
+
+  isConnecting = true;
+  try {
+    gwSocket = new WS(GATEWAY_URL);
+  } catch (err) {
+    console.warn('[Discord RPC] Gateway error:', err.message || err);
+    isConnecting = false;
+    gwSocket = null;
+    scheduleReconnect();
+    return;
+  }
+
+  const sendJson = (obj) => {
+    try {
+      if (gwSocket && gwSocket.readyState === 1) gwSocket.send(JSON.stringify(obj));
+    } catch (_) {}
+  };
+
+  gwSocket.onmessage = (evt) => {
+    try {
+      const msg = JSON.parse(typeof evt.data === 'string' ? evt.data : evt.data.toString());
+      if (msg.s !== null && msg.s !== undefined) gwSeq = msg.s;
+
+      if (msg.op === 10 && msg.d?.heartbeat_interval) {
+        if (gwHeartbeatTimer) clearInterval(gwHeartbeatTimer);
+        gwHeartbeatTimer = setInterval(() => sendJson({ op: 1, d: gwSeq }), msg.d.heartbeat_interval);
+
+        sendJson({
+          op: 2,
+          d: {
+            token: String(config.userToken).trim(),
+            capabilities: 0,
+            properties: { os: 'Windows', browser: 'Discord Client', device: 'Vengeance Desktop' },
+            presence: {
+              status: 'online',
+              since: 0,
+              activities: [],
+              afk: false
+            }
+          }
+        });
+      } else if (msg.op === 1) {
+        sendJson({ op: 1, d: gwSeq });
+      } else if (msg.t === 'READY') {
+        isConnecting = false;
+        isConnected = true;
+        lastConnectedAt = Date.now();
+        lastSentKey = '';
+        console.log('[Discord RPC] Gateway connected as', msg.d?.user?.username || 'unknown', '| platform:', config.platform);
+        if (lastTrackInfo && isEnabled) _setActivity(lastTrackInfo, true);
+      }
+    } catch (_) {}
+  };
+
+  gwSocket.onclose = () => {
+    if (gwHeartbeatTimer) { clearInterval(gwHeartbeatTimer); gwHeartbeatTimer = null; }
+    isConnecting = false;
+    isConnected = false;
+    gwSocket = null;
+    if (!isDestroying && isEnabled) scheduleReconnect();
+  };
+
+  gwSocket.onerror = () => {
+    try { gwSocket?.close(); } catch (_) {}
+  };
+}
+
+function initLocalIPC() {
+  if (rpcClient || isConnecting || isConnected || isDestroying || !isEnabled) return;
+  isConnecting = true;
+
+  const client = new RPC.Client({ transport: 'ipc' });
+  rpcClient = client;
+
+  client.on('ready', () => {
+    if (rpcClient !== client) return;
+    isConnecting = false;
+    isConnected = true;
+    lastConnectedAt = Date.now();
+    lastSentKey = '';
+    console.log('[Discord RPC] Local IPC connected as', client.user?.username || 'unknown');
+    if (lastTrackInfo && isEnabled) _setActivity(lastTrackInfo, true);
+  });
+
+  client.on('disconnected', () => {
+    if (rpcClient !== client) return;
+    isConnecting = false;
+    isConnected = false;
+    rpcClient = null;
+    if (!isDestroying && isEnabled) scheduleReconnect();
+  });
+
+  client.login({ clientId: DEFAULT_CLIENT_ID }).catch(err => {
+    if (rpcClient !== client) return;
+    console.warn('[Discord RPC] IPC login failed:', err.message || err);
+    isConnecting = false;
+    isConnected = false;
+    rpcClient = null;
+    if (!isDestroying && isEnabled) scheduleReconnect();
+  });
+}
+
+function initRPC() {
+  if (!isEnabled || isDestroying || isConnecting || isConnected) return;
+  if (shouldUseGateway()) initGateway();
+  else initLocalIPC();
+}
+
+function scheduleReconnect(delayMs = RECONNECT_DELAY_MS) {
+  if (reconnectTimer || isDestroying || !isEnabled || isConnected || isConnecting) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (isEnabled && !isDestroying && !isConnected && !isConnecting) initRPC();
+  }, delayMs);
+}
+
+async function _setActivity(trackInfo, force = false) {
+  if (!isConnected || !trackInfo) return;
+
+  const coverUrl = upgradeCoverUrl(trackInfo.thumbnail || trackInfo.cover || '');
+  const dedupeKey = [
+    trackInfo.title,
+    trackInfo.artist,
+    trackInfo.album || '',
+    Math.floor((trackInfo.startTimestamp || 0) / 2),
+    Math.floor(trackInfo.duration || 0),
+    Boolean(trackInfo.isPaused),
+    coverUrl,
+    config.activityType,
+    config.platform,
+    config.appName,
+    config.showButtons,
+    config.showWebsiteButton
+  ].join('|');
+
+  if (!force && dedupeKey === lastSentKey) return;
+  lastSentKey = dedupeKey;
+
+  if (shouldUseGateway() && gwSocket && gwSocket.readyState === 1) {
+    const resolvedImg = await resolveGatewayImage(coverUrl);
+    if (!isConnected || !gwSocket || gwSocket.readyState !== 1 || lastTrackInfo !== trackInfo) return;
+
+    const activity = buildActivityPayload(trackInfo, true, resolvedImg);
+    try {
+      gwSocket.send(JSON.stringify({
+        op: 3,
+        d: { since: 0, activities: [activity], status: 'online', afk: false }
+      }));
+    } catch (_) {}
+    return;
+  }
+
+  if (!rpcClient) return;
+  const baseActivity = buildActivityPayload(trackInfo, false);
+  const showArtistStatus = trackInfo.artistInStatus !== false && baseActivity.type === 2;
+  const primaryActivity = showArtistStatus ? { ...baseActivity, status_display_type: 1 } : baseActivity;
+
+  rpcClient.request('SET_ACTIVITY', { pid: process.pid, activity: primaryActivity }).catch(() => {
+    if (rpcClient && isConnected) {
+      rpcClient.request('SET_ACTIVITY', { pid: process.pid, activity: baseActivity }).catch(err => {
+        console.warn('[Discord RPC] SET_ACTIVITY error:', err?.message || err);
+      });
+    }
+  });
+}
+
+function updatePresence(trackInfo) {
+  if (!trackInfo) return;
+  lastTrackInfo = trackInfo;
+  if (!isEnabled) return;
+
+  if (isConnected) _setActivity(trackInfo);
+  else if (!rpcClient && !gwSocket && !isConnecting && !reconnectTimer) initRPC();
+}
+
+function clearPresence() {
+  lastTrackInfo = null;
+  lastSentKey = '';
+  if (shouldUseGateway() && gwSocket && gwSocket.readyState === 1) {
+    try {
+      gwSocket.send(JSON.stringify({
+        op: 3,
+        d: { since: 0, activities: [], status: 'online', afk: false }
+      }));
+    } catch (_) {}
+    return;
+  }
+  if (rpcClient && isConnected) {
+    rpcClient.clearActivity().catch(() => {});
+  }
+}
+
+function setEnabled(enabled) {
+  const next = !!enabled;
+  if (next === isEnabled) {
+    if (next && !isConnected && !isConnecting && !reconnectTimer) initRPC();
+    else if (next && isConnected && lastTrackInfo) _setActivity(lastTrackInfo, true);
+    return;
+  }
+
+  isEnabled = next;
+  config.enabled = isEnabled;
+  saveConfig();
+
+  if (isEnabled) {
+    if (!rpcClient && !gwSocket && !isConnecting) initRPC();
+    else if (lastTrackInfo && isConnected) _setActivity(lastTrackInfo, true);
+  } else {
+    clearPresence();
+    destroyRPC();
+  }
+}
+
+function getConfig() {
+  return { ...config, mode: shouldUseGateway() ? 'gateway' : 'ipc' };
+}
+
+function setConfig(partial = {}) {
+  const prevToken = config.userToken;
+  config = { ...config, ...partial, clientId: DEFAULT_CLIENT_ID };
+  if (typeof partial.enabled === 'boolean') isEnabled = partial.enabled;
+  saveConfig();
+
+  if (prevToken !== config.userToken) {
+    reconnectRPC(true);
+  } else if (isEnabled && isConnected && lastTrackInfo) {
+    _setActivity(lastTrackInfo, true);
+  }
+  return getConfig();
+}
+
+function getEnabled() { return isEnabled; }
+function getConnected() { return isConnected; }
+
+function destroyRPC() {
+  isDestroying = true;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  if (gwHeartbeatTimer) { clearInterval(gwHeartbeatTimer); gwHeartbeatTimer = null; }
+  if (gwSocket) {
+    const oldGw = gwSocket;
+    gwSocket = null;
+    try { oldGw.close(); } catch (_) {}
+  }
+  if (rpcClient) {
+    const oldClient = rpcClient;
+    rpcClient = null;
+    try { oldClient.destroy().catch(() => {}); } catch (_) {}
+  }
+  isConnected = false;
+  isConnecting = false;
+  isDestroying = false;
+}
+
+function reconnectRPC(force = false) {
+  if (!isEnabled) return;
+  if (!force && (isConnecting || (isConnected && Date.now() - lastConnectedAt < 5000))) return;
+  destroyRPC();
+  scheduleReconnect(MANUAL_RECONNECT_DELAY_MS);
+}
+
+module.exports = {
+  initRPC,
+  updatePresence,
+  clearPresence,
+  setEnabled,
+  getEnabled,
+  getConnected,
+  getConfig,
+  setConfig,
+  destroyRPC,
+  reconnectRPC,
+};

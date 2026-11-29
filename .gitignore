@@ -1,0 +1,7 @@
+node_modules/
+dist/
+build/
+vendor/
+*.log
+src/storage.json
+.env
