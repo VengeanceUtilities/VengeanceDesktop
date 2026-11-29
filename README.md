@@ -93,7 +93,7 @@ No account or subscription required. No tracking or telemetry. Never.
 - **Moonlit Sky & Specular Glass:** GPU-composited volumetric clouds, twinkling stars, 3D specular hover cards, animated MP4/WebM video covers, and full Light/Dark + dynamic accent theming.
 - **Synced Lyrics & TV Karaoke:** Word-by-word and line-synced lyrics (LRCLIB, Genius, Musixmatch, KuGou, NetEase) with fullscreen karaoke mode.
 - **Smart Shuffle:** three-state shuffle (off → shuffle → smart) that weights picks by what you actually listen to.
-- **Adaptive performance:** renderer idles in the background (30 fps unfocused, paused when hidden), blur budget and `will-change` hygiene keep the glass UI cheap; `Ctrl+Shift+P` shows the live performance HUD.
+- **Background friendly:** 30 fps when the window is unfocused, nothing rendered when it is hidden, so leaving it open while gaming does not eat your GPU.
 - **Discord Rich Presence & Customization:** Native Discord RPC with album art and timestamps, built-in Monaco CSS editor, plugin support, and live performance diagnostics (`Ctrl+Shift+D`).
 
 ---
