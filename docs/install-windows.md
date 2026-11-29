@@ -1,40 +1,38 @@
-# Installieren unter Windows
+# Installing on Windows
 
-Vengeance wird ohne gekauftes Zertifikat ausgeliefert. Windows zeigt deshalb beim
-ersten Start eine SmartScreen-Warnung ("Unbekannter Herausgeber") und manche
-Virenscanner schlagen bei neuen Electron-Builds zunaechst faelschlich an.
-Das ist erwartbar und kein Zeichen fuer Schadsoftware - der Quellcode liegt offen.
+Vengeance is shipped without a purchased code signing certificate. Windows therefore shows a
+SmartScreen warning ("Unknown publisher") on first run, and some antivirus engines flag new
+Electron builds for a while. This is expected and not a sign of malware - the source is public.
 
-## Was du herunterlaedst
+## What you are downloading
 
-| Datei | Zweck |
+| File | Purpose |
 | --- | --- |
-| `vengeance-<version>-win-x64.exe` | Installer, **diese Datei brauchst du** |
-| `latest.yml` | Metadaten fuer den Auto-Updater, **nicht manuell oeffnen** |
-| `*.blockmap` | Differenz-Updates, **nicht manuell oeffnen** |
+| `vengeance-<version>-win-x64.exe` | The installer, **this is the one you want** |
+| `latest.yml` | Auto-updater metadata, **do not open manually** |
+| `*.blockmap` | Differential update data, **do not open manually** |
 
-## SmartScreen umgehen (nur beim Installer)
+## Getting past SmartScreen
 
-1. Im Dialog auf **Weitere Informationen** klicken.
-2. Dann auf **Trotzdem ausfuehren**.
-3. Der Installer bietet ein eigenes Zielverzeichnis an - Standard ist
+1. In the dialog click **More info**.
+2. Then click **Run anyway**.
+3. The installer lets you pick a target directory - the default is
    `%LOCALAPPDATA%\Programs\Vengeance`.
 
-## Integritaet selbst pruefen
+## Verify the download yourself
 
-Jeder Release enthaelt den SHA-256-Hash des Installers in den Release-Notes.
-Pruefen mit PowerShell:
+Every release lists the SHA-256 of its installer in the release notes. Check it with PowerShell:
 
 ```powershell
 Get-FileHash .\vengeance-1.0.2-win-x64.exe -Algorithm SHA256
 ```
 
-Stimmt der Hash, ist die Datei unterwegs nicht veraendert worden.
+If the hash matches, the file was not modified in transit.
 
-## Wenn der Virenscanner anspringt
+## If your antivirus complains
 
-Unsignierte NSIS-Installer mit Electron-Payload landen regelmaessig in
-Heuristik-Treffern. Melde den Fehlalarm bei Microsoft ein:
+Unsigned NSIS installers with an Electron payload regularly trip heuristics. Report the false
+positive to Microsoft:
 https://www.microsoft.com/en-us/wdsi/filesubmission
 
-Das kostet nichts und verbessert die Erkennung fuer alle Nutzer.
+It is free and improves detection for everyone.
