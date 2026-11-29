@@ -2,7 +2,6 @@
 
 - **Smart Shuffle.** The shuffle button has three states now: off, shuffle, and Smart Shuffle,
   which picks tracks based on what you actually listen to.
-- **Renamed.** Riff is now Vengeance. Your library and settings carry over on first start.
 - **New debug overlay** (`Ctrl+Shift+P`) showing frame rate, memory and quality. Handy when
   something feels slow - screenshots from it help a lot when reporting a problem.
 
