@@ -1,59 +1,34 @@
-> **Do not download `latest.yml`.** That is auto-updater metadata.
-> The installer is `vengeance-1.0.2-win-x64.exe` (~104 MB).
+## What's new
+
+- **Smart Shuffle.** The shuffle button has three states now: off, shuffle, and Smart Shuffle,
+  which picks tracks based on what you actually listen to.
+- **New debug overlay** (`Ctrl+Shift+P`) showing frame rate, memory and quality. Handy when
+  something feels slow - screenshots from it help a lot when reporting a problem.
 
 ## Fixed
 
-**Startup crash from 1.0.1.** The 1.0.1 build could die with `SyntaxError: Unexpected token ';'`
-in the main process: the `app.asar` payload was shifted while packing, so `src/shared/platform.js`
-ended up containing foreign code. The build now verifies all 4,769 file hashes inside the archive
-and fails instead of shipping a broken bundle.
+- Fixed a crash on startup that hit some 1.0.1 installs.
+- Fixed the sliders in Settings not moving (visualizer smoothness, sensitivity, TV karaoke size
+  and others).
+- Fixed the frame rate in the overlay showing your monitor's refresh rate instead of the real
+  one, which made the app look busy while it was idle.
 
-**Dead settings sliders.** A recursive `canvasDpr()` call threw `RangeError: Maximum call stack
-size exceeded` during load. That aborted settings initialisation, which left visualizer smoothness,
-sensitivity, TVK size and friends stuck on their previous values. Fixed at both call sites.
+## Better
 
-**Wrong frame rate in the HUD.** The counter measured the compositor refresh rate (165 Hz) instead
-of the frame rate the app actually gets, so the 30 fps background cap was invisible and adaptive
-quality never saw a slow frame. It is now measured through the frame wrapper.
+- Lower GPU load: 30 fps while the window is unfocused, nothing rendered while hidden or
+  minimised.
+- Cheaper blur and glow effects, so the interface stays smooth on weaker GPUs.
+- Quality now adapts on its own: if the frame rate drops it reduces effects, and restores them
+  when there is headroom again.
 
-**State reconciliation.** Electron does not always deliver a clean `visibilitychange`/`focus` on
-startup. A renderer wrongly flagged as hidden could stall the entire animation/UI loop. The state
-is now re-checked against reality once per second.
+## Renamed
 
-## Performance
+- Riff is now Vengeance. Your library and settings carry over on first start.
 
-- Renderer idles while the window is hidden or minimised instead of rendering.
-- Unfocused: capped at 30 fps, mesh and ambient animations paused.
-- Blur budget: hidden dialogs and closed dropdowns no longer allocate composite layers.
-- `will-change` only on elements that actually animate (356 → 77 layers).
-- Canvas DPR capped at 1.5 (halves pixel cost on HiDPI/4K).
-- Adaptive quality instead of a manual performance mode: below 45 fps for 2 s it downshifts,
-  above 57 fps for 10 s it goes back up.
-- Debug HUD with **Ctrl+Shift+P**: fps, frame time, quality tier, heap, DOM nodes, blur layers
-  and per-process CPU/RAM.
+## Install
 
-## Shuffle & branding
+Download `vengeance-1.0.2-win-x64.exe`. Installed copies update themselves.
+The build is not signed yet, so Windows shows an unknown publisher warning -
+see `docs/install-windows.md`.
 
-- Three-state shuffle button: off → shuffle → Smart Shuffle → off, including the sparkle
-  animation in Smart mode.
-- Riff is now Vengeance. Stored settings are migrated automatically on first start
-  (`riff_*` → `vengeance_*`), nothing is lost.
-
-## License
-
-Vengeance Desktop is licensed under the **GNU GPL v3** as of this version (see `LICENSE`).
-Forks and custom builds are welcome as long as they stay open and do not use the Vengeance
-name for a closed product.
-
-## Installation
-
-The installer is not code-signed, so Windows shows an unknown publisher warning. Details and
-the hash check are in `docs/install-windows.md` in this repository.
-
-SHA-256 of the installer:
-
-```
-8302D88DF5B69027FD599CFDCB80942C2B3820783C0A9B96E87A22E5ACA2BB08  vengeance-1.0.2-win-x64.exe
-```
-
-Verify with `Get-FileHash .\vengeance-1.0.2-win-x64.exe -Algorithm SHA256`.
+SHA-256: `8302D88DF5B69027FD599CFDCB80942C2B3820783C0A9B96E87A22E5ACA2BB08`
