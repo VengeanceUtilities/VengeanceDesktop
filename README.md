@@ -112,6 +112,17 @@ No account or subscription required. No tracking or telemetry. Never.
 Installed copies update themselves through the built-in updater (GitHub releases channel).
 Every release note lists the SHA-256 of the installer it ships.
 
+## Code signing
+
+This project uses the [SignPath Foundation](https://signpath.org)'s free code signing programme for
+open source projects. Releases signed through it show **SignPath Foundation** as the publisher.
+Builds published before the application was approved are unsigned, so Windows shows an unknown
+publisher warning - see [docs/install-windows.md](docs/install-windows.md).
+
+## Privacy
+
+The app stores everything locally and sends no telemetry. What goes where is described in
+[PRIVACY.md](PRIVACY.md).
 ## Build from source
 
 Requirements: Node.js 20+, npm, Windows 10/11.
