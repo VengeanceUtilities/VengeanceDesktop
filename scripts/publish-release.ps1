@@ -144,10 +144,18 @@ if (-not $release) {
     draft            = $false
     prerelease       = $false
   } | ConvertTo-Json -Depth 5
+  # Wichtig: als UTF-8-Bytes senden. Ein PowerShell-String mit Umlauten geht sonst
+  # in der falschen Kodierung raus und GitHub antwortet mit 422.
+  $bodyBytes = [Text.Encoding]::UTF8.GetBytes($body)
   try {
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases" -Headers $headers -Method Post -Body $body -ContentType 'application/json; charset=utf-8'
+    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases" -Headers $headers -Method Post -Body $bodyBytes -ContentType 'application/json; charset=utf-8'
     Write-Host "Angelegt: $($release.html_url)" -ForegroundColor Green
-  } catch { Fail "Release konnte nicht angelegt werden: $($_.Exception.Message)" }
+  } catch {
+    $resp = $_.Exception.Response
+    $detail = ''
+    if ($resp) { try { $sr = New-Object IO.StreamReader($resp.GetResponseStream()); $detail = $sr.ReadToEnd() } catch {} }
+    Fail "Release konnte nicht angelegt werden: $($_.Exception.Message) $detail"
+  }
 }
 
 $existing = @($release.assets | ForEach-Object { $_.name })
