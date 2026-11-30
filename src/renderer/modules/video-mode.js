@@ -8,6 +8,7 @@
   var checkSeq = 0;
   var retryTimer = null;
   var delayTimer = null;
+  var busyTimer = null;
 
   var SURFACES = [
     { video: 'right-panel-cover-video', isTv: false },
@@ -18,6 +19,25 @@
   function getToggleBtn() { return $('btn-toggle-video-mode'); }
   function getTvToggleBtn() { return $('btn-tvk-video-mode'); }
   function getAudioEl() { return $('native-audio'); }
+
+  function setBusy(on) {
+    if (busyTimer) { clearTimeout(busyTimer); busyTimer = null; }
+    if (on) busyTimer = setTimeout(function () { setBusy(false); }, 20000);
+    var btn = getToggleBtn();
+    var tvBtn = getTvToggleBtn();
+    if (btn) {
+      if (on) { btn.dataset.busy = '1'; btn.classList.add('loading'); }
+      else { btn.dataset.busy = '0'; btn.classList.remove('loading'); }
+    }
+    if (tvBtn) {
+      if (on) { tvBtn.dataset.busy = '1'; tvBtn.classList.add('loading'); }
+      else { tvBtn.dataset.busy = '0'; tvBtn.classList.remove('loading'); }
+    }
+  }
+
+  function surfaceReady(v) {
+    return !!(v && v.__ready && !v.classList.contains('hidden'));
+  }
 
   function tvOpen() {
     var k = $('tv-karaoke');
@@ -80,6 +100,9 @@
     for (var i = 0; i < list.length; i++) {
       var v = list[i].el;
       try { v.pause(); } catch (_) {}
+      v.__ready = false;
+      v.onloadedmetadata = null;
+      v.onplaying = null;
       v.classList.add('hidden');
       v.removeAttribute('src');
       try { v.load(); } catch (_) {}
@@ -100,6 +123,7 @@
     stopSync();
     clearStream();
     markInactive();
+    setBusy(false);
     if (wasOn && !silent && typeof showToast === 'function') {
       showToast('Back to song mode', 'info', 2200);
     }
@@ -114,12 +138,16 @@
     if (!videoModeOn) return;
     var a = getAudioEl();
     if (!a) return;
-    setTvCoverHidden(true);
     var onTv = tvOpen();
+    var tvEl = $('tv-cover-video');
+    setTvCoverHidden(onTv && surfaceReady(tvEl));
     var list = videoEls();
     for (var i = 0; i < list.length; i++) {
       var v = list[i].el;
-      if (!v.getAttribute('src')) continue;
+      if (!v.getAttribute('src') || !v.__ready) {
+        if (!v.paused) { try { v.pause(); } catch (_) {} }
+        continue;
+      }
       if (list[i].isTv !== onTv) {
         if (!v.paused) { try { v.pause(); } catch (_) {} }
         continue;
@@ -132,9 +160,14 @@
         var p = v.play();
         if (p && p.catch) p.catch(function () {});
       }
-      var drift = Math.abs((v.currentTime || 0) - (a.currentTime || 0));
-      if (force || drift > 0.5) {
-        try { v.currentTime = a.currentTime || 0; } catch (_) {}
+      if (v.seeking) continue;
+      var drift = (v.currentTime || 0) - (a.currentTime || 0);
+      var now = Date.now();
+      if (force || Math.abs(drift) > 0.35) {
+        if (force || !v.__lastSeek || now - v.__lastSeek > 1200) {
+          v.__lastSeek = now;
+          try { v.currentTime = a.currentTime || 0; } catch (_) {}
+        }
       }
     }
   }
@@ -182,12 +215,35 @@
   function applyStream(url) {
     var list = videoEls();
     for (var i = 0; i < list.length; i++) {
-      var v = list[i].el;
-      v.muted = true;
-      v.src = url;
-      v.classList.remove('hidden');
+      (function (entry) {
+        var v = entry.el;
+        v.muted = true;
+        v.__ready = false;
+        v.__lastSeek = 0;
+        v.preload = 'auto';
+        v.classList.add('hidden');
+        v.onloadedmetadata = function () {
+          v.__ready = true;
+          var a = getAudioEl();
+          if (a) { try { v.currentTime = a.currentTime || 0; } catch (_) {} }
+        };
+        v.onplaying = function () {
+          var a = getAudioEl();
+          if (entry.isTv === tvOpen() && a) {
+            if (Math.abs((v.currentTime || 0) - (a.currentTime || 0)) > 0.25) {
+              try { v.currentTime = a.currentTime || 0; } catch (_) {}
+            }
+            v.classList.remove('hidden');
+            setBusy(false);
+            syncNow(true);
+          }
+        };
+        v.src = url;
+        try { v.load(); } catch (_) {}
+        var p = v.play();
+        if (p && p.catch) p.catch(function () {});
+      })(list[i]);
     }
-    setTvCoverHidden(true);
   }
 
   function startVideoMode() {
@@ -197,8 +253,7 @@
     var btn = getToggleBtn();
     var tvBtn = getTvToggleBtn();
     if ((btn && btn.dataset.busy === '1') || (tvBtn && tvBtn.dataset.busy === '1')) return;
-    if (btn) { btn.dataset.busy = '1'; btn.classList.add('loading'); }
-    if (tvBtn) { tvBtn.dataset.busy = '1'; tvBtn.classList.add('loading'); }
+    setBusy(true);
     fetch('http://127.0.0.1:' + state.serverPort + '/api/video-stream?id=' + encodeURIComponent(video.id))
       .then(function (r) { return r.json(); })
       .then(function (data) {
@@ -211,24 +266,14 @@
         if (tvBtn) tvBtn.classList.add('active');
         watchTvOverlay();
         hookAudio();
-        var a = getAudioEl();
-        if (a) {
-          var list = videoEls();
-          for (var i = 0; i < list.length; i++) {
-            try { list[i].el.currentTime = a.currentTime || 0; } catch (_) {}
-          }
-        }
         startSync();
       })
       .catch(function () {
         videoModeOn = false;
         clearStream();
         markInactive();
+        setBusy(false);
         if (typeof showToast === 'function') showToast('Video is not available right now', 'error', 3500);
-      })
-      .then(function () {
-        if (btn) { btn.dataset.busy = '0'; btn.classList.remove('loading'); }
-        if (tvBtn) { tvBtn.dataset.busy = '0'; tvBtn.classList.remove('loading'); }
       });
   }
 
