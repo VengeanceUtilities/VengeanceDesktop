@@ -27,9 +27,6 @@
 
   document.title = 'Vengeance';
 
-  // ==========================================================================
-  // SHARED LIVE TELEMETRY, DSP, THEME & DIAGNOSTICS STATE
-  // ==========================================================================
   const vState = {
     analyser: null,
     fallbackAnalyser: null,
@@ -60,9 +57,6 @@
   };
   window.__vengeanceState = vState;
 
-  // ==========================================================================
-  // 0. UNIVERSAL THEME, COLOR & LIGHT/DARK HARMONIZER
-  // ==========================================================================
   function parseCssColorToRgb(str) {
     if (!str || typeof str !== 'string') return null;
     const s = str.trim();
@@ -140,9 +134,6 @@
     }
   }
 
-  // ==========================================================================
-  // 1. WEB-AUDIO DSP RACK (Sub-Bass Harmonic Exciter + M/S Widener + Analyser)
-  // ==========================================================================
   function makeHarmonicCurve(samples = 4096) {
     const curve = new Float32Array(samples);
     for (let i = 0; i < samples; i++) {
@@ -355,7 +346,6 @@
       const analyser = capCtx.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.45;
-      // Silent tap: NOT connected to capCtx.destination so zero double audio
       src.connect(analyser);
       vState.captureCtx = capCtx;
       vState.fallbackAnalyser = analyser;
@@ -366,9 +356,6 @@
     }
   }
 
-  // ==========================================================================
-  // 2. LIVE BPM & TONART ANALYZER (Zero-DOM-Recalc Engine)
-  // ==========================================================================
   const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   const MAJOR_PROFILE = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
   const MINOR_PROFILE = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
@@ -651,10 +638,6 @@
     });
   }
 
-  // ==========================================================================
-// ==========================================================================
-  // 3. ZERO-FLICKER GPU-COMPOSITED MOONLIT CLOUDS & STATIC TWINKLING STARS
-  // ==========================================================================
   function startMoonlitSky() {
     const oldCanvas = document.getElementById('particles-bg-canvas');
     if (oldCanvas) oldCanvas.classList.add('hidden');
@@ -708,7 +691,6 @@
       return val;
     }
 
-    // Statische funkelnde Sterne einmalig auf 2 transparente PNG-Ebenen backen
     function bakeStarLayerDataUrl(seed) {
       const w = 1280, h = 720;
       const off = document.createElement('canvas');
@@ -740,7 +722,6 @@
       starsB.style.backgroundImage = `url(${bakeStarLayerDataUrl(709)})`;
     }
 
-    // Volumetrische Mondlicht-Wolke einmalig als scharfes PNG backen
     function bakeCloudDataUrl(seed, variant, isLight, accentRgb) {
       const w = variant === 'wisp' ? 320 : 384;
       const h = variant === 'wisp' ? 128 : 176;
@@ -870,19 +851,16 @@
     ];
 
     const bandLayouts = [
-      // Band 0: Zarte hohe Schleierwolken (langsam, links -> rechts)
       [
         { s: 3, x: 6, y: 10, w: 26, o: 0.42 },
         { s: 4, x: 38, y: 18, w: 28, o: 0.36 },
         { s: 3, x: 70, y: 8, w: 25, o: 0.40 }
       ],
-      // Band 1: Mittlere verteilte Kumulus-Wolken
       [
         { s: 0, x: 4, y: 34, w: 30, o: 0.58 },
         { s: 1, x: 34, y: 44, w: 32, o: 0.54 },
         { s: 2, x: 66, y: 32, w: 31, o: 0.58 }
       ],
-      // Band 2: Untere dramatische Wolkenbank (wie auf deinen Mondfotos)
       [
         { s: 1, x: 2, y: 66, w: 38, o: 0.80 },
         { s: 2, x: 28, y: 72, w: 40, o: 0.78 },
@@ -914,7 +892,6 @@
           };
           items.forEach((item) => {
             addImg(item, item.x);
-            // Nahtloses Wrapping ueber die 100%-Kachel-Kante
             if (item.x + item.w > 100) addImg(item, item.x - 100);
           });
           tile.appendChild(frag);
@@ -958,7 +935,6 @@
       vState.diag.canvasDrawMs = 0;
     }
 
-    // Audio-Analyzer sauber entkoppelt vom Rendering (nur wenn ein Song laeuft)
     setInterval(() => {
       if (!document.hidden) analyzerEngine.tick();
     }, 28);
@@ -977,9 +953,6 @@
       syncSkyVisibility();
     };
   }
-  // ==========================================================================
-  // 4. BUILT-IN PERFORMANCE & LAG DIAGNOSTICS (Ctrl+Shift+D / window.vDiag())
-  // ==========================================================================
   function initPerfDiagnostics() {
     let open = false;
     let panel = null;
@@ -1136,9 +1109,6 @@
     };
   }
 
-  // ==========================================================================
-  // 5. 3D SPECULAR GLASS HOVER
-  // ==========================================================================
   function initSpecular3DHover() {
     let isScrolling = false;
     let scrollTimer = 0;
@@ -1200,9 +1170,6 @@
     });
   }
 
-  // ==========================================================================
-  // 6. SUB-BASS HARMONIC EXCITER & STEREO WIDENER UI (Audio FX Tab)
-  // ==========================================================================
   function injectDspFxControls() {
     const fxPanel = document.querySelector('.audio-panel[data-audio-panel="effects"]');
     if (!fxPanel || document.getElementById('v-dsp-rack-card')) return;
@@ -1309,9 +1276,6 @@
     }
   }
 
-  // ==========================================================================
-  // 7. ANIMATED VIDEO COVERS (CANVAS-STYLE MP4 / WEBM)
-  // ==========================================================================
   function initVideoCovers() {
     const STORAGE_KEY = 'vengeance_video_covers_v1';
 
@@ -1477,9 +1441,6 @@
     applyCurrentVideoCover();
   }
 
-  // ==========================================================================
-  // 8. CLICK-THROUGH GAMING HUD BRIDGE & TITLEBAR BUTTON
-  // ==========================================================================
   function pushGamingHudUpdate() {
     if (!window.electronAPI?.gamingHudUpdate) return;
     const track = window.state?.currentTrack;
@@ -1556,9 +1517,6 @@
     }, 1000);
   }
 
-  // ==========================================================================
-  // 9. VENGEANCE CHROME & CODEC + LIVE BPM/KEY BADGES
-  // ==========================================================================
   function injectVengeanceChrome() {
     const topNavLeft = document.getElementById('top-nav-left');
     if (topNavLeft && !document.getElementById('vengeance-brand-pill')) {
@@ -1659,9 +1617,6 @@
     setInterval(updateCodecText, 2500);
   }
 
-  // ==========================================================================
-  // 10. IN-APP AUDIO OUTPUT SWITCHER (Liquid Glass Playbar Popover + WebAudio)
-  // ==========================================================================
   function initAudioOutputSwitcher() {
     if (document.getElementById('btn-vengeance-audio-output')) return;
 
@@ -2022,9 +1977,6 @@
     window.vengeanceSelectAudioOutput = (deviceId, label) => selectOutputDevice(deviceId, label, { notify: true, save: true });
   }
 
-  // ==========================================================================
-  // 11. DISCORD RPC ENHANCEMENT
-  // ==========================================================================
   function enhanceDiscordRpcBridge() {
     if (window.__vengeanceRpcEnhanced) return;
     window.__vengeanceRpcEnhanced = true;

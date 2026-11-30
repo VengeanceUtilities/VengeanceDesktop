@@ -1,9 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-/* ============================================================================
-   TRUE LIQUID-GLASS SYSTEM (Transparenz auf ALLEN Panels + 100% kompatibel
-   mit Custom Colors, Hue/Intensity/Brightness, Auto-Album, Light/Dark & Themes)
-   ============================================================================ */
 :root {
   --v-fallback-accent: #c8b8ff;
   --v-dyn: var(--md-sys-color-primary, var(--v-fallback-accent));
@@ -12,7 +8,6 @@
   --v-dyn-soft: color-mix(in srgb, var(--v-dyn) 18%, transparent);
   --v-dyn-border: color-mix(in srgb, var(--v-dyn) 38%, rgba(255, 255, 255, 0.14));
 
-  /* Klares Liquid Glass: wenig Blur auf den Haupt-Panels, damit Wolken & Sterne scharf durchkommen */
   --v-glass-surface: rgba(10, 11, 22, 0.22);
   --v-glass-panel: rgba(14, 15, 28, 0.34);
   --v-glass-card: rgba(12, 13, 24, 0.36);
@@ -40,7 +35,6 @@
   pointer-events: none !important;
 }
 
-/* Light-Mode Glass-Tokens (Frosted Glass + Tageswolken) */
 body.v-is-light,
 body.theme-light,
 body.light {
@@ -67,7 +61,6 @@ html {
   background: #04050e !important;
 }
 
-
 body {
   background:
     radial-gradient(ellipse 68% 48% at 72% 14%, color-mix(in srgb, var(--v-dyn) 22%, rgba(255, 244, 220, 0.10)) 0%, transparent 64%),
@@ -84,7 +77,6 @@ body.light {
     radial-gradient(ellipse 85% 50% at 22% 88%, color-mix(in srgb, var(--v-dyn) 15%, transparent) 0%, transparent 72%),
     linear-gradient(180deg, #cfe0f4 0%, #e4ecf8 55%, #f0f4fb 100%) !important;
 }
-
 
 #bg-mesh-a, #bg-mesh-b { opacity: 0.34 !important; mix-blend-mode: screen !important; z-index: 0 !important; }
 body.v-is-light #bg-mesh-a,
@@ -128,7 +120,6 @@ body.v-is-light #cover-bg {
 }
 .titlebar, .top-nav { background: transparent !important; }
 .top-nav { padding: 6px 14px !important; }
-
 
 .app-layout,
 .sidebar-nav,
@@ -250,7 +241,6 @@ body.v-is-light #cover-bg {
   transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
 }
 
-
 .sp-card, .mix-card, .sp-quick-card, #cover-container, .v-tv-cover-stage {
   position: relative;
 }
@@ -316,7 +306,6 @@ body.v-is-light #cover-bg {
 
 .track-row { border-radius: 14px !important; border: 1px solid transparent !important; transition: background 0.14s ease, border-color 0.14s ease !important; }
 .track-row:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 6%, transparent) !important; border-color: var(--v-glass-border) !important; }
-
 
 .vengeance-badge-row {
   display: flex;
@@ -407,7 +396,6 @@ body.v-is-light #cover-bg {
 .tv-karaoke { background: #04050c !important; }
 .tv-bg-layer { filter: blur(36px) saturate(1.35) brightness(0.62) !important; transform: scale(1.12) !important; }
 
-
 .vengeance-video-cover {
   position: absolute;
   inset: 0;
@@ -419,7 +407,6 @@ body.v-is-light #cover-bg {
   pointer-events: none;
 }
 .vengeance-video-cover.hidden { display: none !important; }
-
 
 .v-dsp-rack-card {
   margin-top: 10px;
@@ -530,7 +517,6 @@ body.v-is-light #cover-bg {
   box-shadow: 0 0 12px var(--v-dyn-glow);
 }
 
-
 .vengeance-perf-diag {
   position: fixed;
   left: 16px;
@@ -586,9 +572,6 @@ body.v-is-light #cover-bg {
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--v-dyn) 26%, transparent); border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--v-dyn) 48%, transparent); }
 
-/* ============================================================================
-   DYNAMIC THEME-REACTIVE ACCENTS & CLEANUP
-   ============================================================================ */
 #tg-easter-meme,
 .tg-pat-meme {
   display: none !important;
@@ -644,9 +627,6 @@ body.v-is-light #cover-bg {
   background: transparent !important;
 }
 
-/* ============================================================================
-   LIQUID-GLASS IN-APP AUDIO OUTPUT SWITCHER (Dark & Light Ready)
-   ============================================================================ */
 .vengeance-output-btn {
   position: relative !important;
   display: inline-flex !important;
@@ -868,9 +848,6 @@ body.v-is-light #cover-bg {
   color: var(--md-sys-color-on-surface-variant, rgba(216, 212, 242, 0.6));
 }
 
-/* ============================================================================
-   ZERO-FLICKER GPU SKY LAYER + TRUE LIQUID GLASS OVERRIDE (beates styles.css)
-   ============================================================================ */
 #particles-bg-canvas {
   display: none !important;
 }
@@ -984,9 +961,6 @@ body.light .v-sky-moon {
   transform: translateZ(0);
 }
 
-/* ============================================================================
-   HIGHER-SPECIFICITY LIQUID GLASS (schlaegt body.classic-sidebar aus styles.css)
-   ============================================================================ */
 :root {
   --v-glass-dark-rgb: 14 14 28;
   --v-glass-panel-alpha: min(var(--ui-alpha, 46%), 50%);
@@ -1059,7 +1033,6 @@ body:not(.classic-sidebar):not(.mini) .playbar {
   pointer-events: none !important;
 }
 
-/*Haikaffee sieht Laggende Tracks ich muss fixen :( */
 body.classic-sidebar:not(.mini) .main-content,
 body:not(.classic-sidebar):not(.mini) .main-content {
   backdrop-filter: none !important;
@@ -1081,14 +1054,12 @@ body:not(.classic-sidebar):not(.mini) .main-content {
   overflow-anchor: none !important;
 }
 
-
 #nav-settings,
 #btn-top-profile-avatar,
 #btn-top-profile-menu,
 #btn-top-nav-menu {
   display: none !important;
 }
-
 
 .playbar-left {
   align-items: center !important;
@@ -1109,7 +1080,6 @@ body:not(.classic-sidebar):not(.mini) .main-content {
   object-fit: cover !important;
 }
 
-
 .sp-card,
 .mix-card {
   padding: 12px 12px 14px 12px !important;
@@ -1121,10 +1091,6 @@ body:not(.classic-sidebar):not(.mini) .main-content {
   padding: 0 2px !important;
 }
 
-/* ---------- Glass toasts ---------------------------------------------- */
-/* Toasts schweben als Milchglas-Karte unter der Titelleiste: weichgezeichneter
-   Hintergrund, Hairline-Rand und ein Lichtsaum oben, damit sie zum Rest der
-   Liquid-Glass-Oberflaeche passen. Alle Farben kommen aus dem Theme. */
 #toast-container {
   top: 14px !important;
 }
@@ -1149,7 +1115,7 @@ body:not(.classic-sidebar):not(.mini) .main-content {
       0 2px 10px -4px rgba(0, 0, 0, 0.35),
       inset 0 1px 0 color-mix(in srgb, #ffffff 18%, transparent) !important;
 }
-/* Die alten Tropfen-Ecken waeren mit Transparenz harte Flecken. */
+
 .vengeance-toast::before,
 .vengeance-toast::after {
   content: none !important;
@@ -1175,27 +1141,22 @@ body[data-theme="light"] .vengeance-toast {
       inset 0 1px 0 rgba(255, 255, 255, 0.75) !important;
 }
 
-/* Ohne Blur bleibt die Karte lesbar, kostet aber keine GPU-Zeit. */
 body.perf .vengeance-toast {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   background-color: color-mix(in srgb, var(--md-sys-color-surface-container-highest-solid, #333438) 96%, transparent) !important;
 }
 
-/* ---------- Idle-Gating -------------------------------------------------- */
-/* Fenster minimiert/verdeckt: keinerlei Animation mehr, das sieht niemand. */
 body.app-idle *,
 body.app-idle *::before,
 body.app-idle *::after {
   animation-play-state: paused !important;
 }
-/* Fokus weg (anderes Fenster davor oder auf dem zweiten Monitor getippt):
-   nur die dekorativen Endlos-Loops anhalten, Inhalte laufen normal weiter. */
+
 body.app-unfocused :is([class*="mesh"], #mesh-gradient, .bg-mesh-layer, .cover-bg-blob, .tvk-ambient-blob, .vengeance-orbit-ring) {
   animation-play-state: paused !important;
 }
 
-/* ---------- Automatische Qualitaetsstufe (< 45 fps ueber 2 Sekunden) ----- */
 body.low-fps :is([class*="mesh"], #mesh-gradient, .bg-mesh-layer, .cover-bg-blob, .tvk-ambient-blob, .vengeance-orbit-ring) {
   animation-play-state: paused !important;
 }
@@ -1203,15 +1164,11 @@ body.low-fps :is(.main-content, .sidebar, #right-panel, .playbar, .now-playing-p
   -webkit-backdrop-filter: blur(8px) saturate(120%) !important;
   backdrop-filter: blur(8px) saturate(120%) !important;
 }
-/* Grosse Filter-Blurs (Ambient-/Cover-Hintergrund) sind teurer als kleine
-   Backdrop-Blurs, weil die Flaeche riesig ist. Stufe "low" nimmt Radius raus. */
+
 body.low-fps :is(.home-ambient-layer, .cover-bg-layer, .bg-mesh-layer) {
   filter: blur(16px) saturate(1.25) !important;
 }
 
-/* ---------- Layer-Budget -------------------------------------------------- */
-/* Geschlossene Dialoge/Backdrops brauchen keinen Glas-Layer und keine
-   will-change-Promotion; das waren ~25 Vollbild-Blur-Layer im Leerlauf. */
 .modal-backdrop.hidden {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -1221,7 +1178,6 @@ body.low-fps :is(.home-ambient-layer, .cover-bg-layer, .bg-mesh-layer) {
   will-change: auto !important;
 }
 
-/* ---------- Performance-HUD --------------------------------------------- */
 .perf-hud {
   position: fixed;
   top: 46px;
@@ -1240,7 +1196,7 @@ body.low-fps :is(.home-ambient-layer, .cover-bg-layer, .bg-mesh-layer) {
   backdrop-filter: blur(18px) saturate(150%);
   border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 14%, transparent);
   box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.6);
-  /* Klicks gehen durch das Panel hindurch, nur der Schliessen-Button faengt sie. */
+
   pointer-events: none;
   user-select: none;
 }
@@ -1270,7 +1226,6 @@ body.low-fps :is(.home-ambient-layer, .cover-bg-layer, .bg-mesh-layer) {
 .perf-hud-close:hover { opacity: 1; }
 .perf-hud-sep { height: 6px; }
 body.perf .perf-hud { -webkit-backdrop-filter: none; backdrop-filter: none; }
-
 
 #btn-top-profile-avatar,
 #btn-top-profile-menu,

@@ -1,9 +1,5 @@
 'use strict';
 
-// Prueft, ob der Inhalt der gebauten app.asar zu den Hashwerten im Header passt.
-// Hintergrund: Wird waehrend `electron-builder` noch eine Datei im Quellbaum
-// geaendert (Editor-Save, laufende App schreibt storage.json), verschiebt sich
-// der Asar-Body und die installierte App startet mit SyntaxError im Main-Prozess.
 
 const fs = require('fs');
 const crypto = require('crypto');
@@ -27,8 +23,6 @@ try {
   process.exit(1);
 }
 
-// Der JSON-Header wird auf 4 Byte aufgefuellt, der Body beginnt danach.
-// (+1 waere nur bei JSON-Laenge % 4 === 3 richtig und bricht auf anderen Builds.)
 const bodyStart = 16 + Math.ceil(headerSize / 4) * 4;
 const entries = [];
 (function walk(node, prefix) {

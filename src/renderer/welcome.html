@@ -8,9 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <style>
-
-    :root {
+  <style>    :root {
       --bg: #121212;
       --stripe: #1d1d1d;
       --panel-brand: #181818;
@@ -67,7 +65,6 @@
     body.no-hand-cursor * { cursor: default !important; }
     body.no-hand-cursor .field { cursor: text !important; }
 
-    /* ───── window controls ───── */
     .win-controls {
       position: fixed;
       top: 14px;
@@ -79,7 +76,6 @@
     }
     .win-controls.no-api .win-icon { display: none; }
 
-    /* ───── buttons ───── */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -108,7 +104,6 @@
     .btn.secondary { background-color: var(--el); color: var(--text); }
     .btn.secondary:hover { background-color: var(--el-hover); }
 
-    /* ───── card ───── */
     .card {
       width: 100%;
       max-width: 780px;
@@ -200,7 +195,6 @@
       flex-shrink: 0;
     }
 
-    /* ───── headings ───── */
     .head { display: flex; align-items: center; gap: 12px; }
     .head-icon {
       width: 40px;
@@ -216,7 +210,6 @@
     .head-sub { font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 2px; line-height: 1.35; }
     .head-sub:empty { display: none; }
 
-    /* ───── step 1 ───── */
     .app-title { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
     .lead { font-size: 14px; font-weight: 500; color: var(--muted); line-height: 1.45; margin-top: -6px; }
 
@@ -241,7 +234,7 @@
 
     .lang-row { display: flex; align-items: center; gap: 10px; }
     .lang-row > svg { width: 22px; height: 22px; color: var(--muted); }
-    /* dropdown (same structure as the app's .m3-dropdown) */
+
     .dd { position: relative; flex: 1; min-width: 0; }
 
     .dd-trigger {
@@ -331,7 +324,6 @@
     .dd-option:hover { background-color: #3d3d3d; }
     .dd-option.selected { background-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 
-    /* ───── themes ───── */
     .themes-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 
     .theme-card {
@@ -373,7 +365,6 @@
     .mock-bar { height: 3px; width: 60%; background-color: var(--m-accent); border-radius: 2px; }
     .mock-bottom { height: 8px; background-color: var(--m-surface); margin-top: 3px; }
 
-    /* ───── sliders ───── */
     .sliders { display: flex; flex-direction: column; gap: 10px; }
     .slider-row { display: flex; align-items: center; gap: 12px; }
     .slider-row > svg { width: 20px; height: 20px; color: var(--muted); }
@@ -387,7 +378,6 @@
       flex-shrink: 0;
     }
 
-    /* thin thumbless slider (same as the app: 4px track, fill via --prog) */
     .sl-range {
       --prog: 50%;
       -webkit-appearance: none;
@@ -418,7 +408,6 @@
         linear-gradient(to right, #ff4d4d, #ffa64d, #ffff4d, #4dff4d, #4dffff, #4d4dff, #ff4dff, #ff4d4d);
     }
 
-    /* ───── rows ───── */
     .rows { display: flex; flex-direction: column; gap: 6px; }
 
     .row {
@@ -521,7 +510,7 @@
       .dots { bottom: 10px; }
       .themes-grid { grid-template-columns: repeat(3, 1fr); }
     }
-  </style>
+</style>
   <link rel="stylesheet" href="vengeance.css">
 </head>
 <body>
@@ -559,7 +548,6 @@
     <section class="content">
       <div class="panes" id="panes">
 
-        <!-- 1 · Welcome -->
         <div class="pane" id="step1">
           <h1 class="app-title">Vengeance</h1>
           <p class="lead" data-i18n>Free, open-source music player.</p>
@@ -608,7 +596,6 @@
           </div>
         </div>
 
-        <!-- 2 · Look -->
         <div class="pane is-hidden" id="step2">
           <div class="head">
             <div class="head-icon"><svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg></div>
@@ -657,7 +644,6 @@
           </div>
         </div>
 
-        <!-- 3 · Options -->
         <div class="pane is-hidden" id="step3">
           <div class="head">
             <div class="head-icon"><svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg></div>
@@ -700,7 +686,6 @@
           </div>
         </div>
 
-        <!-- 4 · Launcher -->
         <div class="pane is-hidden" id="step4">
           <div class="head">
             <div class="head-icon"><svg viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg></div>
@@ -730,7 +715,6 @@
           </div>
         </div>
 
-        <!-- 5 · Connect -->
         <div class="pane is-hidden" id="step5">
           <div class="head">
             <div class="head-icon"><svg viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg></div>
@@ -779,7 +763,6 @@
       </div>
     </section>
   </main>
-
 
   <script>
     const bridge = {
@@ -881,7 +864,7 @@
     let busy = false;
     let finished = false;
 
-    /* ───── navigation ───── */
+     
 
     function updateChrome() {
       document.querySelectorAll('.dots i').forEach((dot, i) => dot.classList.toggle('active', i + 1 === current));
@@ -925,7 +908,7 @@
       else go(current + 1);
     });
 
-    /* ───── theme ───── */
+     
 
     const hueSlider = document.getElementById('hueSlider');
     const brightnessSlider = document.getElementById('brightnessSlider');
@@ -1021,7 +1004,7 @@
 
     applyPreset('light-purple-vibrant');
 
-    /* ───── switches ───── */
+     
 
     const SWITCH_HTML = '<span class="sw-thumb"></span>';
     document.querySelectorAll('.sw').forEach((sw) => { sw.innerHTML = SWITCH_HTML; });
@@ -1062,7 +1045,7 @@
       bgSub.textContent = bgDisplayName(bgUrl);
     });
 
-    /* ───── discord ───── */
+     
 
     const discordSwitch = document.getElementById('discordSwitch');
     const discordSub = document.getElementById('discordSub');
@@ -1086,7 +1069,7 @@
       if (discordOn) setTimeout(refreshDiscord, 1800);
     });
 
-    /* ───── launcher ───── */
+     
 
     const launcherSwitch = document.getElementById('launcherSwitch');
     const launcherSub = document.getElementById('launcherSub');
@@ -1139,7 +1122,7 @@
 
     initLauncher();
 
-    /* ───── spotify import ───── */
+     
 
     const spotifyUrl = document.getElementById('spotifyUrl');
     const spotifyImportBtn = document.getElementById('spotifyImportBtn');
@@ -1183,7 +1166,7 @@
       if (e.key === 'Enter') runSpotifyLookup();
     });
 
-    /* ───── finish / skip ───── */
+     
 
     async function finish() {
       if (finished) return;
@@ -1216,7 +1199,7 @@
     }
 
     document.getElementById('winControls').classList.toggle('no-api', !(bridge.api && bridge.api.closeWindow));
-    // macOS shows native traffic lights instead.
+     
     if (bridge.api && bridge.api.platform === 'darwin') document.getElementById('winControls').style.display = 'none';
     document.getElementById('winMinBtn').addEventListener('click', () => {
       if (bridge.api && bridge.api.minimizeWindow) bridge.api.minimizeWindow();
@@ -1232,7 +1215,7 @@
       setTimeout(() => bridge.finish({ skipped: true }), 350);
     });
 
-    /* ───── language ───── */
+     
 
     const TRANSLATION_LANGUAGES = [
       { code: 'af', name: 'Afrikaans', flag: '🇿🇦' },

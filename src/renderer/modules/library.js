@@ -1,4 +1,3 @@
-
 'use strict';
 
 var backfillAddedAt = window.backfillAddedAt || function(tracks) { return tracks; };
@@ -882,8 +881,6 @@ window.HomeCache = HomeCache;
         if (!res || !res.ok) return;
         const data = await res.json().catch(() => null);
         const candidates = (data && Array.isArray(data.tracks)) ? data.tracks : [];
-        // Kandidaten mit passendem Interpreten bevorzugen, damit ein
-        // gleichnamiger Song eines anderen Künstlers nicht übernommen wird.
         const artistMatched = (typeof artistsCompatible === 'function')
           ? candidates.filter(c => !c || !c.artist || artistsCompatible(tr.artist, c.artist))
           : candidates;
@@ -1102,13 +1099,13 @@ window.HomeCache = HomeCache;
     if (!track) return;
     repairTikTokTrack(track);
     const exists = state.favorites.some(f => isSameTrack(f, track));
-    
+
     if (exists) {
       state.favorites = state.favorites.filter(f => !isSameTrack(f, track));
     } else {
       state.favorites.unshift(stampAddedAt(track));
     }
-    
+
     localStorage.setItem('devsize_favorites', JSON.stringify(state.favorites));
     updateFavoritesBadge();
     updateFavoriteIcon();
@@ -1618,7 +1615,7 @@ window.HomeCache = HomeCache;
     if (!Array.isArray(state.localFiles)) state.localFiles = [];
     if (!Array.isArray(state.localTracks)) state.localTracks = [];
 
-    
+
 
     try {
       const removedBlacklist = safeJson('riff_removed_local_paths', []);
@@ -2743,7 +2740,7 @@ function proxiedThumb(src) {
     }
   }
 
-  
+
   setInterval(async () => {
     try {
       const playlistsToSync = (state.playlists || []).filter(p => p && p.syncEnabled && p.syncUrl);
@@ -3944,7 +3941,7 @@ function proxiedThumb(src) {
       boundMap(waveformPeakCache, 20);
     }
 
-    
+
     (async () => {
       try {
         let targetUrl = '';
@@ -4960,9 +4957,6 @@ function proxiedThumb(src) {
   }
   const ARTIST_COMPARE_STOP_WORDS = new Set(['the', 'lil', 'dj', 'mc', 'prod', 'official', 'records', 'music', 'audio', 'video', 'topic', 'vevo', 'feat', 'ft', 'and', 'with']);
 
-  // Zwei Interpreten gelten als kompatibel, wenn sie sich (nach Normalisierung)
-  // gleichen oder ein eindeutiges Namenswort teilen. Verhindert, dass ein
-  // gleichnamiger Song eines fremden Künstlers übernommen wird.
   function artistsCompatible(a, b) {
     const norm = (value) => {
       const raw = typeof getNormalizedPrimaryArtist === 'function'
@@ -6646,7 +6640,7 @@ function proxiedThumb(src) {
         return !pinnedTracks.some(p => (cid && getTrackCanonicalId(p) === cid) || isSameTrack(p, tr));
       });
       if (sbSortMode === 'Custom') {
-         
+
       } else if (sbSortMode === 'Alphabetical') {
         libTracks.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
       } else if (sbSortMode === 'Recently Added') {

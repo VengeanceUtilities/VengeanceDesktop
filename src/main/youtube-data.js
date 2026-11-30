@@ -163,7 +163,6 @@ function extractTracksFromResponse(root, platform) {
       if (!videoId || !title || seen.has(videoId)) return;
       seen.add(videoId);
 
-      // Artist sauber aus flexColumns[1] ziehen
       const artistRuns = flex1Runs.filter((r) => {
         const pageType = r?.navigationEndpoint?.browseEndpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType || '';
         return pageType === 'MUSIC_PAGE_TYPE_ARTIST' || pageType === 'MUSIC_PAGE_TYPE_USER_CHANNEL';
@@ -260,7 +259,6 @@ function extractLibraryPlaylists(root) {
     if (!r) return;
     const browseId = r.navigationEndpoint?.browseEndpoint?.browseId || '';
     if (!browseId || !browseId.startsWith('VL')) return;
-    // System-Playlists (Liked Music, Episodes etc.) überspringen
     const rawId = browseId.slice(2);
     if (['LM', 'SE', 'SS', 'LL', 'WL'].includes(rawId) || seen.has(browseId)) return;
     seen.add(browseId);

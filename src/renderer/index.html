@@ -11,8 +11,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="vengeance.css">
   <script>if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '')) document.documentElement.classList.add('platform-darwin');</script>
-  <style id="tg-account-critical-css">
-  #view-settings .settings-view {
+  <style id="tg-account-critical-css">  #view-settings .settings-view {
     position: relative !important;
   }
   #view-settings #settings-nav-account.settings-account-nav-btn {
@@ -321,7 +320,7 @@
   .acc-satellite-btn:active {
     transform: scale(0.95) !important;
   }
-  /* Exact Figma Orbital Coordinates */
+
   .acc-satellite-btn.sat-soundcloud { top: 4px; left: 77px; background: #ff5500 !important; }
   .acc-satellite-btn.sat-wave       { top: 20px; left: 135px; background: #1a1222 !important; }
   .acc-satellite-btn.sat-lastfm     { top: 77px; left: 147px; background: #d51007 !important; }
@@ -387,8 +386,7 @@
   .vengeance-dots-loader.lg i { width: 9px !important; height: 9px !important; }
   .m3-search-shape-stage.is-error .vengeance-dots-loader { display: none !important; }
 </style>
-<style id="boot-skeleton-css">
-#boot-skeleton { position: fixed; inset: 0; z-index: 999999; background: #000000; display: flex; flex-direction: column; padding: 8px; gap: 8px; box-sizing: border-box; user-select: none; pointer-events: all; transition: opacity 160ms ease; }
+<style id="boot-skeleton-css">#boot-skeleton { position: fixed; inset: 0; z-index: 999999; background: #000000; display: flex; flex-direction: column; padding: 8px; gap: 8px; box-sizing: border-box; user-select: none; pointer-events: all; transition: opacity 160ms ease; }
 #boot-skeleton.hide { opacity: 0; pointer-events: none; }
 .bs-top { height: 52px; display: flex; align-items: center; justify-content: center; position: relative; flex-shrink: 0; }
 .bs-search-row { display: flex; align-items: center; gap: 8px; }
@@ -405,7 +403,6 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
   <script>try { if (localStorage.getItem('riff_sidebar_width') !== '84') document.body.classList.add('sidebar-expanded'); const homeNextToSearch = localStorage.getItem('riff_home_next_to_search') !== '0'; document.body.classList.toggle('home-next-to-search', homeNextToSearch); } catch(_){}</script>
   <div id="boot-skeleton"><div class="bs-top"><div class="bs-search-row"><div class="bs-home-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4,19V10Q4,9.52 4.21,9.1Q4.43,8.67 4.8,8.4l6-4.5Q11.33,3.5 12,3.5t1.2,0.4l6,4.5q0.38,0.28 0.59,0.7Q20,9.52 20,10v9q0,0.82-0.59,1.41T18,21H15q-0.42,0-0.71-0.29Q14,20.43 14,20V15q0-0.43-0.29-0.71T13,14H11q-0.42,0-0.71,0.29T10,15v5q0,0.43-0.29,0.71T9,21H6q-0.82,0-1.41-0.59T4,19Z"/></svg></div><div class="bs-search-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><span>Search tracks, artists, or albums...</span></div></div></div><div class="bs-grid"><div class="bs-box"></div><div class="bs-box"></div><div class="bs-box"></div></div><div class="bs-bottom"></div><div class="bs-center-loader"><i></i><i></i><i></i></div></div>
   <div id="fx-root"></div>
-
 
   <div id="bg-mesh-a" class="bg-mesh-layer"></div>
   <div id="bg-mesh-b" class="bg-mesh-layer"></div>
@@ -2753,7 +2750,6 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
             </div>
           </div>
 
-
           <div class="settings-section" data-cat="storage">
             <span class="settings-section-title">Storage</span>
 
@@ -2899,7 +2895,6 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
             </div>
             </div>
           </div>
-
 
           <div class="settings-section" id="settings-section-advanced" data-cat="advanced">
             <button class="adv-section-header" id="btn-toggle-adv-section" type="button">
@@ -3153,7 +3148,6 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
                     </div>
                   </div>
 
-
                   <div class="setting-item">
                     <div class="setting-item-top" style="align-items: center;">
                       <div style="display: flex; flex-direction: column; gap: 2px;">
@@ -3352,6 +3346,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
       <div class="right-panel-artwork-box" id="right-panel-artwork-box">
         <div class="cover-container" id="cover-container">
           <img alt="" class="right-panel-cover" id="right-panel-cover" decoding="async">
+          <video class="right-panel-cover-video hidden" id="right-panel-cover-video" muted playsinline preload="none"></video>
           <div class="right-panel-cover-fallback" id="right-panel-fallback">
             <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
           </div>
@@ -3411,6 +3406,9 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
       </button>
       <button class="btn-icon-pill" id="btn-edit-current-track" title="Edit track title and artist">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </button>
+      <button class="btn-icon-pill hidden" id="btn-toggle-video-mode" title="Switch to video" aria-label="Switch to video">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="2.5"></rect><path d="m15.5 12 5-3v6l-5-3Z"></path></svg>
       </button>
       <button class="btn-icon-pill" id="btn-playbar-more" title="More options" aria-label="More options">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle><circle cx="5" cy="12" r="2"></circle></svg>
@@ -4363,7 +4361,6 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
     </div>
   </div>
 
-
   <div class="modal-backdrop hidden" id="track-art-modal">
     <div class="dialog-card modal-content" style="width: 460px; max-width: min(460px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 16px;">
       <div class="dialog-header" style="display: flex; justify-content: space-between; align-items: center;">
@@ -4735,6 +4732,9 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
       </svg>
     </button>
+    <button class="tv-karaoke-close hidden" id="btn-tvk-video-mode" title="Switch to video" aria-label="Switch to video">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+    </button>
     <button class="tv-karaoke-close" id="btn-tvk-cover-mode" title="Toggle album cover" aria-label="Toggle album cover">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
     </button>
@@ -4894,6 +4894,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
     <div class="tv-karaoke-layout">
       <div class="tv-side">
         <img class="tv-cover" id="tv-cover" alt="">
+        <video class="tv-cover tv-cover-video hidden" id="tv-cover-video" muted playsinline preload="none"></video>
         <div class="tv-karaoke-meta" id="tv-karaoke-meta">
           <div class="tv-karaoke-title" id="tv-karaoke-title"></div>
           <div class="tv-karaoke-artist" id="tv-karaoke-artist"></div>
@@ -5039,6 +5040,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
   <script src="modules/import.js"></script>
   <script src="modules/artist.js"></script>
   <script src="modules/ui.js"></script>
+  <script src="modules/video-mode.js"></script>
   <script src="app.js"></script>
   <script src="vengeance.js"></script>
 </body>

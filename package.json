@@ -1,6 +1,6 @@
 {
   "name": "vengeance",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "main": "src/main/main.js",
   "bin": {
     "Vengeance": "src/main/cli.js"

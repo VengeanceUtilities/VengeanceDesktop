@@ -686,11 +686,9 @@
   function upgradeCoverUrl(url) {
     if (!url || typeof url !== 'string') return '';
     let u = url.trim();
-    // Spotify 64px / 300px -> 640px HD
     if (u.includes('i.scdn.co/image/')) {
       u = u.replace(/ab67616d0000(?:4851|1e02)/g, 'ab67616d0000b273');
     }
-    // YouTube Music / Google CDN 60px / 120px -> 1000px HD
     if (u.includes('googleusercontent.com') || u.includes('ggpht.com')) {
       if (/=w\d+-h\d+/i.test(u)) {
         u = u.replace(/=w\d+-h\d+[^&]*/i, '=w1000-h1000-l90-rj');
@@ -711,7 +709,6 @@
     });
   }
 
-  // Bereits gespeicherte Low-Res-Cover beim Start einmal automatisch auf HD hochstufen
   (function upgradeExistingSavedCovers() {
     try {
       let changedFav = false;

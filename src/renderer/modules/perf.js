@@ -1,11 +1,3 @@
-/* ==========================================================================
-   Vengeance Performance Guard
-   - haelt den Renderer im Leerlauf an (Fenster minimiert/verdeckt)
-   - drosselt Animationen, wenn das Fenster den Fokus verliert
-   - misst FPS und schaltet bei anhaltend niedriger Bildrate Effekte runter
-   - Debug-HUD (Strg+Shift+P) mit FPS, Heap, DOM-Groesse und Prozess-Metriken
-   Muss moeglichst frueh laden, damit der rAF-Wrapper vor allen Loops sitzt.
-   ========================================================================== */
 'use strict';
 
 (function initVengeancePerf() {
@@ -84,8 +76,6 @@
     realRaf(tick);
   }
 
-  // Alle Module laufen ueber diesen Wrapper: bei verstecktem Fenster passiert
-  // gar nichts mehr, ohne Fokus hoechstens UNFOCUSED_FPS Bilder pro Sekunde.
   window.requestAnimationFrame = function (cb) {
     if (typeof cb !== 'function') return 0;
     var id = nextId++;
@@ -122,13 +112,7 @@
     applyWindowState();
   }
 
-  // Watchdog: falls das Fenster wieder sichtbar wird, der Compositor aber keinen
-  // Frame liefert (z. B. minimiert wiederhergestellt), wuerde der Ticker sonst
-  // fuer immer haengen und der ganze rAF-Verkehr mit ihm.
   setInterval(function () {
-    // Zustand gegen die Realitaet abgleichen: Electron meldet beim Start nicht
-    // immer ein sauberes visibilitychange/focus, und ein falsches "unsichtbar"
-    // wuerde den kompletten rAF-Verkehr (Slider, Visualizer, UI-Updates) lahmlegen.
     if (document.hidden !== !visible) setVisible(!document.hidden);
     if (document.hasFocus && document.hasFocus() !== focused && visible) setFocused(document.hasFocus());
     if (visible && tickerOn && (Date.now() - lastTickWall) > 1500) {
@@ -148,7 +132,6 @@
   }
   document.addEventListener('DOMContentLoaded', applyWindowState);
 
-  // ---------- FPS-Messung + automatische Qualitaetsstufe -------------------
   var frames = 0;
   var windowStart = 0;
   var lowStreak = 0;
@@ -169,8 +152,6 @@
       perf.frameMs = Math.round((span / frames) * 10) / 10;
       frames = 0;
       windowStart = ts;
-      // Nur bewerten, wenn ungedrosselt gerendert wird (sichtbar und fokussiert),
-      // sonst zaehlt der Frame-Cap als "langsam" und die Optik wuerde grundlos fallen.
       if (visible && focused) {
         if (perf.fps < LOW_FPS) { lowStreak++; highStreak = 0; }
         else if (perf.fps > HIGH_FPS) { highStreak++; lowStreak = 0; }
@@ -181,14 +162,10 @@
         lowStreak = 0; highStreak = 0;
       }
     }
-    // Ueber den Wrapper messen, nicht ueber das native rAF: sonst zeigt das
-    // HUD die Compositor-Frequenz (z. B. 165 Hz) statt der Bildrate, die die
-    // App tatsaechlich bekommt, und der 30-fps-Cap bliebe unsichtbar.
     window.requestAnimationFrame(meter);
   }
   window.requestAnimationFrame(meter);
 
-  // ---------- Debug-HUD ----------------------------------------------------
   var hudRoot = null;
   var hudTimer = null;
   var hudMetrics = null;
@@ -226,7 +203,6 @@
   var blurCountTs = 0;
 
   function countBlurLayers() {
-    // getComputedStyle ueber alle Knoten ist teuer: hoechstens alle 3 s messen.
     var now = Date.now();
     if (now - blurCountTs < 3000) return blurCount;
     blurCountTs = now;
@@ -237,8 +213,6 @@
       var cs = getComputedStyle(el);
       var bf = cs.backdropFilter || cs.webkitBackdropFilter;
       if (!bf || bf === 'none') continue;
-      // Nur tatsaechlich gemalte Layer zaehlen, sonst zaehlt das HUD die
-      // unsichtbaren Dialog-Backdrops mit und luegt sich selbst an.
       if (cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.02) continue;
       if (!el.getBoundingClientRect || el.getBoundingClientRect().width < 1) continue;
       count++;
@@ -300,8 +274,6 @@
   });
 
   perf.hud = setHud;
-  // Nur fuer Tests/Debug: Fensterzustand von Hand setzen (document.hidden ist
-  // in versteckten Tabs dauerhaft true, damit laesst sich sonst nichts messen).
   perf._setWindowState = function (vis, foc) {
     visible = !!vis;
     if (typeof foc === 'boolean') focused = foc;

@@ -1,4 +1,3 @@
-
 'use strict';
 
 var streamPrefetchQueue = window.streamPrefetchQueue || [];
@@ -1149,9 +1148,6 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
       }
       if (track.title && typeof getTrackNormalizedKey === 'function') {
         const normKey = getTrackNormalizedKey(track.artist, track.title);
-        // Nur eine Video-ID übernehmen, die wirklich zum Interpreten passt -
-        // sonst würde ein einmal falsch aufgelöster Song dauerhaft den
-        // gleichnamigen Track eines anderen Künstlers abspielen.
         const resolvedArtistGuard = (data && data.sourceMeta && data.sourceMeta.artist) || '';
         const resolvedArtistOk = !resolvedArtistGuard
           || typeof artistsCompatible !== 'function'
@@ -2041,9 +2037,9 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
       if (!el.nativeAudio) return;
       const extMuted = !!el.nativeAudio.muted;
       const extVol = Math.round(el.nativeAudio.volume * 100) / 100;
-      
 
-      
+
+
 
       if (audioEngine && Number.isFinite(audioEngine.appliedElementVolume) &&
           Math.abs(el.nativeAudio.volume - audioEngine.appliedElementVolume) < 0.005) return;
@@ -3047,7 +3043,7 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
     badgeDiscordRpc = badgeDiscordRpc || document.getElementById('badge-discord-rpc');
     if (btnDiscordRpc) {
       btnDiscordRpc.classList.toggle('active', state.discordRpcEnabled);
-      
+
     }
     if (badgeDiscordRpc) {
       badgeDiscordRpc.textContent = state.discordRpcEnabled ? 'on' : 'off';

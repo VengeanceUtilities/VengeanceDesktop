@@ -1,11 +1,8 @@
-
 'use strict';
 
 var REVERSE_TO_EN = window.REVERSE_TO_EN || {};
 window.REVERSE_TO_EN = REVERSE_TO_EN;
 
-// Shuffle-Zustand liegt unter dem Vengeance-Praefix; der alte riff_-Schluessel
-// wird nur noch lesend als Fallback verwendet und beim ersten Schreiben entfernt.
 function readStoredShuffle() {
   try {
     var v = localStorage.getItem('vengeance_shuffle');
@@ -380,7 +377,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
           i18nPending.delete(key);
           const tr = ok && translations && translations[i];
           if (tr && tr !== s) i18nSessionMap.get(lang).set(s, tr);
-          else i18nFailed.add(key);  
+          else i18nFailed.add(key);
         });
       };
       fetch(`http://127.0.0.1:${state.serverPort}/api/i18n-batch`, {
@@ -442,7 +439,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       ? Number(duration)
       : (type === 'error' ? 4000 : 2600);
 
-                                                                     
+
     const existing = activeToastRows.find(r => r.cleanMessage === cleanMessage && r.type === type);
     if (existing) {
       existing.count++;
@@ -462,14 +459,14 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       return;
     }
 
-                                    
+
     if (!activeToastGroup || !activeToastGroup.isConnected || activeToastGroup.classList.contains('leaving')) {
       activeToastGroup = document.createElement('div');
       activeToastGroup.className = 'vengeance-toast';
       container.appendChild(activeToastGroup);
     }
 
-                                                                    
+
     if (activeToastRows.length >= MAX_TOAST_ROWS) {
       const oldest = activeToastRows[0];
       removeToastRow(oldest, true);

@@ -1,8 +1,5 @@
-
 'use strict';
 
-// Canvas-Backing-DPR: auf 1.5 begrenzt (siehe app.js). Muss ueberall benutzt
-// werden, wo Canvas-Groesse gesetzt *oder* in Canvas-Pixeln gerechnet wird.
 function canvasDpr() {
   return (typeof window.__getDpr === 'function') ? window.__getDpr() : (window.devicePixelRatio || 1);
 }
@@ -1146,7 +1143,7 @@ window.scrubProgress = scrubProgress;
             }
           }
 
-          
+
           const isKnobExplicit = !noKnob && localStorage.getItem('riff_progress_knob') === 'true';
           const showKnob = isKnobExplicit && (isDraggingScrubber || isHoveringScrubber);
           if (showKnob) {
@@ -1289,7 +1286,7 @@ window.scrubProgress = scrubProgress;
               }
             }
 
-            
+
             const isTvkKnobExplicit = !noKnob && localStorage.getItem('riff_progress_knob') === 'true';
             const showTvkKnob = isTvkKnobExplicit && (isDraggingScrubber || isHoveringTvkScrubber);
             if (showTvkKnob) {

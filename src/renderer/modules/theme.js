@@ -1,4 +1,3 @@
-
 'use strict';
 
 var customThemes = window.customThemes || [];
@@ -152,7 +151,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
     const styleKey = state.paletteStyle || 'classic';
     const style = PALETTE_STYLES[styleKey] || PALETTE_STYLES.classic;
-    
+
 
     const surfSat = applyBgIntensity ? Math.min(28, Math.round(s * intensityFactor * (style.surfSatScale * 0.65))) : 0;
 
@@ -226,7 +225,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     } else {
       const B = (v) => Math.max(0, Math.min(24, Math.round(v * (0.35 + br * 0.95))));
       if (isMonochrome) {
-        
+
 
         const monoBr = (typeof state.monoBrightness === 'number' ? state.monoBrightness : 100) / 100;
         const monoPriL = Math.min(100, Math.round(50 + monoBr * 50));
@@ -256,7 +255,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
         setToken('--md-sys-color-error', '#8A8A8A');
         setToken('--md-sys-color-on-error', '#121212');
       } else {
-        
+
 
         const sat = Math.min(100, Math.round(60 * intensityFactor * style.priSatScale));
         const satMed = Math.min(100, Math.round(50 * intensityFactor * style.priSatScale));
@@ -264,7 +263,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
         const satLow2 = Math.min(100, Math.round(30 * intensityFactor * style.contSatScale));
         const priHex = hslToHex(h, sat, 75);
         const priRgb = hexToRgb(priHex);
-        
+
 
         const SB = (v) => applyBgIntensity ? Math.max(Math.round(intensityFactor * 4), B(v)) : B(v);
 
@@ -901,9 +900,6 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     scheduleLikedCoverTint(hexColor, mode, intensity, brightness);
   }
 
-  // Reading computed styles right after writing the palette vars forces a full
-  // style recalc of the whole app (~100-300 ms). Coalesce it into one pass per
-  // frame so rapid theme changes (color picker drag, presets, sliders) stay fluid.
   var _themeColorRefreshRaf = 0;
   function scheduleThemeColorRefresh() {
     if (_themeColorRefreshRaf) return;
@@ -913,8 +909,6 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     });
   }
 
-  // The liked-cover tint loops over 40k pixels. Debounce it so a burst of theme
-  // changes only paints the final result instead of every intermediate step.
   var _likedTintTimer = 0;
   var _likedTintArgs = null;
   function scheduleLikedCoverTint(hex, mode, intensity, brightness) {
@@ -1232,7 +1226,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       if (badge) badge.textContent = isEnabled ? 'on' : 'off';
       if (btn) {
         btn.classList.toggle('active', !!isEnabled);
-        
+
       }
     });
   }
@@ -2525,11 +2519,7 @@ window.setCoverBg = setCoverBg;
 window.refreshCachedThemeColors = refreshCachedThemeColors;
 window.updateCustomBg = updateCustomBg;
 
-// ============================================================================
-  // VENGEANCE EXTENSIONS: Theme Presets, Custom Header Name & Discord RPC Spoof
-  // ============================================================================
   (function initVengeanceThemeAndRpcUI() {
-    // --- 1. Custom App / Header Name ---
     function applyCustomAppName(rawName) {
       const name = String(rawName || '').trim() || 'Vengeance';
       document.title = name;
@@ -2542,7 +2532,6 @@ window.updateCustomBg = updateCustomBg;
     window.applyCustomAppName = applyCustomAppName;
     applyCustomAppName(localStorage.getItem('vengeance_custom_app_name') || 'Vengeance');
 
-    // --- 2. Sternenfeld-Overlay für Void Nebula ---
     let starsRaf = null;
     function setNebulaStars(enabled) {
       localStorage.setItem('vengeance_nebula_stars', enabled ? '1' : '0');
@@ -2593,7 +2582,6 @@ window.updateCustomBg = updateCustomBg;
       setNebulaStars(true);
     }
 
-    // --- 3. Theme-Presets ---
     const VENGEANCE_THEME_PRESETS = [
       {
         id: 'void-nebula',
@@ -2824,7 +2812,6 @@ window.updateCustomBg = updateCustomBg;
       if (typeof showToast === 'function') showToast(`Theme preset: ${preset.name}`, 'success');
     }
 
-    // --- 4. UI in Theme-Settings injizieren ---
     const themeGroup = document.querySelector('#view-settings .settings-section[data-cat="theme"] .m3-group');
     if (themeGroup && !document.getElementById('setting-vengeance-presets')) {
       const presetItem = document.createElement('div');
@@ -2884,7 +2871,6 @@ window.updateCustomBg = updateCustomBg;
       }
     }
 
-   // --- 5. Discord RPC Spoofing UI in Integrations-Settings injizieren ---
     const artistStatusCard = document.getElementById('card-discord-artist-status');
     if (artistStatusCard && artistStatusCard.parentNode && !document.getElementById('card-discord-spoof')) {
       const TYPE_OPTS = [
@@ -3060,7 +3046,6 @@ window.updateCustomBg = updateCustomBg;
       if (inpApp) inpApp.addEventListener('change', syncRpcConfig);
     }
 
-    // --- 6. Discord RPC beim App-Start automatisch aktivieren ---
     setTimeout(() => {
       if (localStorage.getItem('riff_discord_rpc') === null) {
         localStorage.setItem('riff_discord_rpc', 'true');
@@ -3074,9 +3059,6 @@ window.updateCustomBg = updateCustomBg;
       }
     }, 800);
   })();
-  // ==========================================================================
-  // VENGEANCE EXTENSIONS: Built-in background & banner galleries
-  // ==========================================================================
   (function initVengeanceMediaGalleries() {
     function svgUrl(svg) {
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -3295,14 +3277,12 @@ window.updateCustomBg = updateCustomBg;
     syncTiles('vg-banner-gallery', localStorage.getItem('riff_banner_media') || '');
   })();
 
-/* --- Settings rehydrate: make every settings control reflect what is actually stored --- */
 (function initVengeanceSettingsSync() {
   function num(v) { return (typeof v === 'number' && Number.isFinite(v)) ? v : NaN; }
   function applyOnce() {
     try {
       var stale = false;
 
-      // Mesh brightness (theme) - init ran before state was hydrated
       var mesh = document.getElementById('slider-mesh-brightness');
       var meshVal = document.getElementById('val-mesh-brightness');
       var meshTarget = (typeof state !== 'undefined') ? num(state.meshBrightness) : NaN;
@@ -3315,7 +3295,6 @@ window.updateCustomBg = updateCustomBg;
         if (meshVal) meshVal.textContent = meshTarget + '%';
       }
 
-      // Monochrome brightness (theme)
       var mono = document.getElementById('slider-theme-mono-brightness');
       var monoVal = document.getElementById('val-theme-mono-brightness');
       var monoTarget = (typeof state !== 'undefined') ? num(state.monoBrightness) : NaN;
@@ -3328,7 +3307,6 @@ window.updateCustomBg = updateCustomBg;
         if (monoVal) monoVal.textContent = monoTarget + '%';
       }
 
-      // Lyrics gradient tightness
       var tight = document.getElementById('slider-lyrics-tightness');
       var tightVal = document.getElementById('val-lyrics-tightness');
       var tRaw = parseInt(localStorage.getItem('riff_lyrics_gradient_tightness') || localStorage.getItem('riff_gradient_tight'), 10);
@@ -3339,7 +3317,6 @@ window.updateCustomBg = updateCustomBg;
       }
       if (typeof applyLyricsGradientTightness === 'function') applyLyricsGradientTightness();
 
-      // Stream timeout (feeds the playback stall watchdog)
       var st = document.getElementById('slider-stream-timeout');
       var stVal = document.getElementById('val-stream-timeout');
       if (st && !st.dataset.vgWired) {
@@ -3361,7 +3338,6 @@ window.updateCustomBg = updateCustomBg;
         stVal.textContent = st.value + 's';
       }
 
-      // Visualizer sensitivity / smoothing (two mirrored sliders share one stored value)
       var vizPairs = [
         ['slider-viz-sens', 'val-viz-sens', 'slider-bar-viz-sens', 'val-bar-viz-sens', 'riff_viz_sens'],
         ['slider-viz-smooth', 'val-viz-smooth', 'slider-bar-viz-smooth', 'val-bar-viz-smooth', 'riff_viz_smooth']
@@ -3384,7 +3360,6 @@ window.updateCustomBg = updateCustomBg;
         });
       });
 
-      // Defensive re-sync for the mirrored <select> controls
       var mirrors = [
         ['select-banner-fit', 'riff_banner_fit'],
         ['select-search-pos', 'riff_search_pos'],

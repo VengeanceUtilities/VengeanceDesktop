@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * Berechnet sha512 + size in dist/latest.yml neu.
- *
- * Noetig, wenn der Installer NACH dem Build veraendert wird - z. B. weil er
- * bei SignPath/anderen Diensten nachtraeglich signiert wurde. Ohne diesen
- * Schritt verweigert electron-updater den Download (Hash-Mismatch).
- *
- * Aufruf: node scripts/patch-latest-yml.js [pfad/zu/dist]
- */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

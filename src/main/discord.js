@@ -21,8 +21,8 @@ let config = {
   clientId: DEFAULT_CLIENT_ID,
   appName: 'Vengeance Desktop',
   appVersion: '0.7.6',
-  activityType: 2, // 0=Playing, 1=Streaming (Gateway), 2=Listening, 3=Watching, 5=Competing
-  platform: 'desktop', // desktop, xbox, ps5, ios, android, samsung
+  activityType: 2,
+  platform: 'desktop',
   userToken: '',
   showButtons: true,
   showWebsiteButton: true,

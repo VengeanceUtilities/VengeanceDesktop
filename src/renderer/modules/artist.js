@@ -1,4 +1,3 @@
-
 'use strict';
 
   async function updateRightPanelCredits(track) {
@@ -341,8 +340,6 @@
         }
       }
 
-      // The artist endpoint sometimes echoes the raw query back as the artist name.
-      // If the query was just a typo of the top track's artist, resolve the real artist instead.
       if (normA === normQ && topArtist && normalizeImportText(topArtist) !== normQ && latQ) {
         const latTop = typeof normalizeForMatch === 'function' ? normalizeForMatch(topArtist) : normalizeImportText(topArtist);
         const topIsClose = latTop && Math.abs(latTop.length - latQ.length) <= 2 && editDistance(latTop, latQ) <= 2;
@@ -1563,7 +1560,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
         ensureArtistTableHead(catTracksList);
         renderTracks(catTracksList, tracks, 'artist');
       }
-    } else {  
+    } else {
       if (catTitle) catTitle.textContent = lang === 'ru' ? 'Все треки' : (t('All tracks') || 'All tracks');
       const tracks = data.tracks || [];
       const trkSuffix = lang === 'ru' ? 'треков' : 'tracks';
@@ -1748,7 +1745,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
 
     if (el.artistProfileName) el.artistProfileName.textContent = artistData.name || cleanName;
 
-     
+
     if (btnFollow) {
       const isFollowed = isArtistFollowed(cleanName);
       btnFollow.classList.toggle('active', isFollowed);
@@ -1775,7 +1772,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       };
     }
 
-     
+
     if (btnBlock) {
       const isBlocked = isArtistBlocked(cleanName);
       btnBlock.classList.toggle('active', isBlocked);
@@ -1791,7 +1788,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       };
     }
 
-     
+
     const bioCacheKey = cleanName.toLowerCase();
     const rawBio = (artistData && artistData.bio) ? artistData.bio : '';
     const cleanBio = rawBio.replace(/<[^>]*>/g, '').trim();
@@ -1810,10 +1807,10 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       if (btnBioModal) btnBioModal.classList.add('hidden');
     }
 
-     
+
     if (el.artistVerifiedBadge) el.artistVerifiedBadge.classList.toggle('hidden', !artistData.isVerified);
 
-     
+
     const fans = artistData.fans || artistData.nb_fan || 0;
     let numListeners = 0;
     if (artistData.monthlyListeners) {
@@ -1837,7 +1834,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       }
     }
 
-     
+
     const rawBanners = Array.isArray(artistData.banners) && artistData.banners.length > 0
       ? artistData.banners
       : [artistData.banner || artistData.avatar].filter(Boolean);
@@ -1980,7 +1977,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       }
     }
 
-     
+
     const lower = cleanName.toLowerCase();
     const metaCache = safeJson('riff_artist_meta_cache', {});
     metaCache[lower] = {
@@ -2016,7 +2013,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     ensureArtistSearchSortToolbar();
     allTracks.sort((a, b) => getArtistTrackPlaysCount(b) - getArtistTrackPlaysCount(a));
 
-     
+
     const secPopular = document.getElementById('artist-section-popular');
     const popularList = document.getElementById('artist-popular-tracks-list');
     const topTracks = sortAndFilterArtistTracks(allTracks, 'popular', artistSearchQuery).slice(0, 5);
@@ -2035,7 +2032,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       }
     }
 
-     
+
     const secAlbums = document.getElementById('artist-section-albums');
     const albumsShelf = document.getElementById('artist-albums-shelf');
     if (albumsShelf) {
@@ -2048,7 +2045,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       }
     }
 
-     
+
     const secAllTracks = document.getElementById('artist-section-all-tracks');
     const allTracksList = document.getElementById('artist-all-tracks-list');
     const countBadge = document.getElementById('artist-tracks-count-badge');
@@ -2118,7 +2115,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     }
     if (el.artistVerifiedBadge) el.artistVerifiedBadge.classList.add('hidden');
 
-     
+
     const hdrPopular = document.getElementById('artist-hdr-popular');
     const btnMorePopular = document.getElementById('btn-more-popular');
     const hdrAlbums = document.getElementById('artist-hdr-albums');
@@ -2163,7 +2160,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       if (matched && matched.title) resolvedHint = matched.title;
     }
 
-     
+
     const artistCacheKey = 'artist_cache_v5_' + cleanName.toLowerCase() + (resolvedHint ? '_' + resolvedHint.toLowerCase() : '');
     const cachedArtist = window.HomeCache && window.HomeCache.get(artistCacheKey, 6 * 3600 * 1000);
     let hasRenderedFromCache = false;
@@ -2172,7 +2169,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       hasRenderedFromCache = true;
       applyArtistDataToUI(cachedArtist, cleanName, myArtistToken);
     } else {
-       
+
       const secPop = document.getElementById('artist-section-popular');
       if (secPop) secPop.style.display = '';
       if (popularList) renderM3SearchLoader(popularList, 64);
@@ -2186,7 +2183,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       if (allTracksList) renderM3SearchLoader(allTracksList, 64);
     }
 
-     
+
     const bioController = new AbortController();
     const bioTimeout = setTimeout(() => bioController.abort(), 9000);
 

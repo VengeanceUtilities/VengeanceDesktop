@@ -1,4 +1,3 @@
-
 'use strict';
 
 var pluginsCache = window.pluginsCache || [];
@@ -972,9 +971,9 @@ function ensureAboutSupportStyles() {}
 window.ensureAboutSupportStyles = ensureAboutSupportStyles;
 
   function updateRowFade(row) {
-    
-    
-    
+
+
+
     return;
   }
   window.updateRowFade = updateRowFade;
@@ -1320,8 +1319,8 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
   window.refreshCachedSpinners = refreshCachedSpinners;
 
   function startButtonShapeSpinners() {
-     
-     
+
+
     refreshCachedSpinners();
   }
   startButtonShapeSpinners();
@@ -1562,7 +1561,13 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
           showSpotifyNotConnectedToast();
           return performSearch(query);
         }
-        if (data.code === 'spotify_rate_limited' || data.code === 'spotify_unavailable' || data.code === 'spotify_error') {
+        if (data.code === 'spotify_rate_limited') {
+          applySearchSource('', false);
+          setSpotifyCooldown(data.retryAfterSeconds || 3600);
+          spotifyLimitToast(data.retryAfterSeconds || 3600);
+          return performSearch(query);
+        }
+        if (data.code === 'spotify_unavailable' || data.code === 'spotify_error') {
           applySearchSource('', false);
           showToast('Spotify is unavailable right now. Showing results from your library instead.', 'info', 6000);
           return performSearch(query);
@@ -1585,7 +1590,6 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
       });
 
       if (trimmedQuery.length >= 3) {
-        // Always resolve the artist up front so the Artists tab is instant.
         requestSearchArtistCard(true);
       }
     } catch (err) {
@@ -1609,6 +1613,13 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
       const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/${searchEndpoint}?q=${encodeURIComponent(state.searchQuery)}&platform=${searchPlat}&limit=12&offset=${state.searchOffset}`);
       const moreData = await res.json();
       if (state.searchToken !== reqToken) return false;
+      if (moreData && moreData.code === 'spotify_rate_limited') {
+        applySearchSource('', false);
+        setSpotifyCooldown(moreData.retryAfterSeconds || 3600);
+        spotifyLimitToast(moreData.retryAfterSeconds || 3600);
+        state.searchHasMore = false;
+        return false;
+      }
       if (moreData && moreData.success && Array.isArray(moreData.tracks) && moreData.tracks.length > 0) {
         const moreTracks = moreData.tracks;
         const currentCanonicalId = state.currentTrack ? getTrackCanonicalId(state.currentTrack) : '';
@@ -2058,7 +2069,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
           id: activeMeta?.id || (isCurrentPlaying ? (state.currentTrack.resolvedYtId || state.currentTrack.id) : (track.resolvedYtId || track.id)) || ''
         });
         const iconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>';
-        
+
         return {
           id: 'reset-audio-source',
           label: 'Reset audio source',
@@ -4164,6 +4175,69 @@ function bindCoverHoldZoom(wrapEl) {
   try { savedSearchSource = localStorage.getItem('riff_search_source') || ''; } catch (_) {}
   applySearchSource(savedSearchSource, false);
 
+  var SPOTIFY_QUOTA_KEY = 'riff_spotify_quota_until';
+  var spotifyQuotaTimer = null;
+
+  function spotifyCooldownRemainingMs() {
+    var until = 0;
+    try { until = parseInt(localStorage.getItem(SPOTIFY_QUOTA_KEY) || '0', 10) || 0; } catch (_) { until = 0; }
+    return Math.max(0, until - Date.now());
+  }
+
+  function formatSpotifyCooldown(ms) {
+    var mins = Math.max(1, Math.ceil(ms / 60000));
+    if (mins < 60) return mins + ' min';
+    var hours = Math.round(mins / 60);
+    return hours + ' h';
+  }
+
+  function refreshSpotifyButtonState() {
+    var btn = el.searchSourceSpotify;
+    if (!btn) return;
+    var left = spotifyCooldownRemainingMs();
+    var blocked = left > 0;
+    if (blocked && state.searchSource === 'spotify') applySearchSource('', false);
+    btn.style.opacity = blocked ? '0.35' : '';
+    btn.title = blocked ? 'Spotify limit reached - available again in about ' + formatSpotifyCooldown(left) : 'Spotify';
+    if (spotifyQuotaTimer) { clearTimeout(spotifyQuotaTimer); spotifyQuotaTimer = null; }
+    if (blocked) {
+      spotifyQuotaTimer = setTimeout(refreshSpotifyButtonState, Math.min(left, 60000));
+    }
+  }
+
+  function setSpotifyCooldown(seconds) {
+    var secs = Math.max(0, Number(seconds) || 0);
+    if (!secs) return;
+    try { localStorage.setItem(SPOTIFY_QUOTA_KEY, String(Date.now() + secs * 1000)); } catch (_) {}
+    refreshSpotifyButtonState();
+  }
+
+  function spotifyLimitToast(seconds) {
+    var left = spotifyCooldownRemainingMs();
+    if (left <= 0) left = Math.max(0, (Number(seconds) || 3600) * 1000);
+    showToast('Spotify reached its daily search limit. Back in about ' + formatSpotifyCooldown(left) + ' - showing results from your library.', 'info', 8000);
+  }
+
+  function syncSpotifyQuotaFromServer(attempt) {
+    if (!state.serverPort) {
+      if ((attempt || 0) < 12) setTimeout(() => syncSpotifyQuotaFromServer((attempt || 0) + 1), 700);
+      return;
+    }
+    fetch(`http://127.0.0.1:${state.serverPort}/api/spotify-status`)
+      .then(r => r.json())
+      .then(d => {
+        if (d && d.quotaRemainingSeconds > 0) setSpotifyCooldown(d.quotaRemainingSeconds);
+        else if (d && d.quotaRemainingSeconds === 0) {
+          try { localStorage.removeItem(SPOTIFY_QUOTA_KEY); } catch (_) {}
+          refreshSpotifyButtonState();
+        }
+      })
+      .catch(() => {});
+  }
+
+  refreshSpotifyButtonState();
+  syncSpotifyQuotaFromServer(0);
+
   function showSpotifyNotConnectedToast() {
     showToast("Spotify isn't connected yet. Use the Spotify button at the top right to connect.", 'info', 6000);
   }
@@ -4184,6 +4258,10 @@ function bindCoverHoldZoom(wrapEl) {
       e.preventDefault();
       e.stopPropagation();
       const next = state.searchSource === src ? '' : src;
+      if (next === 'spotify' && spotifyCooldownRemainingMs() > 0) {
+        spotifyLimitToast(0);
+        return;
+      }
       if (next === 'spotify') {
         btn.disabled = true;
         try {
@@ -4339,9 +4417,7 @@ function bindCoverHoldZoom(wrapEl) {
 
   function syncSmartShuffleUI() {
     const sm = window.SmartShuffle;
-    // Smart Shuffle gibt es nur zusammen mit aktivem Shuffle
     const on = !!(sm && sm.isEnabled() && state.isShuffle);
-    // Sternchen an beiden Shuffle-Buttons (Playbar + Fullscreen/Karaoke)
     const shuffleBtnEls = [el.btnShuffle || document.getElementById('btn-shuffle'),
       document.getElementById('btn-tvk-shuffle')].filter(Boolean);
     shuffleBtnEls.forEach((btn) => {
@@ -4368,9 +4444,6 @@ function bindCoverHoldZoom(wrapEl) {
     return !!(sm && typeof sm.isEnabled === 'function' && sm.isEnabled());
   }
 
-  // Shuffle-Modus und Smart-Shuffle-Zusatz immer gemeinsam setzen, damit
-  // Button-Optik, Persistenz (vengeance_shuffle / vengeance_smart_shuffle) und
-  // SmartShuffle-Modul nie auseinanderlaufen.
   function applyShuffleMode(shuffleOn, smartOn) {
     const smart = !!smartOn && !!shuffleOn;
     state.isShuffle = !!shuffleOn;
@@ -4385,7 +4458,6 @@ function bindCoverHoldZoom(wrapEl) {
   }
   window.applyShuffleMode = applyShuffleMode;
 
-  // Ein Klick auf Shuffle wandert durch: aus -> Shuffle -> Smart Shuffle -> aus
   function cycleShuffleMode() {
     if (!state.isShuffle) {
       applyShuffleMode(true, false);
@@ -5696,7 +5768,6 @@ function bindCoverHoldZoom(wrapEl) {
       tpBtn.querySelectorAll('.ms-injected-icon').forEach(n => n.remove());
       tpBtn.innerHTML = PLAYBAR_HARDCODED_SVGS.skipPrev;
     }
-    // innerHTML wurde gerade neu gesetzt - Smart-Shuffle-Stern wieder anhaengen
     if (typeof window.syncSmartShuffleUI === 'function') window.syncSmartShuffleUI();
 
     const volIcon = document.getElementById('volume-icon');
@@ -6772,7 +6843,6 @@ function bindCoverHoldZoom(wrapEl) {
       const hudEl = document.querySelector('.perf-hud');
       return !!(hudEl && hudEl.classList.contains('visible'));
     };
-    // Spiegelt nur den Zustand; umgeschaltet wird im perf-Modul (auch per Shortcut).
     const syncPerfHud = () => btnPerfHud.classList.toggle('active', hudVisible());
     btnPerfHud.addEventListener('click', () => {
       if (window.VengeancePerf) window.VengeancePerf.hud(!hudVisible());
@@ -7857,7 +7927,7 @@ pluginsCache = window.pluginsCache || [];
     const elements = Array.from(_overflowPendingElements);
     _overflowPendingElements.clear();
 
-    
+
     const results = [];
     for (let i = 0; i < elements.length; i++) {
       const node = elements[i];
@@ -7866,7 +7936,7 @@ pluginsCache = window.pluginsCache || [];
       results.push({ node, isOver });
     }
 
-    
+
     for (let i = 0; i < results.length; i++) {
       const { node, isOver } = results[i];
       node.classList.toggle('fade-overflow', isOver);
@@ -8766,9 +8836,9 @@ pluginsCache = window.pluginsCache || [];
     return covers;
   }
 
-  
 
-  
+
+
 
   function showCoverPlaceholder(wrap) {
     wrap.classList.add('sp-card-cover-empty');
@@ -9376,7 +9446,7 @@ pluginsCache = window.pluginsCache || [];
     const btnDismiss = document.getElementById('btn-dismiss-tools-modal');
     const btnClose = document.getElementById('btn-close-tools-modal');
 
-    
+
 
     if (btnClose) btnClose.style.display = 'none';
     if (btnDismiss) btnDismiss.style.display = 'none';
@@ -9930,8 +10000,6 @@ pluginsCache = window.pluginsCache || [];
       </div>`;
   }
 
-  // Starts the artist lookup for the current search (once per query).
-  // force=true is used by the Artists tab, which always wants an artist.
   function requestSearchArtistCard(force) {
     const container = document.getElementById('search-artist-card-container');
     if (!container || !state.searchQuery || !state.searchToken) return;
@@ -9975,7 +10043,6 @@ function applySearchFilter(filter, skipSongsRender) {
     const showPlaylists = (currentSearchFilter === 'all' || currentSearchFilter === 'playlists');
     const showSongs = (currentSearchFilter === 'all' || currentSearchFilter === 'songs');
 
-    // Kick off (or reuse) the artist lookup before deciding what to show.
     if (currentSearchFilter === 'artists') {
       requestSearchArtistCard(true);
     } else if (currentSearchFilter === 'all' && state.searchQuery) {
@@ -11106,7 +11173,7 @@ function applySearchFilter(filter, skipSongsRender) {
       document.querySelectorAll('.audio-tab-sliding-indicator').forEach(n => n.remove());
     };
 
-     
+
     document.getElementById('setting-art-font-row')?.remove();
     document.getElementById('btn-art-font')?.closest('.setting-item')?.remove();
     document.body.classList.remove('art-font-on');
@@ -11197,7 +11264,7 @@ function applySearchFilter(filter, skipSongsRender) {
       }).observe(audioMenuCardEl, { attributes: true, attributeFilter: ['class'] });
     }
 
-     
+
     var autoCollapsed = false;
     var checkAutoCompactSidebar = () => {
       if (typeof window.applySidebarWidth !== 'function') return;
@@ -11215,7 +11282,7 @@ function applySearchFilter(filter, skipSongsRender) {
     window.addEventListener('resize', checkAutoCompactSidebar);
     checkAutoCompactSidebar();
 
-     
+
     localStorage.removeItem('riff_tvk_viscosity');
     var oldViscSlider = document.getElementById('tvk-viscosity');
     if (oldViscSlider) {
@@ -11223,7 +11290,7 @@ function applySearchFilter(filter, skipSongsRender) {
       if (row) row.remove();
     }
 
-     
+
     var syncYtAccountBadge = async () => {
       if (!state.serverPort) return;
       try {
@@ -11280,7 +11347,7 @@ function applySearchFilter(filter, skipSongsRender) {
       if (b) b.addEventListener('click', () => handleBrowserCookieSync(b));
     });
 
-     
+
     var CHART_COUNTRIES = [
       { code: 'ua', name: 'Ukraine', ru: 'Украина', uk: 'Україна' },
       { code: 'ru', name: 'Russia', ru: 'Россия', uk: 'Росія' },

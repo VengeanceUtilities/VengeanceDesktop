@@ -1,8 +1,5 @@
-
 'use strict';
 
-// Canvas-Backing groesser als 1.5x bringt optisch kaum etwas, kostet aber
-// quadratisch Pixel (2x DPR = 4x Fuellflaeche) in den Visualisierern.
 window.__getDpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
 
 function dismissBootSkeleton() {

@@ -1,13 +1,10 @@
 (function (global) {
   'use strict';
 
-  // Smart Shuffle: like Spotify's — while shuffle is on, every Nth track is a
-  // related suggestion from outside the current queue (never a track you
-  // already have queued). Suggestions are marked in the queue with a sparkle.
   var KEY = 'vengeance_smart_shuffle';
   var LEGACY_KEY = 'riff_smart_shuffle';
-  var EVERY = 3;            // every 3rd shuffled track is a suggestion
-  var BUFFER_TARGET = 3;    // prefetch this many candidates before injecting
+  var EVERY = 3;
+  var BUFFER_TARGET = 3;
   var BUFFER_MAX = 6;
   var FETCH_COOLDOWN = 15000;
 
@@ -106,8 +103,6 @@
 
     bufferedCount: function () { return buffer.length; },
 
-    // Called once per shuffle advance. Returns a suggestion track to play next
-    // or null. Counts advances so every Nth track becomes a suggestion.
     onShuffleAdvance: function (state) {
       if (!SmartShuffle.isEnabled()) return null;
       counter++;
@@ -131,8 +126,6 @@
       return null;
     },
 
-    // Inserts a suggestion directly after the current track, keeping the
-    // shuffle bookkeeping (played indices) consistent.
     insertSuggestion: function (state, track) {
       if (!state || !Array.isArray(state.queue) || !track) return -1;
       var base = typeof state.queueIndex === 'number' ? state.queueIndex : -1;
@@ -155,7 +148,6 @@
       return idx;
     },
 
-    // Drops a suggestion back out of the queue (used when the user removes it).
     removeSuggestion: function (state, track) {
       if (!state || !Array.isArray(state.queue) || !track) return -1;
       var idx = state.queue.indexOf(track);
@@ -194,7 +186,6 @@
       return added;
     },
 
-    // Prefetches related tracks so the next injection never has to wait.
     ensureBuffer: function (state) {
       if (!SmartShuffle.isEnabled()) return Promise.resolve(0);
       if (fetching || buffer.length >= BUFFER_TARGET) return Promise.resolve(0);

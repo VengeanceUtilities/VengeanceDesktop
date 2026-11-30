@@ -1635,8 +1635,6 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
       let settled = false;
       let pollTimer = null;
 
-      // Chromium Client-Hints (Sec-CH-UA) entfernen & Firefox-UA erzwingen,
-      // damit Google die Electron-WebView nicht als "not secure" blockt
       try {
         ytSession.webRequest.onBeforeSendHeaders(
           { urls: ['*://*.google.com/*', '*://*.youtube.com/*'] },

@@ -186,7 +186,6 @@ function buildHudHtml() {
     transition: width 0.35s linear;
   }
 
-  /* Invisible hover bridge so moving from HUD to popout never drops hover */
   .hud-popout-wrap {
     padding-top: 6px;
     display: flex;
@@ -286,7 +285,6 @@ function buildHudHtml() {
     let flashTimer = null;
     let lastTrackKey = '';
 
-    // Rock-solid hover with 240ms grace period so popout never vanishes mid-click
     const shellEl = document.getElementById('hud-shell');
     const hudEl = document.getElementById('hud');
     let hoverLeaveTimer = null;
@@ -306,7 +304,6 @@ function buildHudHtml() {
     shellEl.addEventListener('pointerleave', leaveHover);
     window.addEventListener('blur', leaveHover);
 
-    // Custom pointer drag (works even with focusable: false so games never lose focus)
     let dragging = false;
     let lastScreenX = 0;
     let lastScreenY = 0;
@@ -341,7 +338,6 @@ function buildHudHtml() {
     hudEl.addEventListener('pointercancel', stopDrag);
     window.addEventListener('pointerup', stopDrag);
 
-    // Use pointerdown instead of click: reliable on focusable:false Windows overlays
     let lastActionAt = 0;
     const bindAction = (id, action) => {
       const btn = document.getElementById(id);
