@@ -598,15 +598,23 @@ body:not(.home-next-to-search) .bs-home-circle {
   opacity: 0.55;
   transition: opacity 140ms ease, color 140ms ease, background-color 140ms ease, transform 140ms ease;
 }
-.search-source-btn:hover {
+.search-source-btn:hover:not(.active) {
   opacity: 1;
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
 }
 .search-source-btn.active {
   opacity: 1;
-  color: var(--md-sys-color-on-primary, #101010);
-  background: var(--md-sys-color-primary);
-  transform: scale(1.04);
+  background: transparent;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 55%, transparent));
+}
+#search-src-ytm.active {
+  color: #ff0033;
+}
+#search-src-spotify.active {
+  color: #1ed760;
+}
+#search-src-soundcloud.active {
+  color: #ff5500;
 }
 .search-source-btn:disabled {
   opacity: 0.35;
