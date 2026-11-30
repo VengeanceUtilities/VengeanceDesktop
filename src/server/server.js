@@ -7812,6 +7812,7 @@ const TOKEN_PROTECTED_ROUTES = new Set([
   '/api/i18n-batch',
   '/api/vibe',
   '/api/search',
+  '/api/spotify-search',
   '/api/artist',
   '/api/lyrics',
   '/api/download',
@@ -8237,6 +8238,76 @@ async function trySpotifyWebApi(playlistId) {
     }
   } catch (e) {}
   return null;
+}
+
+async function handleSpotifySearch(res, query, limit, offset) {
+  const q = String(query || '').trim();
+  limit = Math.max(1, Math.min(40, parseInt(limit, 10) || 12));
+  offset = Math.max(0, parseInt(offset, 10) || 0);
+  const sendJson = (payload) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(payload));
+  };
+  if (!q) return sendJson({ success: true, tracks: [], hasMore: false });
+
+  const cacheKey = `spotify:${q.toLowerCase()}:${limit}:${offset}`;
+  const cached = searchCache.get(cacheKey);
+  if (cached && Array.isArray(cached.tracks)) return sendJson(cached);
+
+  loadSpotifyAuth();
+  if (!spotifyAuth.spDc && !spotifyAuth.token) {
+    return sendJson({ success: false, code: 'spotify_not_connected', error: 'Spotify is not connected' });
+  }
+
+  let resp;
+  try {
+    resp = await spotifyGetWithRetry(`https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=${limit}&offset=${offset}`);
+  } catch (e) {
+    return sendJson({ success: false, code: 'spotify_unavailable', error: 'Could not reach Spotify' });
+  }
+  if (resp.status === 401 || resp.status === 403) {
+    return sendJson({ success: false, code: 'spotify_not_connected', error: 'Spotify login expired' });
+  }
+  if (resp.status === 429) {
+    const limited = { success: false, code: 'spotify_rate_limited', error: 'Spotify is limiting requests right now' };
+    searchCache.set(cacheKey, limited);
+    setTimeout(() => { searchCache.delete(cacheKey); }, 120000);
+    return sendJson(limited);
+  }
+  if (resp.status < 200 || resp.status >= 300) {
+    return sendJson({ success: false, code: 'spotify_error', error: `Spotify returned status ${resp.status}` });
+  }
+
+  let data = {};
+  try { data = JSON.parse(resp.body); } catch (e) {
+    return sendJson({ success: false, code: 'spotify_error', error: 'Unreadable Spotify response' });
+  }
+  const items = Array.isArray(data && data.tracks && data.tracks.items) ? data.tracks.items : [];
+  const tracks = items.filter(Boolean).map(t => {
+    const artist = Array.isArray(t.artists) ? t.artists.map(a => a.name).filter(Boolean).join(', ') : '';
+    const images = (t.album && Array.isArray(t.album.images)) ? t.album.images : [];
+    const cover = images.length && images[0] ? images[0].url : '';
+    return {
+      id: t.id ? `sp_${t.id}` : `sp_${Math.random().toString(36).slice(2, 10)}`,
+      spotifyId: t.id || '',
+      spotifyUrl: t.id ? `https://open.spotify.com/track/${t.id}` : '',
+      title: t.name || '',
+      artist,
+      duration: t.duration_ms ? Math.round(t.duration_ms / 1000) : 0,
+      thumbnail: cover,
+      cover,
+      url: '',
+      platform: 'ytmusic',
+      searchQuery: `${artist} ${t.name || ''}`.trim(),
+      isUnavailable: Boolean(t.is_playable === false || t.isPlayable === false)
+    };
+  }).filter(t => t.title);
+
+  const total = Number(data && data.tracks && data.tracks.total) || 0;
+  const payload = { success: true, tracks, hasMore: total > offset + tracks.length };
+  searchCache.set(cacheKey, payload);
+  setTimeout(() => { searchCache.delete(cacheKey); }, 300000);
+  return sendJson(payload);
 }
 
 function fetchSpotifyEmbed(playlistId, ua) {
@@ -10088,14 +10159,22 @@ function fetchSpotifyWebAccessToken(spDc) {
       resolve(result);
     };
 
+    let finishing = false;
     detachCapture = attachSpotifyTokenCapture(hiddenWin, spSession, (tok) => {
-      done({
+      if (resolved) return;
+      const finish = () => done({
         status: 200,
         data: {
           accessToken: tok,
           accessTokenExpirationTimestampMs: Date.now() + 3000 * 1000
         }
       });
+      // Give the web player a moment to hand over its client-token, otherwise
+      // api.spotify.com answers 429 QUOTA_EXCEEDED for web-player tokens.
+      if (spotifyClientToken) return finish();
+      if (finishing) return;
+      finishing = true;
+      setTimeout(finish, 1500);
     });
 
     const timeout = setTimeout(() => {
@@ -10173,8 +10252,16 @@ async function spotifyWebFetch(requestUrl, token) {
       if (spotifyClientToken) {
         reqHeaders['client-token'] = spotifyClientToken;
       }
-      const res = await spSession.fetch(requestUrl, { headers: reqHeaders });
-      const body = await res.text();
+      const controller = new AbortController();
+      const abortTimer = setTimeout(() => controller.abort(), 15000);
+      let res;
+      let body;
+      try {
+        res = await spSession.fetch(requestUrl, { headers: reqHeaders, signal: controller.signal });
+        body = await res.text();
+      } finally {
+        clearTimeout(abortTimer);
+      }
       const headers = {};
       res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
       if (res.status < 200 || res.status >= 300) {
@@ -12282,6 +12369,10 @@ if (parsedUrl.pathname === '/api/spotify-auth-start') {
     const limit = parseInt(parsedUrl.query.limit || '12', 10);
     const offset = parseInt(parsedUrl.query.offset || '0', 10);
     return handleSearch(req, res, q, platform, limit, offset);
+  }
+
+  if (parsedUrl.pathname === '/api/spotify-search') {
+    return handleSpotifySearch(res, parsedUrl.query.q || '', parsedUrl.query.limit || '12', parsedUrl.query.offset || '0');
   }
 
   if (parsedUrl.pathname === '/api/vibe' && req.method === 'POST') {

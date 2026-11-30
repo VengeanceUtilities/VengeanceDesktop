@@ -148,7 +148,8 @@ try { window.electronAPI.storageSaveSync(diskMap); } catch (_) {}
     queue: [],
     queueIndex: 0,
     currentTrack: null,
-    isPlaying: false
+    isPlaying: false,
+    searchSource: ''
   };
   var myWaveCurrentTracks = [];
   var maybeShowYtAuthSheet = async function() {};
@@ -296,6 +297,9 @@ window.safeArray = safeArray;
                           searchInput: document.getElementById('search-input'),
                           searchClearBtn: document.getElementById('search-clear-btn'),
                           searchIconBtn: document.getElementById('search-icon-btn'),
+                          searchSourceYtm: document.getElementById('search-src-ytm'),
+                          searchSourceSpotify: document.getElementById('search-src-spotify'),
+                          searchSourceSc: document.getElementById('search-src-soundcloud'),
                           platformYt: document.getElementById('platform-yt'),
                           platformYtm: document.getElementById('platform-ytm'),
                           platformSc: document.getElementById('platform-sc'),

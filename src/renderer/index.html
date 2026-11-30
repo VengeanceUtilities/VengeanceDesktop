@@ -479,6 +479,30 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
           </svg>
         </button>
         <input type="text" id="search-input" placeholder="Search tracks, artists, or albums..." data-i18n-attr="placeholder" autocomplete="off">
+        <div class="search-source-toggle" role="group" aria-label="Search source">
+          <button type="button" class="search-source-btn" id="search-src-ytm" data-source="ytmusic" title="Search YouTube Music" aria-label="Search YouTube Music" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-2-12.5v9l6-4.5-6-4.5z"/>
+            </svg>
+          </button>
+          <button type="button" class="search-source-btn" id="search-src-spotify" data-source="spotify" title="Search Spotify" aria-label="Search Spotify" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M7.6 9.4c3-1 6.4-.7 8.8.8"></path>
+              <path d="M8.2 12.6c2.4-.7 5-.4 6.9.7"></path>
+              <path d="M8.9 15.6c1.8-.5 3.6-.3 5 .5"></path>
+            </svg>
+          </button>
+          <button type="button" class="search-source-btn" id="search-src-soundcloud" data-source="soundcloud" title="Search SoundCloud" aria-label="Search SoundCloud" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="4" y="12.5" width="1.7" height="4.5" rx="0.85"/>
+              <rect x="7.4" y="10.5" width="1.7" height="6.5" rx="0.85"/>
+              <rect x="10.8" y="8.5" width="1.7" height="8.5" rx="0.85"/>
+              <rect x="14.2" y="10" width="1.7" height="7" rx="0.85"/>
+              <rect x="17.6" y="11.5" width="1.7" height="5.5" rx="0.85"/>
+            </svg>
+          </button>
+        </div>
         <button id="search-clear-btn" class="search-clear-btn hidden" title="Clear">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>

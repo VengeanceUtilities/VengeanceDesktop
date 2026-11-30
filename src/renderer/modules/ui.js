@@ -1549,13 +1549,24 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
         }
         return;
       }
-      const searchPlat = localStorage.getItem('riff_library_enabled') !== '0' ? 'rifflibrary' : state.platform;
-      const searchUrl = `http://127.0.0.1:${state.serverPort}/api/search?q=${encodeURIComponent(query)}&platform=${searchPlat}&limit=12&offset=0`;
+      const searchPlat = getSearchPlatform();
+      const searchEndpoint = searchPlat === 'spotify' ? 'spotify-search' : 'search';
+      const searchUrl = `http://127.0.0.1:${state.serverPort}/api/${searchEndpoint}?q=${encodeURIComponent(query)}&platform=${searchPlat}&limit=12&offset=0`;
       const res = await fetch(searchUrl);
       const data = await res.json();
       if (state.searchToken !== searchToken) return;
 
       if (!data.success || !data.tracks) {
+        if (data.code === 'spotify_not_connected') {
+          applySearchSource('', false);
+          showSpotifyNotConnectedToast();
+          return performSearch(query);
+        }
+        if (data.code === 'spotify_rate_limited' || data.code === 'spotify_unavailable' || data.code === 'spotify_error') {
+          applySearchSource('', false);
+          showToast('Spotify is unavailable right now. Showing results from your library instead.', 'info', 6000);
+          return performSearch(query);
+        }
         if (state.platform === 'ytmusic') showToast('YouTube Music is unavailable');
         throw new Error(data.error || 'Failed to load search results');
       }
@@ -1592,9 +1603,10 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
     state.searchLoadingMore = true;
     let loaded = false;
     try {
-      const searchPlat = localStorage.getItem('riff_library_enabled') !== '0' ? 'rifflibrary' : state.platform;
+      const searchPlat = getSearchPlatform();
+      const searchEndpoint = searchPlat === 'spotify' ? 'spotify-search' : 'search';
       const reqToken = state.searchToken;
-      const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/search?q=${encodeURIComponent(state.searchQuery)}&platform=${searchPlat}&limit=12&offset=${state.searchOffset}`);
+      const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/${searchEndpoint}?q=${encodeURIComponent(state.searchQuery)}&platform=${searchPlat}&limit=12&offset=${state.searchOffset}`);
       const moreData = await res.json();
       if (state.searchToken !== reqToken) return false;
       if (moreData && moreData.success && Array.isArray(moreData.tracks) && moreData.tracks.length > 0) {
@@ -4119,6 +4131,73 @@ function bindCoverHoldZoom(wrapEl) {
 
   var savedPlatform = localStorage.getItem('riff_platform') || 'ytmusic';
   setPlatform(savedPlatform, false);
+
+  var SEARCH_SOURCES = ['ytmusic', 'spotify', 'soundcloud'];
+  var searchSourceButtons = [
+    [el.searchSourceYtm, 'ytmusic'],
+    [el.searchSourceSpotify, 'spotify'],
+    [el.searchSourceSc, 'soundcloud']
+  ];
+
+  function getSearchPlatform() {
+    if (state.searchSource) return state.searchSource;
+    return localStorage.getItem('riff_library_enabled') !== '0' ? 'rifflibrary' : state.platform;
+  }
+
+  function applySearchSource(source, triggerSearch = true) {
+    const next = SEARCH_SOURCES.includes(source) ? source : '';
+    state.searchSource = next;
+    try { localStorage.setItem('riff_search_source', next); } catch (_) {}
+    searchSourceButtons.forEach(([btn, src]) => {
+      if (!btn) return;
+      const on = src === next;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (triggerSearch !== false) {
+      const q = (el.searchInput && el.searchInput.value.trim()) || state.searchQuery || '';
+      if (q) performSearch(q);
+    }
+  }
+
+  var savedSearchSource = '';
+  try { savedSearchSource = localStorage.getItem('riff_search_source') || ''; } catch (_) {}
+  applySearchSource(savedSearchSource, false);
+
+  function showSpotifyNotConnectedToast() {
+    showToast("Spotify isn't connected yet. Use the Spotify button at the top right to connect.", 'info', 6000);
+  }
+
+  async function spotifySearchReady() {
+    try {
+      const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/spotify-status`);
+      const data = await res.json();
+      return !(data && data.connected === false);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  searchSourceButtons.forEach(([btn, src]) => {
+    if (!btn) return;
+    btn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = state.searchSource === src ? '' : src;
+      if (next === 'spotify') {
+        btn.disabled = true;
+        try {
+          if (!(await spotifySearchReady())) {
+            showSpotifyNotConnectedToast();
+            return;
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      }
+      applySearchSource(next);
+    });
+  });
 
   if (el.platformYt) el.platformYt.addEventListener('click', () => setPlatform('youtube'));
   if (el.platformYtm) el.platformYtm.addEventListener('click', () => setPlatform('ytmusic'));
