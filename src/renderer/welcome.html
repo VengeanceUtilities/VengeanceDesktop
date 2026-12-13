@@ -136,7 +136,6 @@
       width: 104px;
       height: 104px;
       display: block;
-      filter: url(#logoTint);
     }
 
     .dots {
@@ -479,7 +478,7 @@
       place-items: center;
       flex-shrink: 0;
     }
-    .launcher-tile img { width: 22px; height: 22px; filter: url(#tileTint); }
+    .launcher-tile img { width: 22px; height: 22px; }
 
     .field-row { display: flex; gap: 6px; }
     .field {
@@ -515,15 +514,6 @@
 </head>
 <body>
 
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <filter id="logoTint" color-interpolation-filters="sRGB">
-      <feColorMatrix type="matrix" values="0 0 0 0 0.949  0 0 0 0 0.949  0 0 0 0 0.949  0 0 0 1 0"/>
-    </filter>
-    <filter id="tileTint" color-interpolation-filters="sRGB">
-      <feColorMatrix type="matrix" values="0 0 0 0 0.07  0 0 0 0 0.07  0 0 0 0 0.07  0 0 0 1 0"/>
-    </filter>
-  </svg>
-
   <div class="win-controls" id="winControls">
     <button class="btn small secondary" id="skipBtn" title="Skip">
       <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
@@ -540,7 +530,7 @@
   <main class="card" id="card">
 
     <aside class="brand">
-      <img class="brand-logo" src="../../assets/vengeance.svg" alt="Vengeance"
+      <img class="brand-logo" src="../../assets/icon.png" alt="Vengeance"
            onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'%23ffffff\'><path d=\'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z\'/></svg>';">
       <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
     </aside>
@@ -657,7 +647,7 @@
             <div class="row" title="Show the My files tab for music stored on your computer">
               <div class="row-icon"><svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg></div>
               <div class="row-text"><div class="row-title" data-i18n>Local library</div></div>
-              <button class="sw on" role="switch" aria-checked="true" data-key="riff_show_local"></button>
+              <button class="sw on" role="switch" aria-checked="true" data-key="vengeance_show_local"></button>
             </div>
 
             <div class="row" title="Use your own image or video behind the app">
@@ -669,19 +659,19 @@
               <button class="btn small icon secondary is-hidden" id="bgPickBtn" title="Choose file">
                 <svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg>
               </button>
-              <button class="sw" role="switch" aria-checked="false" data-key="riff_custom_bg_enabled"></button>
+              <button class="sw" role="switch" aria-checked="false" data-key="vengeance_custom_bg_enabled"></button>
             </div>
 
             <div class="row" title="Keep the normal arrow instead of the hand on buttons">
               <div class="row-icon"><svg viewBox="0 0 24 24"><path d="M21 3L3 10.53v.98l6.84 2.65L12.49 21h.98L21 3z"/></svg></div>
               <div class="row-text"><div class="row-title" data-i18n>Arrow cursor</div></div>
-              <button class="sw" role="switch" aria-checked="false" data-key="riff_no_hand_cursor"></button>
+              <button class="sw" role="switch" aria-checked="false" data-key="vengeance_no_hand_cursor"></button>
             </div>
 
             <div class="row" title="Turn off blur and heavy animations on slower computers">
               <div class="row-icon"><svg viewBox="0 0 24 24"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"/></svg></div>
               <div class="row-text"><div class="row-title" data-i18n>Performance mode</div></div>
-              <button class="sw" role="switch" aria-checked="false" data-key="riff_perf_mode"></button>
+              <button class="sw" role="switch" aria-checked="false" data-key="vengeance_perf_mode"></button>
             </div>
           </div>
         </div>
@@ -697,7 +687,7 @@
 
           <div class="rows">
             <div class="row">
-              <div class="launcher-tile"><img src="../../assets/vengeance.svg" alt="" onerror="this.onerror=null; this.style.display='none';"></div>
+              <div class="launcher-tile"><img src="../../assets/icon.png" alt="" onerror="this.onerror=null; this.style.display='none';"></div>
               <div class="row-text">
                 <div class="row-title">Vengeance</div>
                 <div class="row-sub" data-i18n>Music player</div>
@@ -1024,8 +1014,8 @@
       toggles[key] = on;
       bridge.set(key, on ? '1' : '0');
 
-      if (key === 'riff_no_hand_cursor') document.body.classList.toggle('no-hand-cursor', on);
-      if (key === 'riff_custom_bg_enabled') bgPickBtn.classList.toggle('is-hidden', !on);
+      if (key === 'vengeance_no_hand_cursor') document.body.classList.toggle('no-hand-cursor', on);
+      if (key === 'vengeance_custom_bg_enabled') bgPickBtn.classList.toggle('is-hidden', !on);
     }
 
     document.querySelectorAll('.sw[data-key]').forEach((sw) => {
@@ -1041,7 +1031,7 @@
       const picked = await bridge.pickMedia();
       if (!picked) return;
       bgUrl = picked;
-      bridge.set('riff_welcome_bg', bgUrl);
+      bridge.set('vengeance_welcome_bg', bgUrl);
       bgSub.textContent = bgDisplayName(bgUrl);
     });
 
@@ -1064,7 +1054,7 @@
       discordOn = discordSwitch.classList.toggle('on');
       discordSwitch.setAttribute('aria-checked', discordOn ? 'true' : 'false');
       bridge.discordSetEnabled(discordOn);
-      bridge.set('riff_discord_rpc', discordOn ? '1' : '0');
+      bridge.set('vengeance_discord_rpc', discordOn ? '1' : '0');
       refreshDiscord();
       if (discordOn) setTimeout(refreshDiscord, 1800);
     });
@@ -1188,8 +1178,8 @@
         spotify: pendingImport
       };
 
-      bridge.set('riff_welcome_theme', JSON.stringify(detail.theme));
-      bridge.set('riff_welcome_done', '1');
+      bridge.set('vengeance_welcome_theme', JSON.stringify(detail.theme));
+      bridge.set('vengeance_welcome_done', '1');
 
       setTimeout(() => {
         card.classList.add('closing');
@@ -1354,7 +1344,7 @@
     ];
 
     async function translateWelcome(lang) {
-      bridge.set('riff_ui_lang', lang);
+      bridge.set('vengeance_ui_lang', lang);
       const found = TRANSLATION_LANGUAGES.find(l => l.code === lang);
       const langBtnLabel = document.getElementById('langBtnLabel');
       if (langBtnLabel) {
@@ -1434,7 +1424,7 @@
     const langSearch = document.getElementById('langSearch');
     const langList = document.getElementById('langList');
 
-    const curLang = bridge.get('riff_ui_lang', 'en');
+    const curLang = bridge.get('vengeance_ui_lang', 'en');
     const foundCur = TRANSLATION_LANGUAGES.find(l => l.code === curLang);
     const langBtnLabelInit = document.getElementById('langBtnLabel');
     if (foundCur && langBtnLabelInit) {

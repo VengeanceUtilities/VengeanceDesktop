@@ -1,6 +1,6 @@
 {
   "name": "vengeance",
-  "version": "1.0.4",
+  "version": "1.2.2",
   "main": "src/main/main.js",
   "bin": {
     "Vengeance": "src/main/cli.js"
@@ -20,7 +20,7 @@
   "license": "GPL-3.0-only",
   "description": "Vengeance Desktop - Cosmic Liquid Glass Music Player",
   "devDependencies": {
-    "electron": "^41.7.1",
+    "electron": "^42.11.18",
     "electron-builder": "^26.15.3"
   },
   "dependencies": {
@@ -29,6 +29,9 @@
     "electron-updater": "^6.8.9",
     "hls.js": "^1.7.1",
     "tone": "^15.1.22"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
   },
   "productName": "Vengeance",
   "homepage": "https://github.com/VengeanceUtilities/VengeanceDesktop",
@@ -116,7 +119,7 @@
     "afterPack": "scripts/mac-adhoc-sign.js"
   },
   "allowScripts": {
-    "electron@41.7.1": true,
-    "electron-winstaller@5.4.0": true
+    "electron-winstaller@5.4.0": true,
+    "electron@42.11.18": true
   }
 }

@@ -3093,6 +3093,92 @@
   }
   window.confirmChain = confirmChain;
 
+  function requestBackupPassword({ title, confirmPassword = false, allowEmpty = false }) {
+    return new Promise((resolve) => {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.style.zIndex = '100000';
+      const card = document.createElement('div');
+      card.className = 'dialog-card';
+      card.style.maxWidth = '440px';
+      card.style.width = 'calc(100% - 32px)';
+      card.style.padding = '24px';
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      const help = document.createElement('p');
+      help.textContent = allowEmpty
+        ? 'New backups use a password (12+ characters). Older backups may not require one.'
+        : 'Use at least 12 characters. The password is not saved; keep it somewhere safe.';
+      const password = document.createElement('input');
+      password.type = 'password';
+      password.autocomplete = confirmPassword ? 'new-password' : 'current-password';
+      password.placeholder = 'Backup password (12+ characters)';
+      password.minLength = allowEmpty ? 0 : 12;
+      password.maxLength = 1024;
+      password.required = !allowEmpty;
+      password.className = 'text-input';
+      password.style.width = '100%';
+      let repeat = null;
+      if (confirmPassword) {
+        repeat = document.createElement('input');
+        repeat.type = 'password';
+        repeat.autocomplete = 'new-password';
+        repeat.placeholder = 'Confirm password';
+        repeat.required = true;
+        repeat.className = 'text-input';
+        repeat.style.width = '100%';
+      }
+      const error = document.createElement('p');
+      error.setAttribute('role', 'alert');
+      error.style.color = 'var(--md-sys-color-error, #b3261e)';
+      const actions = document.createElement('div');
+      actions.className = 'dialog-actions';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'btn-outline-pill';
+      cancel.textContent = 'Cancel';
+      const submit = document.createElement('button');
+      submit.type = 'submit';
+      submit.className = 'btn-pill-primary';
+      submit.textContent = confirmPassword ? 'Encrypt & Export' : 'Unlock Backup';
+      actions.append(cancel, submit);
+      const form = document.createElement('form');
+      form.append(heading, help, password);
+      if (repeat) form.append(repeat);
+      form.append(error, actions);
+      submit.formNoValidate = allowEmpty;
+      card.append(form);
+      backdrop.append(card);
+      document.body.append(backdrop);
+      const finish = (value) => {
+        backdrop.remove();
+        resolve(value);
+      };
+      cancel.addEventListener('click', () => finish(null));
+      backdrop.addEventListener('click', (event) => { if (event.target === backdrop) finish(null); });
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (password.value.length > 1024 || (repeat && repeat.value.length > 1024)) {
+          error.textContent = 'Password must be no more than 1024 characters.';
+          password.focus();
+          return;
+        }
+        if (!allowEmpty && password.value.length < 12) {
+          error.textContent = 'Password must be at least 12 characters.';
+          password.focus();
+          return;
+        }
+        if (repeat && password.value !== repeat.value) {
+          error.textContent = 'The passwords do not match.';
+          repeat.focus();
+          return;
+        }
+        finish(password.value);
+      });
+      password.focus();
+    });
+  }
+
   var btnExportAccount = document.getElementById('btn-export-account');
   if (btnExportAccount) {
     btnExportAccount.addEventListener('click', async () => {
@@ -3110,11 +3196,17 @@
         localStorage: dump
       };
       if (window.electronAPI && window.electronAPI.accountExport) {
-        const res = await window.electronAPI.accountExport(payload);
-        if (res && res.success) {
-          showToast('Account exported successfully', 'success');
-        } else if (res && !res.canceled) {
-          showToast(res.error || 'Account export failed', 'error');
+        const password = await requestBackupPassword({ title: 'Protect account backup', confirmPassword: true });
+        if (!password) return;
+        try {
+          const res = await window.electronAPI.accountExport(payload, password);
+          if (res && res.success) {
+            showToast('Account exported successfully', 'success');
+          } else if (res && !res.canceled) {
+            showToast(res.error || 'Account export failed', 'error');
+          }
+        } catch (error) {
+          showToast(error.message || 'Account export failed', 'error');
         }
       }
     });
@@ -3132,7 +3224,9 @@
       if (!confirmed) return;
 
       if (!window.electronAPI || !window.electronAPI.accountImport) return;
-      const res = await window.electronAPI.accountImport();
+      const password = await requestBackupPassword({ title: 'Unlock account backup', allowEmpty: true });
+      if (password === null) return;
+      const res = await window.electronAPI.accountImport(password);
       if (res && res.canceled) return;
       if (!res || !res.success || !res.data) {
         showToast((res && res.error) || 'Failed to read account file', 'error');
@@ -3140,18 +3234,30 @@
       }
       const data = res.data;
       const store = data.localStorage || data;
-      if (typeof store === 'object' && store !== null) {
-        try { localStorage.clear(); } catch (_) {}
-        for (const [key, val] of Object.entries(store)) {
-          if (val !== undefined && val !== null) {
-            try {
-              localStorage.setItem(key, typeof val === 'string' ? val : JSON.stringify(val));
-            } catch (_) {}
-          }
+      if (!store || typeof store !== 'object' || Array.isArray(store) || Object.keys(store).length > 5000) {
+        showToast('Account backup has an invalid or oversized storage map', 'error');
+        return;
+      }
+      let totalBytes = 0;
+      const entries = [];
+      for (const [key, val] of Object.entries(store)) {
+        if (typeof key !== 'string' || key.length > 512 || typeof val !== 'string' || val.length > 2 * 1024 * 1024) {
+          showToast('Account backup contains invalid or oversized data', 'error');
+          return;
         }
-        if (window.electronAPI.storageSaveSync && window.__VENGEANCE_STORAGE_MAP__) {
-          try { window.electronAPI.storageSaveSync(window.__VENGEANCE_STORAGE_MAP__); } catch (_) {}
+        totalBytes += key.length + val.length;
+        if (totalBytes > 24 * 1024 * 1024) {
+          showToast('Account backup is too large to import', 'error');
+          return;
         }
+        entries.push([key, val]);
+      }
+      try { localStorage.clear(); } catch (_) {}
+      for (const [key, val] of entries) {
+        try { localStorage.setItem(key, val); } catch (_) {}
+      }
+      if (window.electronAPI.storageSaveSync && window.__VENGEANCE_STORAGE_MAP__) {
+        try { window.electronAPI.storageSaveSync(window.__VENGEANCE_STORAGE_MAP__); } catch (_) {}
       }
       showToast('Account imported! Restarting...', 'success');
       setTimeout(() => {

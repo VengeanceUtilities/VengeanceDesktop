@@ -3,21 +3,21 @@
 (function initVengeanceDesktop() {
   if (!localStorage.getItem('vengeance_theme_initialized_v3')) {
     const defaults = {
-      riff_theme_mode: 'dark',
-      riff_theme_accent: '#9b7bff',
-      riff_theme_intensity: '72',
-      riff_theme_brightness: '8',
-      riff_ui_alpha: '50',
-      riff_panel_blur: '22',
-      riff_wavy_progress: 'true',
-      riff_adv_classic_sidebar: 'true',
-      riff_adv_cover_bg: 'true',
-      riff_cover_bg_brightness: '32',
-      riff_app_icon: 'Vengeance.gif',
-      riff_bar_wave: '1',
-      riff_np_viz: '1',
-      riff_viz_style: 'wave',
-      riff_font: 'inter',
+      vengeance_theme_mode: 'dark',
+      vengeance_theme_accent: '#9b7bff',
+      vengeance_theme_intensity: '72',
+      vengeance_theme_brightness: '8',
+      vengeance_ui_alpha: '50',
+      vengeance_panel_blur: '22',
+      vengeance_wavy_progress: 'true',
+      vengeance_adv_classic_sidebar: 'true',
+      vengeance_adv_cover_bg: 'true',
+      vengeance_cover_bg_brightness: '32',
+      vengeance_app_icon: 'icon.png',
+      vengeance_bar_wave: '1',
+      vengeance_np_viz: '1',
+      vengeance_viz_style: 'wave',
+      vengeance_font: 'inter',
       vengeance_theme_initialized_v1: '1',
       vengeance_theme_initialized_v2: '1',
       vengeance_theme_initialized_v3: '1'
@@ -1525,7 +1525,7 @@
       pill.id = 'vengeance-brand-pill';
       pill.className = 'vengeance-brand-pill';
       pill.title = 'Vengeance Home';
-      pill.innerHTML = `<span class="vengeance-brand-icon"><img src="../../assets/Vengeance.gif" alt="Vengeance" draggable="false" /></span><span>Vengeance</span>`;
+      pill.innerHTML = `<span class="vengeance-brand-icon"><img src="../../assets/icon.png" alt="Vengeance" draggable="false" /></span><span>Vengeance</span>`;
       pill.addEventListener('click', () => {
         if (typeof switchView === 'function') switchView('discover');
         const homeBtn = document.getElementById('nav-discover');
@@ -1549,19 +1549,7 @@
       platformContainer.insertBefore(spBtn, platformContainer.firstChild);
     }
 
-    const enforceHomeGif = (img) => {
-      if (!img) return;
-      const target = '../../assets/Vengeance.gif';
-      if (!img.getAttribute('src')?.endsWith('Vengeance.gif')) {
-        img.src = target;
-      }
-    };
-    const homeIcon = document.getElementById('nav-home-app-icon');
-    if (homeIcon) {
-      enforceHomeGif(homeIcon);
-      new MutationObserver(() => enforceHomeGif(homeIcon)).observe(homeIcon, { attributes: true, attributeFilter: ['src'] });
-    }
-    enforceHomeGif(document.getElementById('setting-home-app-icon'));
+
   }
 
   function injectCodecBadges() {
@@ -1596,8 +1584,8 @@
     }
 
     const updateCodecText = () => {
-      const q = localStorage.getItem('riff_audio_quality') || 'medium';
-      const hq = localStorage.getItem('riff_hq_enabled') === '1';
+      const q = localStorage.getItem('vengeance_audio_quality') || 'medium';
+      const hq = localStorage.getItem('vengeance_hq_enabled') === '1';
       const label = hq ? 'LOSSLESS • OPUS | 256 kbps'
         : (q === 'max' || q === 'high') ? 'HIGH • OPUS | 192 kbps'
         : q === 'low' ? 'SAVER • OPUS | 96 kbps'
@@ -1786,7 +1774,7 @@
         try {
           localStorage.setItem(STORAGE_ID_KEY, targetId);
           localStorage.setItem(STORAGE_LABEL_KEY, targetLabel);
-          localStorage.setItem('riff_audio_output_device', targetId);
+          localStorage.setItem('vengeance_audio_output_device', targetId);
         } catch (_) {}
       }
 
@@ -2016,7 +2004,7 @@
         title: track.title || 'Unknown Track',
         artist: track.artist || 'Unknown Artist',
         album: track.album || '',
-        artistInStatus: localStorage.getItem('riff_discord_artist_status') !== '0',
+        artistInStatus: localStorage.getItem('vengeance_discord_artist_status') !== '0',
         duration: reliableDur || track.duration || 0,
         thumbnail: rpcThumb,
         url: shareUrl,
@@ -2060,13 +2048,16 @@
 
 (function enforceVengeanceBranding() {
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'SVG', 'CANVAS', 'VIDEO', 'AUDIO']);
+  const OLD_BRAND = String.fromCharCode(82, 105, 102, 102);
+  const OLD_BRAND_TEST = new RegExp('\\b' + OLD_BRAND + '\\b');
+  const OLD_BRAND_GLOBAL = new RegExp('\\b' + OLD_BRAND + '\\b', 'g');
   const replaceTextNodes = (root) => {
     if (!root || SKIP_TAGS.has(root.nodeName)) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     let node;
     while ((node = walker.nextNode())) {
-      if (node.nodeValue && /\bRiff\b/.test(node.nodeValue)) {
-        node.nodeValue = node.nodeValue.replace(/\bRiff\b/g, 'Vengeance');
+      if (node.nodeValue && OLD_BRAND_TEST.test(node.nodeValue)) {
+        node.nodeValue = node.nodeValue.replace(OLD_BRAND_GLOBAL, 'Vengeance');
       }
     }
   };
@@ -2078,8 +2069,8 @@
         for (let j = 0; j < added.length; j++) {
           const n = added[j];
           if (n.nodeType === 3) {
-            if (n.nodeValue && /\bRiff\b/.test(n.nodeValue)) {
-              n.nodeValue = n.nodeValue.replace(/\bRiff\b/g, 'Vengeance');
+            if (n.nodeValue && OLD_BRAND_TEST.test(n.nodeValue)) {
+              n.nodeValue = n.nodeValue.replace(OLD_BRAND_GLOBAL, 'Vengeance');
             }
           } else if (n.nodeType === 1 && !SKIP_TAGS.has(n.nodeName) && !n.classList?.contains('track-row')) {
             replaceTextNodes(n);

@@ -5,7 +5,7 @@ window.customThemes = customThemes;
 var currentWaveFocusedIndex = window.currentWaveFocusedIndex || 0;
 window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
-  var savedRowH = parseInt(localStorage.getItem('riff_track_row_height') || '64', 10);
+  var savedRowH = parseInt(localStorage.getItem('vengeance_track_row_height') || '64', 10);
   if (savedRowH && Number.isFinite(savedRowH)) {
     document.documentElement.style.setProperty('--vengeance-track-row-height', `${savedRowH}px`);
     document.documentElement.style.setProperty('--vengeance-track-cover-size', `${Math.round(savedRowH * 0.72)}px`);
@@ -44,13 +44,13 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   }
 
   function getAdv(name, defaultVal = true) {
-    const val = localStorage.getItem(`riff_adv_${name}`);
+    const val = localStorage.getItem(`vengeance_adv_${name}`);
     if (val === null) return defaultVal;
     return val === 'true';
   }
 
   function setAdv(name, boolVal) {
-    localStorage.setItem(`riff_adv_${name}`, boolVal ? 'true' : 'false');
+    localStorage.setItem(`vengeance_adv_${name}`, boolVal ? 'true' : 'false');
   }
 
   function systemPrefersReducedMotion() {
@@ -798,15 +798,15 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       if (mode === 'light') {
         const now = currentUiAlpha();
         if (now < 100) {
-          localStorage.setItem('riff_ui_alpha_light_prev', String(now));
-          localStorage.setItem('riff_ui_alpha_light_auto', '100');
+          localStorage.setItem('vengeance_ui_alpha_light_prev', String(now));
+          localStorage.setItem('vengeance_ui_alpha_light_auto', '100');
           setUiAlphaViaSlider(100);
         }
       } else if (lastEffectiveMode === 'light') {
-        const auto = localStorage.getItem('riff_ui_alpha_light_auto'), prev = localStorage.getItem('riff_ui_alpha_light_prev');
+        const auto = localStorage.getItem('vengeance_ui_alpha_light_auto'), prev = localStorage.getItem('vengeance_ui_alpha_light_prev');
         if (auto !== null && prev !== null && currentUiAlpha() === Number(auto)) setUiAlphaViaSlider(Number(prev));
-        localStorage.removeItem('riff_ui_alpha_light_auto');
-        localStorage.removeItem('riff_ui_alpha_light_prev');
+        localStorage.removeItem('vengeance_ui_alpha_light_auto');
+        localStorage.removeItem('vengeance_ui_alpha_light_prev');
       }
       lastEffectiveMode = mode;
     }
@@ -1118,7 +1118,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   }
 
   function applyFont(font) {
-    const f = (typeof font === 'string' && font) ? font : (localStorage.getItem('riff_font') || 'google');
+    const f = (typeof font === 'string' && font) ? font : (localStorage.getItem('vengeance_font') || 'google');
     if (typeof state !== 'undefined' && state) {
       state.vengeanceFont = f;
     }
@@ -1144,10 +1144,10 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   }
   window.applyFont = applyFont;
 
-  var savedBannerBlur = parseInt(localStorage.getItem('riff_banner_blur') || '3', 10);
-  var savedBannerOpacity = parseInt(localStorage.getItem('riff_banner_opacity') || '100', 10);
-  var savedBannerFade = parseInt(localStorage.getItem('riff_banner_fade') || '100', 10);
-  var savedBannerFit = localStorage.getItem('riff_banner_fit') || 'zoom';
+  var savedBannerBlur = parseInt(localStorage.getItem('vengeance_banner_blur') || '3', 10);
+  var savedBannerOpacity = parseInt(localStorage.getItem('vengeance_banner_opacity') || '100', 10);
+  var savedBannerFade = parseInt(localStorage.getItem('vengeance_banner_fade') || '100', 10);
+  var savedBannerFit = localStorage.getItem('vengeance_banner_fit') || 'zoom';
 
   document.documentElement.style.setProperty('--banner-blur', `${savedBannerBlur}px`);
   document.documentElement.style.setProperty('--banner-opacity', `${savedBannerOpacity / 100}`);
@@ -1156,7 +1156,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   applyBannerFit(savedBannerFit);
 
   function applyUiOpacity() {
-    const rawUi = parseInt(localStorage.getItem('riff_ui_alpha') || '100', 10);
+    const rawUi = parseInt(localStorage.getItem('vengeance_ui_alpha') || '100', 10);
     const uiAlpha = Math.max(20, Math.min(100, isNaN(rawUi) ? 100 : rawUi));
 
     document.documentElement.style.setProperty('--ui-alpha', `${uiAlpha}%`);
@@ -1165,7 +1165,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     if (el.sliderUiAlpha) el.sliderUiAlpha.value = uiAlpha;
     if (el.valUiAlpha) el.valUiAlpha.textContent = `${uiAlpha}%`;
 
-    const rawBlur = parseInt(localStorage.getItem('riff_panel_blur') ?? '24', 10);
+    const rawBlur = parseInt(localStorage.getItem('vengeance_panel_blur') ?? '24', 10);
     const panelBlur = Math.max(0, Math.min(48, isNaN(rawBlur) ? 24 : rawBlur));
     document.documentElement.style.setProperty('--panel-blur', `${panelBlur}px`);
     document.body.style.setProperty('--panel-blur', `${panelBlur}px`);
@@ -1173,11 +1173,11 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     if (el.sliderPanelBlur) el.sliderPanelBlur.value = panelBlur;
     if (el.valPanelBlur) el.valPanelBlur.textContent = `${panelBlur}px`;
 
-    const savedPlayBtnBg = localStorage.getItem('riff_play_btn_bg') !== 'false';
+    const savedPlayBtnBg = localStorage.getItem('vengeance_play_btn_bg') !== 'false';
     document.body.classList.toggle('play-btn-nobg', !savedPlayBtnBg);
     if (el.btnPlayBtnBg) el.btnPlayBtnBg.classList.toggle('active', savedPlayBtnBg);
 
-    const isHomeNext = localStorage.getItem('riff_home_next_to_search') !== '0';
+    const isHomeNext = localStorage.getItem('vengeance_home_next_to_search') !== '0';
     document.body.classList.toggle('home-next-to-search', isHomeNext);
     const btnHomeNext = document.getElementById('btn-home-next-to-search');
     if (btnHomeNext) btnHomeNext.classList.toggle('active', isHomeNext);
@@ -1258,7 +1258,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       const v = parseInt(e.target.value, 10);
       state.monoBrightness = v;
       if (valDisplay) valDisplay.textContent = v + '%';
-      localStorage.setItem('riff_theme_mono_brightness', v.toString());
+      localStorage.setItem('vengeance_theme_mono_brightness', v.toString());
       updateThemeFromState();
     };
     input.addEventListener('input', onMonoChange);
@@ -1290,7 +1290,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       const val = parseInt(e.target.value, 10);
       if (el.valFontScale) el.valFontScale.textContent = `${val}%`;
       document.documentElement.style.setProperty('--font-scale', ((val / 100) * 0.95 * 1.25).toString());
-      localStorage.setItem('riff_font_scale', val.toString());
+      localStorage.setItem('vengeance_font_scale', val.toString());
       requestAnimationFrame(updateEngineWidthVar);
     });
   }
@@ -1316,7 +1316,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   if (fontOptGoogle) {
     fontOptGoogle.innerHTML = googleIconSvg + 'Google Sans';
     fontOptGoogle.onclick = () => {
-      localStorage.setItem('riff_font', 'google');
+      localStorage.setItem('vengeance_font', 'google');
       applyFont('google');
       if (typeof syncAllThemeToggleIndicators === 'function') requestAnimationFrame(syncAllThemeToggleIndicators);
     };
@@ -1324,7 +1324,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   if (fontOptSf) {
     fontOptSf.innerHTML = appleIconSvg + 'SF Pro';
     fontOptSf.onclick = () => {
-      localStorage.setItem('riff_font', 'sf');
+      localStorage.setItem('vengeance_font', 'sf');
       applyFont('sf');
       if (typeof syncAllThemeToggleIndicators === 'function') requestAnimationFrame(syncAllThemeToggleIndicators);
     };
@@ -1332,7 +1332,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   if (fontOptSystem) {
     fontOptSystem.innerHTML = systemIconSvg + 'System';
     fontOptSystem.onclick = () => {
-      localStorage.setItem('riff_font', 'system');
+      localStorage.setItem('vengeance_font', 'system');
       applyFont('system');
       if (typeof syncAllThemeToggleIndicators === 'function') requestAnimationFrame(syncAllThemeToggleIndicators);
     };
@@ -1340,12 +1340,12 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   if (fontOptInter) {
     fontOptInter.innerHTML = '<span style="font-weight:700;margin-right:6px;">I</span>Inter';
     fontOptInter.onclick = () => {
-      localStorage.setItem('riff_font', 'inter');
+      localStorage.setItem('vengeance_font', 'inter');
       applyFont('inter');
       if (typeof syncAllThemeToggleIndicators === 'function') requestAnimationFrame(syncAllThemeToggleIndicators);
     };
   }
-  applyFont(localStorage.getItem('riff_font') || 'google');
+  applyFont(localStorage.getItem('vengeance_font') || 'google');
 
   var classicItem = document.getElementById('btn-classic-track-rows')?.closest('.setting-item');
   if (classicItem) classicItem.remove();
@@ -1366,9 +1366,9 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   if (window.electronAPI && window.electronAPI.onWindowVisibility) window.electronAPI.onWindowVisibility(() => syncBgVideoPlayback());
 
   function updateCustomBg() {
-    const bgUrl = localStorage.getItem('riff_bg_url') || '';
-    const opacityVal = parseInt(localStorage.getItem('riff_bg_opacity') ?? '100', 10);
-    const blurVal = parseInt(localStorage.getItem('riff_bg_blur') ?? '0', 10);
+    const bgUrl = localStorage.getItem('vengeance_bg_url') || '';
+    const opacityVal = parseInt(localStorage.getItem('vengeance_bg_opacity') ?? '100', 10);
+    const blurVal = parseInt(localStorage.getItem('vengeance_bg_blur') ?? '0', 10);
     const isVideo = /\.(mp4|webm)($|\?)/i.test(bgUrl);
     document.body.classList.toggle('has-video-bg', isVideo && !!bgUrl);
     document.body.classList.toggle('has-custom-bg', !!bgUrl);
@@ -1439,18 +1439,18 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   function currentUiAlpha() { return Number(document.getElementById('slider-ui-alpha').value); }
   function setUiAlphaViaSlider(v) { const s = document.getElementById('slider-ui-alpha'); if (!s) return; s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); }
-  function backgroundActive() { return !!localStorage.getItem('riff_bg_url') || getAdv('cover_bg', false); }
+  function backgroundActive() { return !!localStorage.getItem('vengeance_bg_url') || getAdv('cover_bg', false); }
   function onBackgroundChanged(kind, enabled) {
     if (kind === 'cover') return;
     if (document.body.classList.contains('light') || document.body.getAttribute('data-theme') === 'light') return;
     if (!getAdv('ui_alpha_auto', true)) return;
     if (enabled) {
       const now = currentUiAlpha();
-      if (now > 50) { localStorage.setItem('riff_ui_alpha_prev', String(now)); setUiAlphaViaSlider(50); localStorage.setItem('riff_ui_alpha_auto', '50'); }
+      if (now > 50) { localStorage.setItem('vengeance_ui_alpha_prev', String(now)); setUiAlphaViaSlider(50); localStorage.setItem('vengeance_ui_alpha_auto', '50'); }
     } else if (!backgroundActive()) {
-      const auto = localStorage.getItem('riff_ui_alpha_auto'), prev = localStorage.getItem('riff_ui_alpha_prev');
+      const auto = localStorage.getItem('vengeance_ui_alpha_auto'), prev = localStorage.getItem('vengeance_ui_alpha_prev');
       if (auto !== null && prev !== null && currentUiAlpha() === Number(auto)) setUiAlphaViaSlider(Number(prev));
-      localStorage.removeItem('riff_ui_alpha_auto'); localStorage.removeItem('riff_ui_alpha_prev');
+      localStorage.removeItem('vengeance_ui_alpha_auto'); localStorage.removeItem('vengeance_ui_alpha_prev');
     }
   }
 
@@ -1467,7 +1467,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       if (window.electronAPI && window.electronAPI.pickMedia) {
         const url = await window.electronAPI.pickMedia();
         if (url) {
-          localStorage.setItem('riff_bg_url', url);
+          localStorage.setItem('vengeance_bg_url', url);
           updateCustomBg();
           onBackgroundChanged('custom', true);
         }
@@ -1477,7 +1477,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   if (btnRemoveCustomBg) {
     btnRemoveCustomBg.addEventListener('click', () => {
-      localStorage.removeItem('riff_bg_url');
+      localStorage.removeItem('vengeance_bg_url');
       updateCustomBg();
       onBackgroundChanged('custom', false);
     });
@@ -1491,7 +1491,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     sliderBgOpacity.addEventListener('change', (e) => {
       const v = parseInt(e.target.value, 10);
       if (valBgOpacity) valBgOpacity.textContent = `${v}%`;
-      localStorage.setItem('riff_bg_opacity', String(v));
+      localStorage.setItem('vengeance_bg_opacity', String(v));
       const customBg = document.getElementById('custom-bg');
       if (customBg) customBg.style.opacity = (v / 100).toString();
     });
@@ -1505,7 +1505,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     sliderBgBlur.addEventListener('change', (e) => {
       const v = parseInt(e.target.value, 10);
       if (valBgBlur) valBgBlur.textContent = `${v}px`;
-      localStorage.setItem('riff_bg_blur', String(v));
+      localStorage.setItem('vengeance_bg_blur', String(v));
       const customBg = document.getElementById('custom-bg');
       if (customBg) {
         customBg.style.filter = 'none';
@@ -1527,7 +1527,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   var sliderCoverBgBrightness = document.getElementById('slider-cover-bg-brightness');
   var valCoverBgBrightness = document.getElementById('val-cover-bg-brightness');
   if (sliderCoverBgBrightness) {
-    const savedBrightness = parseInt(localStorage.getItem('riff_cover_bg_brightness') ?? '45', 10);
+    const savedBrightness = parseInt(localStorage.getItem('vengeance_cover_bg_brightness') ?? '45', 10);
     sliderCoverBgBrightness.value = savedBrightness;
     if (valCoverBgBrightness) valCoverBgBrightness.textContent = `${savedBrightness}%`;
     document.documentElement.style.setProperty('--cover-bg-brightness', (savedBrightness / 100).toString());
@@ -1539,14 +1539,14 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     sliderCoverBgBrightness.addEventListener('change', (e) => {
       const v = parseInt(e.target.value, 10);
       if (valCoverBgBrightness) valCoverBgBrightness.textContent = `${v}%`;
-      localStorage.setItem('riff_cover_bg_brightness', String(v));
+      localStorage.setItem('vengeance_cover_bg_brightness', String(v));
       document.documentElement.style.setProperty('--cover-bg-brightness', (v / 100).toString());
     });
   }
 
-  var savedCoverDrift = localStorage.getItem('riff_cover_bg_drift') !== 'false';
+  var savedCoverDrift = localStorage.getItem('vengeance_cover_bg_drift') !== 'false';
   document.body.classList.toggle('cover-bg-drift', savedCoverDrift);
-  var savedCoverBgSpeed = parseInt(localStorage.getItem('riff_cover_bg_speed') || '24', 10);
+  var savedCoverBgSpeed = parseInt(localStorage.getItem('vengeance_cover_bg_speed') || '24', 10);
   document.documentElement.style.setProperty('--cover-bg-speed', `${savedCoverBgSpeed}s`);
 
   function ensureCoverBgSettingsDOM() {
@@ -1555,8 +1555,8 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     const refItem = refInput ? refInput.closest('.setting-item') : null;
     if (!refItem || !refItem.parentNode) return;
 
-    const isDrift = localStorage.getItem('riff_cover_bg_drift') !== 'false';
-    const speed = parseInt(localStorage.getItem('riff_cover_bg_speed') || '24', 10);
+    const isDrift = localStorage.getItem('vengeance_cover_bg_drift') !== 'false';
+    const speed = parseInt(localStorage.getItem('vengeance_cover_bg_speed') || '24', 10);
 
     const driftItem = document.createElement('div');
     driftItem.className = 'setting-item';
@@ -1591,7 +1591,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       btnDrift.onclick = () => {
         const next = !btnDrift.classList.contains('active');
         btnDrift.classList.toggle('active', next);
-        localStorage.setItem('riff_cover_bg_drift', String(next));
+        localStorage.setItem('vengeance_cover_bg_drift', String(next));
         document.body.classList.toggle('cover-bg-drift', next);
       };
     }
@@ -1606,7 +1606,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       };
       slSpeed.onchange = (e) => {
         const v = parseInt(e.target.value, 10);
-        localStorage.setItem('riff_cover_bg_speed', String(v));
+        localStorage.setItem('vengeance_cover_bg_speed', String(v));
         document.documentElement.style.setProperty('--cover-bg-speed', `${v}s`);
       };
     }
@@ -1634,7 +1634,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       const v = parseInt(e.target.value, 10);
       state.meshBrightness = v;
       if (valMeshBrightness) valMeshBrightness.textContent = `${v}%`;
-      localStorage.setItem('riff_mesh_brightness', v.toString());
+      localStorage.setItem('vengeance_mesh_brightness', v.toString());
       updateThemeFromState();
     });
   }
@@ -1648,7 +1648,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   var meshCfg = { ...DEFAULT_MESH_CFG };
   try {
-    const raw = localStorage.getItem('riff_mesh_cfg');
+    const raw = localStorage.getItem('vengeance_mesh_cfg');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.p1 && parsed.p2) {
@@ -1695,7 +1695,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     if (vlBlur) vlBlur.textContent = `${cfg.blur}px`;
 
     if (save) {
-      localStorage.setItem('riff_mesh_cfg', JSON.stringify(cfg));
+      localStorage.setItem('vengeance_mesh_cfg', JSON.stringify(cfg));
     }
   }
 
@@ -1842,7 +1842,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
         e.stopPropagation();
         const val = opt.dataset.value;
         state.paletteStyle = val;
-        localStorage.setItem('riff_palette_style', state.paletteStyle);
+        localStorage.setItem('vengeance_palette_style', state.paletteStyle);
         if (paletteLabel) paletteLabel.textContent = opt.textContent;
         paletteMenu.querySelectorAll('.m3-dropdown-option').forEach(o => o.classList.remove('selected'));
         opt.classList.add('selected');
@@ -1859,7 +1859,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   var btnToggleAdv = document.getElementById('btn-toggle-adv-section');
   var advWrapper = document.getElementById('adv-collapsible-wrapper');
   if (btnToggleAdv && advWrapper) {
-    const isAdvOpen = localStorage.getItem('riff_adv_open') === 'true';
+    const isAdvOpen = localStorage.getItem('vengeance_adv_open') === 'true';
     if (isAdvOpen) {
       btnToggleAdv.classList.add('is-open');
       advWrapper.classList.add('is-open');
@@ -1867,7 +1867,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     btnToggleAdv.addEventListener('click', () => {
       const nowOpen = advWrapper.classList.toggle('is-open');
       btnToggleAdv.classList.toggle('is-open', nowOpen);
-      localStorage.setItem('riff_adv_open', nowOpen ? 'true' : 'false');
+      localStorage.setItem('vengeance_adv_open', nowOpen ? 'true' : 'false');
     });
   }
 
@@ -1963,42 +1963,42 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   var btnSearchArtists = document.getElementById('btn-search-artists');
   if (btnSearchArtists) {
-    btnSearchArtists.classList.toggle('active', localStorage.getItem('riff_search_artists') !== '0');
+    btnSearchArtists.classList.toggle('active', localStorage.getItem('vengeance_search_artists') !== '0');
     btnSearchArtists.addEventListener('click', () => {
       const v = !btnSearchArtists.classList.contains('active');
       btnSearchArtists.classList.toggle('active', v);
-      localStorage.setItem('riff_search_artists', v ? '1' : '0');
+      localStorage.setItem('vengeance_search_artists', v ? '1' : '0');
     });
   }
 
   var btnClassicTrackRows = document.getElementById('btn-classic-track-rows');
   if (btnClassicTrackRows) {
-    const isClassic = localStorage.getItem('riff_classic_track_rows') === '1';
+    const isClassic = localStorage.getItem('vengeance_classic_track_rows') === '1';
     btnClassicTrackRows.classList.toggle('active', isClassic);
     document.body.classList.toggle('classic-track-rows', isClassic);
     btnClassicTrackRows.addEventListener('click', () => {
       const on = !document.body.classList.contains('classic-track-rows');
       document.body.classList.toggle('classic-track-rows', on);
       btnClassicTrackRows.classList.toggle('active', on);
-      localStorage.setItem('riff_classic_track_rows', on ? '1' : '0');
+      localStorage.setItem('vengeance_classic_track_rows', on ? '1' : '0');
     });
   }
 
   var btnSpTableCols = document.getElementById('btn-sp-table-cols');
   if (btnSpTableCols) {
-    const isColsOn = localStorage.getItem('riff_sp_table_cols') !== '0';
+    const isColsOn = localStorage.getItem('vengeance_sp_table_cols') !== '0';
     btnSpTableCols.classList.toggle('active', isColsOn);
     document.body.classList.toggle('hide-sp-table-cols', !isColsOn);
     btnSpTableCols.addEventListener('click', () => {
       const on = !btnSpTableCols.classList.contains('active');
       btnSpTableCols.classList.toggle('active', on);
       document.body.classList.toggle('hide-sp-table-cols', !on);
-      localStorage.setItem('riff_sp_table_cols', on ? '1' : '0');
+      localStorage.setItem('vengeance_sp_table_cols', on ? '1' : '0');
     });
   }
 
   var btnShowSourceLogo = document.getElementById('btn-show-source-logo');
-  var showSourceLogo = localStorage.getItem('riff_show_source_logo') === '1';
+  var showSourceLogo = localStorage.getItem('vengeance_show_source_logo') === '1';
   document.body.classList.toggle('show-source-logo', showSourceLogo);
   if (btnShowSourceLogo) {
     btnShowSourceLogo.classList.toggle('active', showSourceLogo);
@@ -2006,7 +2006,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       const next = !document.body.classList.contains('show-source-logo');
       document.body.classList.toggle('show-source-logo', next);
       btnShowSourceLogo.classList.toggle('active', next);
-      localStorage.setItem('riff_show_source_logo', next ? '1' : '0');
+      localStorage.setItem('vengeance_show_source_logo', next ? '1' : '0');
     });
   }
 
@@ -2017,7 +2017,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     btnLyricsFullscreenOnly.addEventListener('click', () => {
       const next = !btnLyricsFullscreenOnly.classList.contains('active');
       btnLyricsFullscreenOnly.classList.toggle('active', next);
-      localStorage.setItem('riff_lyrics_fullscreen_only', next ? '1' : '0');
+      localStorage.setItem('vengeance_lyrics_fullscreen_only', next ? '1' : '0');
       document.body.classList.toggle('lyrics-fullscreen-only', next);
       updateRightPanelCredits(state.currentTrack);
     });
@@ -2025,11 +2025,11 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   var btnSmooth = document.getElementById('btn-smooth-presets');
   if (btnSmooth) {
-    btnSmooth.classList.toggle('active', localStorage.getItem('riff_smooth_presets') !== 'false');
+    btnSmooth.classList.toggle('active', localStorage.getItem('vengeance_smooth_presets') !== 'false');
     btnSmooth.addEventListener('click', () => {
       const v = !btnSmooth.classList.contains('active');
       btnSmooth.classList.toggle('active', v);
-      localStorage.setItem('riff_smooth_presets', String(v));
+      localStorage.setItem('vengeance_smooth_presets', String(v));
     });
   }
   var sidebarEl = document.getElementById('sidebar') || (el && el.sidebar);
@@ -2046,8 +2046,8 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   function setDisableAnimations(on, showFeedback = false) {
     isDisableAnimations = !!on;
-    localStorage.setItem('riff_disable_animations', on ? '1' : '0');
-    localStorage.setItem('riff_perf_mode', on ? '1' : '0');
+    localStorage.setItem('vengeance_disable_animations', on ? '1' : '0');
+    localStorage.setItem('vengeance_perf_mode', on ? '1' : '0');
     document.body.classList.toggle('perf', !!on);
     document.documentElement.classList.toggle('force-reduced-motion', !!on);
     if (typeof applyPerfMode === 'function') applyPerfMode(on);
@@ -2115,9 +2115,9 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   if (btnWavyProgress) {
     btnWavyProgress.addEventListener('click', () => {
-      const isWavy = localStorage.getItem('riff_wavy_progress') === 'true';
+      const isWavy = localStorage.getItem('vengeance_wavy_progress') === 'true';
       const next = !isWavy;
-      localStorage.setItem('riff_wavy_progress', next ? 'true' : 'false');
+      localStorage.setItem('vengeance_wavy_progress', next ? 'true' : 'false');
       updateWavyProgressUI();
       hasDrawnPausedFrame = false;
     });
@@ -2125,9 +2125,9 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   if (btnProgressKnob) {
     btnProgressKnob.addEventListener('click', () => {
-      const isKnob = localStorage.getItem('riff_progress_knob') === 'true';
+      const isKnob = localStorage.getItem('vengeance_progress_knob') === 'true';
       const next = !isKnob;
-      localStorage.setItem('riff_progress_knob', next ? 'true' : 'false');
+      localStorage.setItem('vengeance_progress_knob', next ? 'true' : 'false');
       updateProgressKnobUI();
       hasDrawnPausedFrame = false;
       if (!animationFrameId && typeof startVisualizers === 'function') startVisualizers();
@@ -2136,9 +2136,9 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
 
   if (btnProgressBg) {
     btnProgressBg.addEventListener('click', () => {
-      const isBg = localStorage.getItem('riff_progress_bg') !== 'false';
+      const isBg = localStorage.getItem('vengeance_progress_bg') !== 'false';
       const next = !isBg;
-      localStorage.setItem('riff_progress_bg', next ? 'true' : 'false');
+      localStorage.setItem('vengeance_progress_bg', next ? 'true' : 'false');
       updateProgressBgUI();
       hasDrawnPausedFrame = false;
       if (!animationFrameId && typeof startVisualizers === 'function') startVisualizers();
@@ -2150,7 +2150,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   if (typeof updateProgressBgUI === 'function') updateProgressBgUI();
 
   var btnTrayOnClose = document.getElementById('btn-tray-on-close');
-  var storedTrayOnClose = localStorage.getItem('riff_tray_on_close');
+  var storedTrayOnClose = localStorage.getItem('vengeance_tray_on_close');
   var savedTrayOnClose = storedTrayOnClose !== null
     ? storedTrayOnClose === 'true'
     : /Windows|Mac/.test(navigator.userAgent);
@@ -2159,7 +2159,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     btnTrayOnClose.addEventListener('click', () => {
       const next = !btnTrayOnClose.classList.contains('active');
       btnTrayOnClose.classList.toggle('active', next);
-      localStorage.setItem('riff_tray_on_close', next ? 'true' : 'false');
+      localStorage.setItem('vengeance_tray_on_close', next ? 'true' : 'false');
       if (window.electronAPI && window.electronAPI.setTrayOnClose) {
         window.electronAPI.setTrayOnClose(next);
       }
@@ -2200,7 +2200,7 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
       s.textContent = t.css;
       document.head.appendChild(s);
     });
-    const userCss = localStorage.getItem('riff_custom_css') || '';
+    const userCss = localStorage.getItem('vengeance_custom_css') || '';
     if (userCss.trim()) {
       const s = document.createElement('style');
       s.dataset.vengeanceCustom = 'user';
@@ -2211,9 +2211,9 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   }
 
   function resetCustomStyling() {
-    const userCss = localStorage.getItem('riff_custom_css') || '';
-    if (userCss.trim()) localStorage.setItem('riff_custom_css_backup', userCss);
-    localStorage.removeItem('riff_custom_css');
+    const userCss = localStorage.getItem('vengeance_custom_css') || '';
+    if (userCss.trim()) localStorage.setItem('vengeance_custom_css_backup', userCss);
+    localStorage.removeItem('vengeance_custom_css');
     customThemes.forEach((t) => { t.enabled = false; });
     if (window.electronAPI && window.electronAPI.disableAllThemes) window.electronAPI.disableAllThemes();
     if (typeof cssEditorInstance !== 'undefined' && cssEditorInstance) cssEditorInstance.setValue('');
@@ -2777,7 +2777,150 @@ window.updateCustomBg = updateCustomBg;
         meshGradient: true,
         meshBrightness: 100,
         stars: true
-      }
+      },
+ {
+ id: 'cyber-neon',
+ name: 'Cyber Neon',
+ preview: 'linear-gradient(135deg, #05060a 0%, #00F0FF 55%, #FF00E5 100%)',
+ mode: 'dark',
+ accent: '#00F0FF',
+ accent2: '#FF00E5',
+ paletteStyle: 'vibrant',
+ intensity: 100,
+ brightness: 4,
+ intensityBg: true,
+ meshGradient: true,
+ meshBrightness: 100,
+ stars: true
+ }
+,
+ {
+ id: 'sakura-dream',
+ name: 'Sakura Dream',
+ preview: 'linear-gradient(135deg, #1a0f14 0%, #f9a8d4 55%, #be185d 100%)',
+ mode: 'dark',
+ accent: '#F472B6',
+ accent2: '#BE185D',
+ paletteStyle: 'expressive',
+ intensity: 75,
+ brightness: 10,
+ intensityBg: true,
+ meshGradient: true,
+ meshBrightness: 80,
+ stars: false
+ }
+,
+ {
+ id: 'midnight-blue',
+ name: 'Midnight Blue',
+ preview: 'linear-gradient(135deg, #040814 0%, #3B82F6 55%, #1E3A8A 100%)',
+ mode: 'dark',
+ accent: '#3B82F6',
+ accent2: '#1E3A8A',
+ paletteStyle: 'classic',
+ intensity: 80,
+ brightness: 8,
+ intensityBg: true,
+ meshGradient: true,
+ meshBrightness: 70,
+ stars: true
+ }
+,
+ {
+ id: 'lavender-haze',
+ name: 'Lavender Haze',
+ preview: 'linear-gradient(135deg, #0c0a14 0%, #A78BFA 55%, #6D28D9 100%)',
+ mode: 'dark',
+ accent: '#A78BFA',
+ accent2: '#6D28D9',
+ paletteStyle: 'expressive',
+ intensity: 70,
+ brightness: 12,
+ intensityBg: true,
+ meshGradient: true,
+ meshBrightness: 70,
+ stars: false
+ }
+,
+ {
+ id: 'toxic-lime',
+ name: 'Toxic Lime',
+ preview: 'linear-gradient(135deg, #050a03 0%, #A3E635 55%, #3F6212 100%)',
+ mode: 'dark',
+ accent: '#A3E635',
+ accent2: '#3F6212',
+ paletteStyle: 'vibrant',
+ intensity: 95,
+ brightness: 5,
+ intensityBg: true,
+ meshGradient: true,
+ meshBrightness: 90,
+ stars: true
+ }
+,
+ {
+ id: 'graphite',
+ name: 'Graphite',
+ preview: 'linear-gradient(135deg, #0b0c0e 0%, #9CA3AF 55%, #4B5563 100%)',
+ mode: 'dark',
+ accent: '#9CA3AF',
+ accent2: '#4B5563',
+ paletteStyle: 'neutral',
+ intensity: 60,
+ brightness: 10,
+ intensityBg: true,
+ meshGradient: false,
+ meshBrightness: 50,
+ stars: false
+ }
+,
+ {
+ id: 'golden-hour',
+ name: 'Golden Hour',
+ preview: 'linear-gradient(135deg, #fff8eb 0%, #F59E0B 55%, #B45309 100%)',
+ mode: 'light',
+ accent: '#F59E0B',
+ accent2: '#B45309',
+ paletteStyle: 'classic',
+ intensity: 70,
+ brightness: 76,
+ intensityBg: true,
+ meshGradient: true,
+ meshBrightness: 55,
+ stars: false
+ }
+,
+ {
+ id: 'mint-fresh',
+ name: 'Mint Fresh',
+ preview: 'linear-gradient(135deg, #f0fdf9 0%, #10B981 55%, #047857 100%)',
+ mode: 'light',
+ accent: '#10B981',
+ accent2: '#047857',
+ paletteStyle: 'tonal-spot',
+ intensity: 60,
+ brightness: 74,
+ intensityBg: true,
+ meshGradient: true,
+ meshBrightness: 45,
+ stars: false
+ }
+,
+ {
+ id: 'desert-sand',
+ name: 'Desert Sand',
+ preview: 'linear-gradient(135deg, #fbf5ec 0%, #C2843C 55%, #7C4A1E 100%)',
+ mode: 'light',
+ accent: '#C2843C',
+ accent2: '#7C4A1E',
+ paletteStyle: 'tonal-spot',
+ intensity: 65,
+ brightness: 78,
+ intensityBg: true,
+ meshGradient: true,
+ meshBrightness: 40,
+ stars: false
+ }
     ];
 
     function applyThemePreset(preset) {
@@ -2791,10 +2934,10 @@ window.updateCustomBg = updateCustomBg;
 
       localStorage.setItem('devsize_theme_mode', preset.mode);
       localStorage.setItem('devsize_theme_accent', preset.accent);
-      localStorage.setItem('riff_palette_style', preset.paletteStyle);
+      localStorage.setItem('vengeance_palette_style', preset.paletteStyle);
       localStorage.setItem('devsize_theme_intensity', String(preset.intensity));
       localStorage.setItem('devsize_theme_brightness', String(preset.brightness));
-      localStorage.setItem('riff_mesh_brightness', String(preset.meshBrightness));
+      localStorage.setItem('vengeance_mesh_brightness', String(preset.meshBrightness));
       localStorage.setItem('vengeance_active_preset', preset.id);
 
       setAdv('intensity_bg', !!preset.intensityBg);
@@ -3047,10 +3190,10 @@ window.updateCustomBg = updateCustomBg;
     }
 
     setTimeout(() => {
-      if (localStorage.getItem('riff_discord_rpc') === null) {
-        localStorage.setItem('riff_discord_rpc', 'true');
+      if (localStorage.getItem('vengeance_discord_rpc') === null) {
+        localStorage.setItem('vengeance_discord_rpc', 'true');
       }
-      if (localStorage.getItem('riff_discord_rpc') !== 'false') {
+      if (localStorage.getItem('vengeance_discord_rpc') !== 'false') {
         const btnRpc = document.getElementById('btn-discord-rpc');
         if (btnRpc) btnRpc.classList.add('active');
         if (window.electronAPI?.discordRpcSetEnabled) {
@@ -3187,10 +3330,10 @@ window.updateCustomBg = updateCustomBg;
       document.querySelectorAll('.effect-switch-btn[data-adv="cover_bg"]').forEach(function (b) { b.classList.remove('active'); });
       if (typeof window.updateActiveCoverBg === 'function') window.updateActiveCoverBg();
       if (p) {
-        localStorage.setItem('riff_bg_url', p.url);
-        if (localStorage.getItem('riff_bg_opacity') === null) localStorage.setItem('riff_bg_opacity', '100');
+        localStorage.setItem('vengeance_bg_url', p.url);
+        if (localStorage.getItem('vengeance_bg_opacity') === null) localStorage.setItem('vengeance_bg_opacity', '100');
       } else {
-        localStorage.removeItem('riff_bg_url');
+        localStorage.removeItem('vengeance_bg_url');
       }
       if (typeof window.updateCustomBg === 'function') window.updateCustomBg();
       syncTiles('vg-bg-gallery', p ? p.url : '');
@@ -3209,8 +3352,8 @@ window.updateCustomBg = updateCustomBg;
       if (bannerP && p) bannerP.style.display = '';
       var bannerR = document.getElementById('right-panel-banner');
       if (bannerR && p) bannerR.style.display = '';
-      if (p) localStorage.setItem('riff_banner_media', p.url);
-      else localStorage.removeItem('riff_banner_media');
+      if (p) localStorage.setItem('vengeance_banner_media', p.url);
+      else localStorage.removeItem('vengeance_banner_media');
       refreshAppBanners();
       syncTiles('vg-banner-gallery', p ? p.url : '');
       if (typeof showToast === 'function') showToast(p ? 'Banner: ' + p.name : 'Banner reset to track art', 'success');
@@ -3273,8 +3416,8 @@ window.updateCustomBg = updateCustomBg;
       buildGallery('vg-banner-gallery', BANNER_PRESETS, 'banner');
     }
 
-    syncTiles('vg-bg-gallery', localStorage.getItem('riff_bg_url') || '');
-    syncTiles('vg-banner-gallery', localStorage.getItem('riff_banner_media') || '');
+    syncTiles('vg-bg-gallery', localStorage.getItem('vengeance_bg_url') || '');
+    syncTiles('vg-banner-gallery', localStorage.getItem('vengeance_banner_media') || '');
   })();
 
 (function initVengeanceSettingsSync() {
@@ -3287,7 +3430,7 @@ window.updateCustomBg = updateCustomBg;
       var meshVal = document.getElementById('val-mesh-brightness');
       var meshTarget = (typeof state !== 'undefined') ? num(state.meshBrightness) : NaN;
       if (!Number.isFinite(meshTarget)) {
-        var meshRaw = parseInt(localStorage.getItem('riff_mesh_brightness'), 10);
+        var meshRaw = parseInt(localStorage.getItem('vengeance_mesh_brightness'), 10);
         meshTarget = Number.isFinite(meshRaw) ? meshRaw : NaN;
       }
       if (mesh && Number.isFinite(meshTarget)) {
@@ -3299,7 +3442,7 @@ window.updateCustomBg = updateCustomBg;
       var monoVal = document.getElementById('val-theme-mono-brightness');
       var monoTarget = (typeof state !== 'undefined') ? num(state.monoBrightness) : NaN;
       if (!Number.isFinite(monoTarget)) {
-        var monoRaw = parseInt(localStorage.getItem('riff_theme_mono_brightness'), 10);
+        var monoRaw = parseInt(localStorage.getItem('vengeance_theme_mono_brightness'), 10);
         monoTarget = Number.isFinite(monoRaw) ? monoRaw : NaN;
       }
       if (mono && Number.isFinite(monoTarget)) {
@@ -3309,7 +3452,7 @@ window.updateCustomBg = updateCustomBg;
 
       var tight = document.getElementById('slider-lyrics-tightness');
       var tightVal = document.getElementById('val-lyrics-tightness');
-      var tRaw = parseInt(localStorage.getItem('riff_lyrics_gradient_tightness') || localStorage.getItem('riff_gradient_tight'), 10);
+      var tRaw = parseInt(localStorage.getItem('vengeance_lyrics_gradient_tightness') || localStorage.getItem('vengeance_gradient_tight'), 10);
       var tightTarget = (Number.isFinite(tRaw) && tRaw >= 0 && tRaw <= 40) ? tRaw : 2;
       if (tight) {
         if (String(tight.value) !== String(tightTarget)) tight.value = tightTarget;
@@ -3321,7 +3464,7 @@ window.updateCustomBg = updateCustomBg;
       var stVal = document.getElementById('val-stream-timeout');
       if (st && !st.dataset.vgWired) {
         st.dataset.vgWired = '1';
-        var stRaw = parseInt(localStorage.getItem('riff_stream_timeout'), 10);
+        var stRaw = parseInt(localStorage.getItem('vengeance_stream_timeout'), 10);
         var stValNum = (Number.isFinite(stRaw) && stRaw >= 5 && stRaw <= 30) ? stRaw : 12;
         st.value = stValNum;
         if (stVal) stVal.textContent = stValNum + 's';
@@ -3329,7 +3472,7 @@ window.updateCustomBg = updateCustomBg;
           var v = parseInt(st.value, 10);
           if (!Number.isFinite(v)) return;
           if (stVal) stVal.textContent = v + 's';
-          localStorage.setItem('riff_stream_timeout', String(v));
+          localStorage.setItem('vengeance_stream_timeout', String(v));
           if (typeof updateRangeProg === 'function') updateRangeProg(st);
         };
         st.addEventListener('input', onStreamTimeout);
@@ -3339,8 +3482,8 @@ window.updateCustomBg = updateCustomBg;
       }
 
       var vizPairs = [
-        ['slider-viz-sens', 'val-viz-sens', 'slider-bar-viz-sens', 'val-bar-viz-sens', 'riff_viz_sens'],
-        ['slider-viz-smooth', 'val-viz-smooth', 'slider-bar-viz-smooth', 'val-bar-viz-smooth', 'riff_viz_smooth']
+        ['slider-viz-sens', 'val-viz-sens', 'slider-bar-viz-sens', 'val-bar-viz-sens', 'vengeance_viz_sens'],
+        ['slider-viz-smooth', 'val-viz-smooth', 'slider-bar-viz-smooth', 'val-bar-viz-smooth', 'vengeance_viz_smooth']
       ];
       vizPairs.forEach(function (p) {
         var raw = localStorage.getItem(p[4]);
@@ -3361,10 +3504,10 @@ window.updateCustomBg = updateCustomBg;
       });
 
       var mirrors = [
-        ['select-banner-fit', 'riff_banner_fit'],
-        ['select-search-pos', 'riff_search_pos'],
-        ['select-engine-api', 'riff_platform'],
-        ['select-tr-lang', 'riff_tr_lang']
+        ['select-banner-fit', 'vengeance_banner_fit'],
+        ['select-search-pos', 'vengeance_search_pos'],
+        ['select-engine-api', 'vengeance_platform'],
+        ['select-tr-lang', 'vengeance_tr_lang']
       ];
       mirrors.forEach(function (pair) {
         var sel = document.getElementById(pair[0]);

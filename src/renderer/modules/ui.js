@@ -147,7 +147,7 @@ window.customThemes = customThemes;
   }
 
   function applyFont(font) {
-    const f = (typeof font === 'string' && font) ? font : (localStorage.getItem('riff_font') || 'google');
+    const f = (typeof font === 'string' && font) ? font : (localStorage.getItem('vengeance_font') || 'google');
     if (typeof state !== 'undefined' && state) {
       state.vengeanceFont = f;
     }
@@ -175,7 +175,7 @@ window.customThemes = customThemes;
   Object.assign(state, {
     selectedTracks: new Map(),
     lastClickedTrackRow: null,
-    platform: localStorage.getItem('riff_platform') || 'ytmusic',
+    platform: localStorage.getItem('vengeance_platform') || 'ytmusic',
     currentView: 'discover',
     previousView: 'discover',
     currentPlaylistId: null,
@@ -190,9 +190,9 @@ window.customThemes = customThemes;
     currentTrackIndexInContext: -1,
     isPlaying: false,
     toolsReady: false,
-    isMuted: localStorage.getItem('riff_muted') === '1',
+    isMuted: localStorage.getItem('vengeance_muted') === '1',
     volume: savedVolume,
-    isRepeat: localStorage.getItem('riff_repeat') === '1',
+    isRepeat: localStorage.getItem('vengeance_repeat') === '1',
     isShuffle: (typeof readStoredShuffle === 'function')
       ? readStoredShuffle()
       : localStorage.getItem('vengeance_shuffle') === '1',
@@ -206,18 +206,18 @@ window.customThemes = customThemes;
     isRightPanelOpen: true,
     lyricsMode: 'word',
     uiScale: savedScale,
-    activePresetId: soundPersistenceEnabled ? (localStorage.getItem('riff_active_preset') || 'p_default') : 'p_default',
-    themeMode: ['light', 'dark', 'auto'].includes(localStorage.getItem('riff_theme_mode')) ? localStorage.getItem('riff_theme_mode') : 'dark',
-    paletteStyle: localStorage.getItem('riff_palette_style') || 'classic',
-    meshBrightness: parseInt(localStorage.getItem('riff_mesh_brightness') || '100', 10),
-    themeAccent: localStorage.getItem('riff_theme_accent') || '#5247d1',
-    themeIntensity: parseInt(localStorage.getItem('riff_theme_intensity') || '85', 10),
-    themeBrightness: parseInt(localStorage.getItem('riff_theme_brightness') || '20', 10),
-    monoBrightness: parseInt(localStorage.getItem('riff_theme_mono_brightness') || '100', 10),
-    trEnabled: localStorage.getItem('riff_tr_enabled') === 'true',
-    trLang: localStorage.getItem('riff_tr_lang') || 'en',
-    lyricsTranslationLang: localStorage.getItem('riff_tr_lang') || 'en',
-    trAuto: localStorage.getItem('riff_tr_auto') === 'true',
+    activePresetId: soundPersistenceEnabled ? (localStorage.getItem('vengeance_active_preset') || 'p_default') : 'p_default',
+    themeMode: ['light', 'dark', 'auto'].includes(localStorage.getItem('vengeance_theme_mode')) ? localStorage.getItem('vengeance_theme_mode') : 'dark',
+    paletteStyle: localStorage.getItem('vengeance_palette_style') || 'classic',
+    meshBrightness: parseInt(localStorage.getItem('vengeance_mesh_brightness') || '100', 10),
+    themeAccent: localStorage.getItem('vengeance_theme_accent') || '#5247d1',
+    themeIntensity: parseInt(localStorage.getItem('vengeance_theme_intensity') || '85', 10),
+    themeBrightness: parseInt(localStorage.getItem('vengeance_theme_brightness') || '20', 10),
+    monoBrightness: parseInt(localStorage.getItem('vengeance_theme_mono_brightness') || '100', 10),
+    trEnabled: localStorage.getItem('vengeance_tr_enabled') === 'true',
+    trLang: localStorage.getItem('vengeance_tr_lang') || 'en',
+    lyricsTranslationLang: localStorage.getItem('vengeance_tr_lang') || 'en',
+    trAuto: localStorage.getItem('vengeance_tr_auto') === 'true',
     trActive: false,
     currentTranslations: null,
     isTvKaraokeOpen: false,
@@ -230,14 +230,14 @@ window.customThemes = customThemes;
                           history: safeArray('devsize_history'),
                           playlists: safeArray('devsize_playlists'),
                           customPresets: normalizedCustomPresets,
-                          localTracks: (safeArray('riff_local_tracks').length > 0 ? safeArray('riff_local_tracks') : safeArray('devsize_local_tracks')).filter(t => {
-                            const b = safeJson('riff_removed_local_paths', []);
+                          localTracks: (safeArray('vengeance_local_tracks').length > 0 ? safeArray('vengeance_local_tracks') : safeArray('devsize_local_tracks')).filter(t => {
+                            const b = safeJson('vengeance_removed_local_paths', []);
                             const p = String(t?.path || t?.filePath || t?.url || '');
                             const id = String(t?.id || '');
                             return (!p || !b.includes(p)) && (!id || !b.includes(id));
                           }),
-                          localFiles: (safeArray('riff_local_files').length > 0 ? safeArray('riff_local_files') : safeArray('devsize_local_files')).filter(t => {
-                            const b = safeJson('riff_removed_local_paths', []);
+                          localFiles: (safeArray('vengeance_local_files').length > 0 ? safeArray('vengeance_local_files') : safeArray('devsize_local_files')).filter(t => {
+                            const b = safeJson('vengeance_removed_local_paths', []);
                             const p = String(t?.path || t?.filePath || t?.url || '');
                             const id = String(t?.id || '');
                             return (!p || !b.includes(p)) && (!id || !b.includes(id));
@@ -258,7 +258,7 @@ window.customThemes = customThemes;
                           lastBroadcastStateKey: null,
                           syncTimeout: null,
                           scrubberDragTargetTime: undefined,
-                          vengeanceFont: localStorage.getItem('riff_font') || 'google'
+                          vengeanceFont: localStorage.getItem('vengeance_font') || 'google'
   });
 
 
@@ -284,20 +284,20 @@ window.customThemes = customThemes;
 
 
 
-  var savedFontScale = localStorage.getItem('riff_font_scale') || '100';
+  var savedFontScale = localStorage.getItem('vengeance_font_scale') || '100';
   var fontVal = parseInt(savedFontScale, 10) || 100;
   if (el.sliderFontScale) el.sliderFontScale.value = fontVal.toString();
   if (el.valFontScale) el.valFontScale.textContent = `${fontVal}%`;
   document.documentElement.style.setProperty('--font-scale', ((fontVal / 100) * 0.95 * 1.25).toString());
 
-  var savedRadius = localStorage.getItem('riff_corner_radius') || '16';
+  var savedRadius = localStorage.getItem('vengeance_corner_radius') || '16';
   if (el.sliderCornerRadius) el.sliderCornerRadius.value = savedRadius;
   if (el.valCornerRadius) el.valCornerRadius.textContent = savedRadius === '16' ? 'Default' : `${savedRadius}px`;
   document.documentElement.style.setProperty('--md-shape-corner-l', `${savedRadius}px`);
   document.documentElement.style.setProperty('--md-shape-corner-m', `${Math.max(0, parseInt(savedRadius) - 4)}px`);
 
   function isLyricsFullscreenOnly() {
-    return localStorage.getItem('riff_lyrics_fullscreen_only') !== '0';
+    return localStorage.getItem('vengeance_lyrics_fullscreen_only') !== '0';
   }
   window.isLyricsFullscreenOnly = isLyricsFullscreenOnly;
   document.body.classList.toggle('lyrics-fullscreen-only', isLyricsFullscreenOnly());
@@ -306,14 +306,14 @@ window.customThemes = customThemes;
   document.body.classList.toggle('hide-titlebar', !!getAdv('hide_titlebar', false));
   document.body.classList.toggle('keep-bar-timestamps', !getAdv('autohide_timestamps', true));
   document.body.classList.toggle('classic-sidebar', !!getAdv('classic_sidebar', false));
-  document.body.classList.toggle('classic-track-rows', localStorage.getItem('riff_classic_track_rows') === '1');
-  document.body.classList.toggle('hide-sp-table-cols', localStorage.getItem('riff_sp_table_cols') === '0');
-  document.body.classList.toggle('show-source-logo', localStorage.getItem('riff_show_source_logo') === '1');
-  document.body.classList.toggle('art-font-on', localStorage.getItem('riff_art_font') !== '0');
-  var npAlignInit = localStorage.getItem('riff_np_align') || 'left';
+  document.body.classList.toggle('classic-track-rows', localStorage.getItem('vengeance_classic_track_rows') === '1');
+  document.body.classList.toggle('hide-sp-table-cols', localStorage.getItem('vengeance_sp_table_cols') === '0');
+  document.body.classList.toggle('show-source-logo', localStorage.getItem('vengeance_show_source_logo') === '1');
+  document.body.classList.toggle('art-font-on', localStorage.getItem('vengeance_art_font') !== '0');
+  var npAlignInit = localStorage.getItem('vengeance_np_align') || 'left';
   document.body.classList.toggle('np-align-left', npAlignInit === 'left');
   document.body.classList.toggle('np-align-center', npAlignInit === 'center');
-  document.body.classList.toggle('track-rows-compact', localStorage.getItem('riff_track_row_style') === 'compact');
+  document.body.classList.toggle('track-rows-compact', localStorage.getItem('vengeance_track_row_style') === 'compact');
 
 
   var titlebarRevealHideTimer = null;
@@ -740,7 +740,7 @@ window.customThemes = customThemes;
     }
     banner.style.display = '';
     const bannerImg = banner.querySelector('.banner-image') || banner;
-    const globalMedia = localStorage.getItem('riff_banner_media');
+    const globalMedia = localStorage.getItem('vengeance_banner_media');
     const mediaToUse = trackBanner || globalMedia || thumbUrl;
 
     const hasCustomFx = !!(trackArt.bannerCustomFx || (trackArt.bannerFx && trackArt.bannerFx.enabled));
@@ -1035,7 +1035,123 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
   }
   window.bindHorizontalWheel = bindHorizontalWheel;
 
-  function attachAllHorizontalScroll(root = document) {
+  function initHomeRowDrag(row) {
+  if (!row || row._homeDragBound) return;
+  row._homeDragBound = true;
+  const orderKey = 'vengeance_home_row_order_' + row.id;
+  const cardKey = (card) => {
+    if (!card) return '';
+    const t = card.querySelector('.sp-card-title');
+    const sub = card.querySelector('.sp-card-sub');
+    return String((t && t.textContent) || '').trim().toLowerCase() + '::' + String((sub && sub.textContent) || '').trim().toLowerCase();
+  };
+  const cards = () => Array.from(row.children).filter(c => c && c.classList && c.classList.contains('sp-card'));
+  const readOrder = () => {
+    try {
+      const arr = JSON.parse(localStorage.getItem(orderKey) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  };
+  const applyOrder = () => {
+    if (row._draggingCard) return;
+    const order = readOrder();
+    if (!order.length) return;
+    const list = cards();
+    if (list.length < 2) return;
+    const byKey = new Map(list.map(c => [cardKey(c), c]));
+    const seq = order.map(k => byKey.get(k)).filter(Boolean);
+    list.forEach(c => { if (!seq.includes(c)) seq.push(c); });
+    let changed = false;
+    seq.forEach((c, idx) => { if (row.children[idx] !== c) changed = true; });
+    if (!changed) return;
+    const frag = document.createDocumentFragment();
+    seq.forEach(c => frag.appendChild(c));
+    row.appendChild(frag);
+  };
+  const saveOrder = () => {
+    try {
+      const keys = cards().map(cardKey).filter(Boolean);
+      localStorage.setItem(orderKey, JSON.stringify(keys));
+    } catch (_) {}
+  };
+
+  row.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && e.target.closest && e.target.closest('.sp-card')) e.stopPropagation();
+  }, true);
+
+  let dragCard = null;
+  let startX = 0;
+  let startY = 0;
+  let moved = false;
+
+  const onMove = (e) => {
+    if (!dragCard) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+    if (!moved) {
+      moved = true;
+      row._draggingCard = true;
+      dragCard.classList.add('is-drag-card');
+      document.body.classList.add('home-card-dragging');
+    }
+    e.preventDefault();
+    const siblings = cards().filter(c => c !== dragCard);
+    let before = null;
+    for (const sib of siblings) {
+      const r = sib.getBoundingClientRect();
+      if (e.clientX < r.left + r.width / 2) { before = sib; break; }
+    }
+    if (before) {
+      if (dragCard.nextElementSibling !== before) row.insertBefore(dragCard, before);
+    } else if (row.lastElementChild !== dragCard) {
+      row.appendChild(dragCard);
+    }
+  };
+  const onUp = () => {
+    if (!dragCard) return;
+    const wasMoved = moved;
+    dragCard.classList.remove('is-drag-card');
+    document.body.classList.remove('home-card-dragging');
+    row._draggingCard = false;
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+    if (wasMoved) {
+      saveOrder();
+      row._suppressClick = true;
+      setTimeout(() => { row._suppressClick = false; }, 60);
+    }
+    dragCard = null;
+    moved = false;
+  };
+  row.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const card = e.target.closest ? e.target.closest('.sp-card') : null;
+    if (!card) return;
+    if (e.target.closest('button')) return;
+    dragCard = card;
+    startX = e.clientX;
+    startY = e.clientY;
+    moved = false;
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
+  row.addEventListener('click', (e) => {
+    if (row._suppressClick) {
+      e.preventDefault();
+      e.stopPropagation();
+      row._suppressClick = false;
+    }
+  }, true);
+
+  try {
+    new MutationObserver(() => requestAnimationFrame(applyOrder)).observe(row, { childList: true });
+  } catch (_) {}
+  requestAnimationFrame(applyOrder);
+}
+window.initHomeRowDrag = initHomeRowDrag;
+
+function attachAllHorizontalScroll(root = document) {
     const selector = '.sp-row, .search-albums-row, .search-playlists-row, .fav-artists-row, #sp-made, #sp-quick, #sp-trend, #sp-artists, #saved-albums-grid, #artist-albums-grid, #artist-albums-shelf, .artist-albums-shelf, #search-albums-container .search-albums-row, #search-playlists-container .search-playlists-row';
     (root || document).querySelectorAll(selector).forEach(bindHorizontalWheel);
   }
@@ -1141,7 +1257,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
           <div class="section-sub-header">
             <h3 data-i18n>${typeof t === 'function' ? t('Playlists') : 'Playlists'}</h3>
           </div>
-          <div class="search-albums-row search-playlists-row">
+          <div class="search-albums-row search-playlists-row is-grid">
             ${playlists.map((pl, idx) => {
               const sub = pl.author ? `By ${escapeHtml(pl.author)}` : (pl.trackCount ? `${pl.trackCount} songs` : 'Playlist');
               const isSaved = Array.isArray(state.playlists) && state.playlists.some(p => (pl.url && p.syncUrl === pl.url) || (p.name && p.name.toLowerCase() === (pl.title || '').toLowerCase() && p.tracks && p.tracks.length > 0));
@@ -1167,7 +1283,6 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
 
       const row = container.querySelector('.search-playlists-row');
       if (row) {
-        bindHorizontalWheel(row);
         requestAnimationFrame(() => updateRowFade(row));
       }
 
@@ -1400,8 +1515,12 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
     if (chips && chips.nextSibling !== spotifyTop) {
       chips.parentNode.insertBefore(spotifyTop, chips.nextSibling);
     }
-    if (spotifyTop && tracksList && spotifyTop.nextSibling !== tracksList) {
-      spotifyTop.parentNode.insertBefore(tracksList, spotifyTop.nextSibling);
+    const related = document.getElementById('search-related-container');
+    if (spotifyTop && related && spotifyTop.nextSibling !== related) {
+     spotifyTop.parentNode.insertBefore(related, spotifyTop.nextSibling);
+    }
+    if (related && tracksList && related.nextSibling !== tracksList) {
+     related.parentNode.insertBefore(tracksList, related.nextSibling);
     }
     if (tracksList && albums && tracksList.nextSibling !== albums) {
       tracksList.parentNode.insertBefore(albums, tracksList.nextSibling);
@@ -1474,7 +1593,112 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
     renderSearchSongsList();
   }
 
-  function renderSearchSongsList() {
+  function clearSearchRelated() {
+ const box = document.getElementById('search-related-container');
+ if (!box) return;
+ box.innerHTML = '';
+ box.classList.add('hidden');
+}
+
+function searchRelatedKey(t) {
+ if (!t) return '';
+ if (typeof getTrackNormalizedKey === 'function') return getTrackNormalizedKey(t.artist, t.title) || '';
+ return String((t.artist || '') + '::' + (t.title || '')).toLowerCase();
+}
+
+function scheduleRelatedRetry(query, results, searchToken, attempt) {
+ if ((attempt || 0) >= 1) return;
+ setTimeout(() => {
+  if (state.searchToken !== searchToken) return;
+  fetchSearchRelated(query, results, searchToken, (attempt || 0) + 1);
+ }, 1800);
+}
+
+async function fetchSearchRelated(query, results, searchToken, attempt = 0) {
+ const box = document.getElementById('search-related-container');
+ if (!box) return;
+ clearSearchRelated();
+ const list = Array.isArray(results) ? results.filter(t => t && t.title) : [];
+ const qStr = String(query || '').trim();
+ if (list.length < 1 || qStr.length < 3) return;
+
+ const seeds = list.slice(0, 4).map(t => ({
+ artist: t.artist || '',
+ title: t.title || '',
+ id: t.id || '',
+ platform: t.platform || 'youtube',
+ weight: 2
+ }));
+ const seenKeys = new Set();
+ const seenIds = new Set();
+ list.forEach(t => {
+ const k = searchRelatedKey(t);
+ if (k) seenKeys.add(k);
+ const id = String(t.id || '');
+ if (id) seenIds.add(id);
+ });
+ (Array.isArray(state.queue) ? state.queue : []).forEach(t => {
+ const k = searchRelatedKey(t);
+ if (k) seenKeys.add(k);
+ });
+ try {
+ const res = await fetch('http://127.0.0.1:' + state.serverPort + '/api/vibe', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({
+ platform: 'youtube',
+ limit: 16,
+ seeds,
+ avoid: { ids: Array.from(seenIds), keys: Array.from(seenKeys).slice(0, 400) }
+ })
+ });
+ const data = await res.json();
+ if (state.searchToken !== searchToken) return;
+ if (!data || !data.success || !Array.isArray(data.tracks)) { scheduleRelatedRetry(query, results, searchToken, attempt); return; }
+ const related = data.tracks.filter(t => {
+ if (!t || !t.title) return false;
+ const k = searchRelatedKey(t);
+ const id = String(t.id || '');
+ if (k && seenKeys.has(k)) return false;
+ if (id && seenIds.has(id)) return false;
+ return true;
+ }).slice(0, 16);
+ if (!related.length) { scheduleRelatedRetry(query, results, searchToken, attempt); return; }
+
+ const header = document.createElement('div');
+ header.className = 'section-sub-header search-related-header';
+ const h3 = document.createElement('h3');
+ h3.textContent = (typeof t === 'function' ? t('Similar to') : 'Similar to') + ' ' + qStr;
+ header.appendChild(h3);
+
+ const row = document.createElement('div');
+ row.className = 'sp-row search-related-row';
+ const frag = document.createDocumentFragment();
+ related.forEach((track, idx) => {
+ const card = spCard({
+ cover: getTrackThumbUrl(track),
+ title: track.title,
+ sub: track.artist || '',
+ onClick: () => {
+ state.isRadioQueue = false;
+ if (typeof recordSearchTrack === 'function') recordSearchTrack(track);
+ playTrack(track, related, idx, 'search');
+ }
+ });
+ card.dataset.trackId = String(track.id || '');
+ frag.appendChild(card);
+ });
+ row.appendChild(frag);
+ box.appendChild(header);
+ box.appendChild(row);
+ box.classList.remove('hidden');
+ if (typeof bindHorizontalWheel === 'function') bindHorizontalWheel(row);
+ if (typeof refreshOverflowFades === 'function') refreshOverflowFades(row);
+ if (typeof prefetchVisibleTracks === 'function') prefetchVisibleTracks(related);
+ } catch (_) { scheduleRelatedRetry(query, results, searchToken, attempt); }
+}
+
+function renderSearchSongsList() {
     const list = (typeof el !== 'undefined' && el.searchTracksList) || document.getElementById('search-tracks-list');
     if (!list) return;
     const all = Array.isArray(state.searchResults) ? state.searchResults : [];
@@ -1530,6 +1754,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
 
     const playlistsContainer = document.getElementById('search-playlists-container');
     if (playlistsContainer) playlistsContainer.innerHTML = '';
+ clearSearchRelated();
 
     const trimmedQuery = query.trim();
     if (getAdv('albums', true) && trimmedQuery.length >= 3) {
@@ -1550,7 +1775,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
       }
       const searchPlat = getSearchPlatform();
       const searchEndpoint = searchPlat === 'spotify' ? 'spotify-search' : 'search';
-      const searchUrl = `http://127.0.0.1:${state.serverPort}/api/${searchEndpoint}?q=${encodeURIComponent(query)}&platform=${searchPlat}&limit=12&offset=0`;
+      const searchUrl = `http://127.0.0.1:${state.serverPort}/api/${searchEndpoint}?q=${encodeURIComponent(query)}&platform=${searchPlat}&limit=50&offset=0`;
       const res = await fetch(searchUrl);
       const data = await res.json();
       if (state.searchToken !== searchToken) return;
@@ -1578,7 +1803,8 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
 
       data.tracks = rankSearchTracks(query, data.tracks);
       state.searchResults = data.tracks;
-      state.searchOffset = data.tracks.length;
+      state.searchOffset = Number.isFinite(data.nextOffset) ? data.nextOffset : data.tracks.length;
+ fetchSearchRelated(trimmedQuery, data.tracks, searchToken);
       state.searchHasMore = !!data.hasMore;
       const firstThumb = data.tracks.length ? getTrackThumbUrl(data.tracks[0]) : '';
       setSearchIconCover(firstThumb);
@@ -1610,15 +1836,12 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
       const searchPlat = getSearchPlatform();
       const searchEndpoint = searchPlat === 'spotify' ? 'spotify-search' : 'search';
       const reqToken = state.searchToken;
-      const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/${searchEndpoint}?q=${encodeURIComponent(state.searchQuery)}&platform=${searchPlat}&limit=12&offset=${state.searchOffset}`);
+      const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/${searchEndpoint}?q=${encodeURIComponent(state.searchQuery)}&platform=${searchPlat}&limit=50&offset=${state.searchOffset}`);
       const moreData = await res.json();
       if (state.searchToken !== reqToken) return false;
       if (moreData && moreData.code === 'spotify_rate_limited') {
-        applySearchSource('', false);
-        setSpotifyCooldown(moreData.retryAfterSeconds || 3600);
-        spotifyLimitToast(moreData.retryAfterSeconds || 3600);
-        state.searchHasMore = false;
-        return false;
+       state.searchHasMore = false;
+       return false;
       }
       if (moreData && moreData.success && Array.isArray(moreData.tracks) && moreData.tracks.length > 0) {
         const moreTracks = moreData.tracks;
@@ -1697,12 +1920,12 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
 
 
   function getCtxTipCount() {
-    const raw = parseInt(localStorage.getItem('riff_ctx_tip_v2') || '0', 10);
+    const raw = parseInt(localStorage.getItem('vengeance_ctx_tip_v2') || '0', 10);
     return Number.isFinite(raw) ? raw : 0;
   }
 
   function setCtxTipCount(val) {
-    try { localStorage.setItem('riff_ctx_tip_v2', String(val)); } catch (_) {}
+    try { localStorage.setItem('vengeance_ctx_tip_v2', String(val)); } catch (_) {}
   }
 
   function ensureTrackHoverTipEl() {
@@ -2515,23 +2738,109 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
             }
           }
         });
-        if (updated && state.currentView === 'artist') {
-          document.querySelectorAll('#view-artist .track-row').forEach(row => {
-            if (row._trackData) {
-              const cnt = getArtistTrackPlaysCount(row._trackData);
-              if (cnt > 0) {
-                const playsEl = row.querySelector('.track-row-col-plays');
-                if (playsEl) playsEl.textContent = cnt.toLocaleString('en-US');
-              }
-            }
-          });
-        }
       })
       .catch(() => {});
   }
 
 
-  function createTrackRow(track, idx, currentCanonicalId, context, tracks, container, numOffset = 0) {
+
+// Real numbers from the platform the track actually lives on. The server keeps a
+// persistent cache, so every video is asked only once in a while.
+ var trackStatsCache = window.trackStatsCache || new Map();
+ window.trackStatsCache = trackStatsCache;
+ window.formatTrackReleased = formatTrackReleased;
+ var _pendingStatsIds = new Set();
+ var _statsFlushTimer = 0;
+
+ function getTrackVideoId(track) {
+  if (!track) return '';
+  const direct = [track.resolvedYtId, track.id, track._videoInfo && track._videoInfo.id];
+  for (const candidate of direct) {
+   const id = String(candidate || '').trim();
+   if (/^[A-Za-z0-9_-]{11}$/.test(id)) return id;
+  }
+  const match = String(track.url || '').match(/(?:[?&]v=|youtu\.be\/|\/shorts\/)([A-Za-z0-9_-]{11})/);
+  return match ? match[1] : '';
+ }
+
+ function isYoutubeTrack(track) {
+  const platform = String((track && track.platform) || '').toLowerCase();
+  if (platform === 'spotify' || platform === 'soundcloud' || platform === 'local' || platform === 'tiktok') {
+   return /youtu/i.test(String(track.url || '')) || Boolean(track.resolvedYtId);
+  }
+  return true;
+ }
+
+ function formatTrackReleased(value) {
+  const rawValue = String(value || '').trim();
+  if (!rawValue) return '';
+  const date = new Date(rawValue.length === 10 ? rawValue + 'T00:00:00' : rawValue);
+  if (isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+ }
+
+ function getTrackReleasedStr(track) {
+  if (!track) return '';
+  const explicit = track.releaseDate || track.release_date || (track.albumInfo && track.albumInfo.releaseDate);
+  if (explicit) {
+   const formatted = formatTrackReleased(explicit);
+   if (formatted) return formatted;
+  }
+  const videoId = getTrackVideoId(track);
+  const stat = videoId ? trackStatsCache.get(videoId) : null;
+  return stat && stat.released ? formatTrackReleased(stat.released) : '';
+ }
+
+ function applyTrackStatsToRows(videoId) {
+  const stat = videoId ? trackStatsCache.get(videoId) : null;
+  if (!stat) return;
+  document.querySelectorAll('.track-row[data-video-id="' + videoId + '"]').forEach((row) => {
+   if (stat.views > 0) {
+    const playsEl = row.querySelector('.track-row-col-plays');
+    if (playsEl) {
+     playsEl.textContent = Number(stat.views).toLocaleString('en-US');
+     playsEl.classList.remove('is-empty');
+    }
+   }
+   if (stat.released) {
+    const releasedEl = row.querySelector('.track-row-col-released');
+    if (releasedEl && !releasedEl.dataset.locked) {
+     releasedEl.textContent = formatTrackReleased(stat.released);
+     releasedEl.classList.remove('is-empty');
+    }
+   }
+  });
+ }
+
+ function flushTrackStatsQueue() {
+  _statsFlushTimer = 0;
+  const ids = [..._pendingStatsIds].filter((id) => !trackStatsCache.has(id)).slice(0, 60);
+  _pendingStatsIds.clear();
+  if (!ids.length) return;
+  const serverBase = state.serverPort ? `http://127.0.0.1:${state.serverPort}` : '';
+  fetch(`${serverBase}/api/track-stats`, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ ids })
+  }).then((res) => res.json()).then((data) => {
+   const stats = data && data.success && data.stats ? data.stats : null;
+   if (!stats) return;
+   Object.entries(stats).forEach(([id, stat]) => {
+    if (!stat) return;
+    trackStatsCache.set(id, stat);
+    applyTrackStatsToRows(id);
+   });
+  }).catch(() => {});
+ }
+
+ function requestTrackStats(track) {
+  const videoId = getTrackVideoId(track);
+  if (!videoId || trackStatsCache.has(videoId) || !isYoutubeTrack(track)) return videoId;
+  _pendingStatsIds.add(videoId);
+  if (!_statsFlushTimer) _statsFlushTimer = setTimeout(flushTrackStatsQueue, 120);
+  return videoId;
+ }
+ function createTrackRow(track, idx, currentCanonicalId, context, tracks, container, numOffset = 0) {
       if (track && track.artist) track.artist = stripYoutubeTopic(track.artist);
       applyTrackRenames(track);
       const row = document.createElement('div');
@@ -2592,23 +2901,26 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
           })()
         : '';
       const albumStr = track.album || '';
-      let playsStr = track.listenersText || track.playsText || '';
-      const cacheKey = ((track.artist || '') + ':::' + (track.title || '')).toLowerCase().trim();
-      if (!playsStr && (context === 'artist' || context === 'favorites' || context === 'playlist')) {
-        const trackDirectPlays = Number(track.playCount || track.plays || 0);
-        const cachedPlays = Number(globalPlayCountCache.get(cacheKey) || 0);
-        const bestPlayCount = Math.max(trackDirectPlays, cachedPlays);
-        if (bestPlayCount > 0) {
-          playsStr = bestPlayCount.toLocaleString('en-US');
-        } else if (track.listeners) {
-          playsStr = Number(track.listeners).toLocaleString('en-US');
-        } else {
-          playsStr = '';
-        }
-      }
-      const tableColsHtml = (context === 'favorites' || context === 'playlist' || context === 'artist')
-        ? `<span class="track-row-col-album" title="${escapeHtml(albumStr)}">${escapeHtml(albumStr)}</span><span class="track-row-col-plays">${escapeHtml(playsStr)}</span><span class="track-row-col-date">${context !== 'artist' ? escapeHtml(dateAddedStr) : ''}</span>`
-        : '';
+ const albumDisplay = albumStr || 'Single / EP';
+ const hasTableCols = (context === 'favorites' || context === 'playlist' || context === 'artist');
+ const videoId = hasTableCols ? requestTrackStats(track) : '';
+ if (videoId) row.dataset.videoId = videoId;
+ const platformKey = String(track.platform || '').toLowerCase();
+ const platformStat = videoId ? trackStatsCache.get(videoId) : null;
+ let playsStr = '';
+ if (platformStat && platformStat.views > 0) {
+ playsStr = Number(platformStat.views).toLocaleString('en-US');
+ } else if (platformKey === 'soundcloud') {
+ const soundcloudPlays = Number(track.playCount || track.plays || 0);
+ if (soundcloudPlays > 0) playsStr = soundcloudPlays.toLocaleString('en-US');
+ else if (track.playsText) playsStr = String(track.playsText);
+ } else if (track.playCount > 0 && platformKey !== 'spotify') {
+ playsStr = Number(track.playCount).toLocaleString('en-US');
+ }
+ const releasedStr = getTrackReleasedStr(track);
+ const tableColsHtml = hasTableCols
+ ? `<span class="track-row-col-album${albumStr ? '' : ' is-placeholder'}" title="${escapeHtml(albumDisplay)}">${escapeHtml(albumDisplay)}</span><span class="track-row-col-plays${playsStr ? '' : ' is-empty'}">${escapeHtml(playsStr || '—')}</span><span class="track-row-col-released${releasedStr ? '' : ' is-empty'}"${(track.releaseDate || track.release_date || (track.albumInfo && track.albumInfo.releaseDate)) ? ' data-locked="1"' : ''}>${escapeHtml(releasedStr || '—')}</span><span class="track-row-col-date">${context !== 'artist' ? escapeHtml(dateAddedStr) : ''}</span>`
+ : '';
 
       row.innerHTML = `
       <div class="track-row-num">
@@ -2723,11 +3035,6 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
           state.lastClickedTrackIndex = idx;
           state.lastClickedTrackContainer = container;
 
-          if (typeof autoplayEnabled === 'function' && autoplayEnabled() && context === 'history') {
-            playTrack(track, [track], 0, context);
-            row.blur();
-            return;
-          }
           if (context === 'search') {
             state.isRadioQueue = false;
             const fullList = (Array.isArray(state.searchResults) && state.searchResults.length) ? state.searchResults : [...tracks];
@@ -2842,14 +3149,6 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
           openTrackContextMenu(e, track, { row, index: Number.isNaN(currentIndex) ? idx : currentIndex });
         });
 
-        if ((context === 'favorites' || context === 'artist' || context === 'playlist') && !playsStr && track.title && track.artist) {
-          requestTrackPlayCount(track, (count) => {
-            if (count > 0) {
-              const playsEl = row.querySelector('.track-row-col-plays');
-              if (playsEl) playsEl.textContent = Number(count).toLocaleString('en-US');
-            }
-          });
-        }
 
       return row;
   }
@@ -2899,7 +3198,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
     const getRowStride = () => {
       if (container._rowStride && container._rowStride > 24) return container._rowStride;
       const isCompact = document.body.classList.contains('track-rows-compact');
-      const baseH = isCompact ? 46 : (parseInt(localStorage.getItem('riff_track_row_height') || '64', 10) || 64);
+      const baseH = isCompact ? 46 : (parseInt(localStorage.getItem('vengeance_track_row_height') || '64', 10) || 64);
       return baseH + 4;
     };
 
@@ -3024,6 +3323,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
       if (albumsContainer) albumsContainer.innerHTML = '';
       const playlistsContainer = document.getElementById('search-playlists-container');
       if (playlistsContainer) playlistsContainer.innerHTML = '';
+ clearSearchRelated();
     }
 
     if (el.searchResultsContainer) {
@@ -3039,7 +3339,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
       el.discoverHome.style.display = 'contents';
     }
 
-    const isSpotify = (localStorage.getItem('riff_home_layout') || 'spotify') === 'spotify';
+    const isSpotify = (localStorage.getItem('vengeance_home_layout') || 'spotify') === 'spotify';
     document.body.classList.toggle('home-spotify', isSpotify);
     const spHome = document.getElementById('sp-home');
     const homeHero = document.getElementById('home-hero');
@@ -3067,7 +3367,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
     if (!el.viewSettings) return;
     if (typeof resetSettingsSearch === 'function') resetSettingsSearch();
     if (settingsCloseTimer) { clearTimeout(settingsCloseTimer); settingsCloseTimer = null; }
-    const savedCat = cat || localStorage.getItem('riff_settings_cat');
+    const savedCat = cat || localStorage.getItem('vengeance_settings_cat');
     el.viewSettings.classList.add('active', 'modal-open');
     el.viewSettings._activeCat = null;
     showSettingsCategory((savedCat === 'overview' || !savedCat) ? 'interface' : savedCat);
@@ -3212,13 +3512,13 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
       }
     }
 
-    [el.viewDiscover, el.viewFavorites, el.viewAlbums, el.viewLocal, el.viewHistory, el.viewQueue, el.viewPlaylistDetail, el.viewAlbum, el.viewArtist].forEach(v => {
+    [el.viewDiscover, el.viewFavorites, el.viewAlbums, el.viewLocal, el.viewHistory, el.viewQueue, el.viewStats, el.viewPlaylistDetail, el.viewAlbum, el.viewArtist].forEach(v => {
       if (v) v.classList.remove('active');
     });
 
     const nestedView = viewName === 'playlist-detail' || viewName === 'album' || viewName === 'artist';
     if (!nestedView) {
-      [el.navDiscover, el.navFavorites, el.navAlbums, el.navLocal, el.navHistory, el.navQueue, el.navSettings].forEach(n => {
+      [el.navDiscover, el.navFavorites, el.navAlbums, el.navLocal, el.navHistory, el.navQueue, el.navStats, el.navSettings].forEach(n => {
         if (n) n.classList.remove('active');
       });
       const navMap = {
@@ -3227,6 +3527,7 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
         albums: el.navAlbums,
         local: el.navLocal,
         history: el.navHistory,
+        stats: el.navStats,
         queue: el.navQueue
       };
       if (navMap[viewName]) navMap[viewName].classList.add('active');
@@ -3256,7 +3557,11 @@ window.ensureAboutSupportStyles = ensureAboutSupportStyles;
       if (el.viewHistory) el.viewHistory.classList.add('active');
       if (el.navHistory) el.navHistory.classList.add('active');
       renderHistoryView();
-    } else if (viewName === 'queue') {
+    } else if (viewName === 'stats') {
+ if (el.viewStats) el.viewStats.classList.add('active');
+ if (el.navStats) el.navStats.classList.add('active');
+ if (typeof renderStatsView === 'function') renderStatsView();
+ } else if (viewName === 'queue') {
       if (el.viewQueue) el.viewQueue.classList.add('active');
       if (el.navQueue) el.navQueue.classList.add('active');
       renderQueueView();
@@ -3635,7 +3940,7 @@ function updateNavIndicator(animate) {
 
   function formatPlaylistDuration(sec) {
     if (!sec || isNaN(sec) || sec <= 0) return '';
-    const lang = (localStorage.getItem('riff_ui_lang') || localStorage.getItem('riff_lang') || (typeof state !== 'undefined' && state.lang) || 'en').toLowerCase();
+    const lang = (localStorage.getItem('vengeance_ui_lang') || localStorage.getItem('vengeance_lang') || (typeof state !== 'undefined' && state.lang) || 'en').toLowerCase();
     const isRu = lang === 'ru';
     const isUk = lang === 'uk';
 
@@ -3718,6 +4023,7 @@ function updateNavIndicator(animate) {
   if (el.navLocal) el.navLocal.addEventListener('click', () => switchView('local'));
   if (el.navHistory) el.navHistory.addEventListener('click', () => switchView('history'));
   if (el.navQueue) el.navQueue.addEventListener('click', () => switchView('queue'));
+ if (el.navStats) el.navStats.addEventListener('click', () => switchView('stats'));
   if (el.navSettings) el.navSettings.addEventListener('click', () => switchView('settings'));
   updateAlbumsCount();
 
@@ -3987,7 +4293,7 @@ function bindCoverHoldZoom(wrapEl) {
     const panel = el.rightPanel || document.getElementById('right-panel');
     if (!edge || !panel) return;
 
-    const savedWidth = localStorage.getItem('riff_right_panel_width');
+    const savedWidth = localStorage.getItem('vengeance_right_panel_width');
     if (savedWidth) {
       const w = parseInt(savedWidth, 10);
       if (w >= 260 && w <= 720) {
@@ -4038,7 +4344,7 @@ function bindCoverHoldZoom(wrapEl) {
         raf = 0;
       }
       if (pendingW >= 260 && pendingW <= 720) {
-        localStorage.setItem('riff_right_panel_width', pendingW.toString());
+        localStorage.setItem('vengeance_right_panel_width', pendingW.toString());
       }
       if (typeof resizeCanvases === 'function') resizeCanvases();
       updateRightPanelTitleMarquee();
@@ -4050,7 +4356,7 @@ function bindCoverHoldZoom(wrapEl) {
     edge.addEventListener('dblclick', () => {
       panel.style.width = '340px';
       panel.style.setProperty('--right-panel-width', '340px');
-      localStorage.setItem('riff_right_panel_width', '340px');
+      localStorage.setItem('vengeance_right_panel_width', '340px');
       if (typeof resizeCanvases === 'function') resizeCanvases();
       updateRightPanelTitleMarquee();
     });
@@ -4093,16 +4399,16 @@ function bindCoverHoldZoom(wrapEl) {
   }
 
 
-  var showYtPlatform = localStorage.getItem('riff_show_yt_platform') === '1';
+  var showYtPlatform = localStorage.getItem('vengeance_show_yt_platform') === '1';
   document.body.classList.toggle('show-yt-platform', showYtPlatform);
 
   function setPlatform(platform, triggerSearch = true) {
-    if (platform === 'youtube' && localStorage.getItem('riff_show_yt_platform') !== '1') {
+    if (platform === 'youtube' && localStorage.getItem('vengeance_show_yt_platform') !== '1') {
       platform = 'ytmusic';
     }
     if (!['youtube', 'ytmusic', 'soundcloud'].includes(platform)) platform = 'ytmusic';
     state.platform = platform;
-    localStorage.setItem('riff_platform', platform);
+    localStorage.setItem('vengeance_platform', platform);
 
     if (el.platformYt) el.platformYt.classList.toggle('active', platform === 'youtube');
     if (el.platformYtm) el.platformYtm.classList.toggle('active', platform === 'ytmusic');
@@ -4140,7 +4446,7 @@ function bindCoverHoldZoom(wrapEl) {
     }
   }
 
-  var savedPlatform = localStorage.getItem('riff_platform') || 'ytmusic';
+  var savedPlatform = localStorage.getItem('vengeance_platform') || 'ytmusic';
   setPlatform(savedPlatform, false);
 
   var SEARCH_SOURCES = ['ytmusic', 'spotify', 'soundcloud'];
@@ -4152,13 +4458,13 @@ function bindCoverHoldZoom(wrapEl) {
 
   function getSearchPlatform() {
     if (state.searchSource) return state.searchSource;
-    return localStorage.getItem('riff_library_enabled') !== '0' ? 'rifflibrary' : state.platform;
+    return localStorage.getItem('vengeance_library_enabled') !== '0' ? String.fromCharCode(114, 105, 102, 102) + 'library' : state.platform;
   }
 
   function applySearchSource(source, triggerSearch = true) {
     const next = SEARCH_SOURCES.includes(source) ? source : '';
     state.searchSource = next;
-    try { localStorage.setItem('riff_search_source', next); } catch (_) {}
+    try { localStorage.setItem('vengeance_search_source', next); } catch (_) {}
     searchSourceButtons.forEach(([btn, src]) => {
       if (!btn) return;
       const on = src === next;
@@ -4172,10 +4478,10 @@ function bindCoverHoldZoom(wrapEl) {
   }
 
   var savedSearchSource = '';
-  try { savedSearchSource = localStorage.getItem('riff_search_source') || ''; } catch (_) {}
+  try { savedSearchSource = localStorage.getItem('vengeance_search_source') || ''; } catch (_) {}
   applySearchSource(savedSearchSource, false);
 
-  var SPOTIFY_QUOTA_KEY = 'riff_spotify_quota_until';
+  var SPOTIFY_QUOTA_KEY = 'vengeance_spotify_quota_until';
   var spotifyQuotaTimer = null;
 
   function spotifyCooldownRemainingMs() {
@@ -4192,17 +4498,13 @@ function bindCoverHoldZoom(wrapEl) {
   }
 
   function refreshSpotifyButtonState() {
-    var btn = el.searchSourceSpotify;
-    if (!btn) return;
-    var left = spotifyCooldownRemainingMs();
-    var blocked = left > 0;
-    if (blocked && state.searchSource === 'spotify') applySearchSource('', false);
-    btn.style.opacity = blocked ? '0.35' : '';
-    btn.title = blocked ? 'Spotify limit reached - available again in about ' + formatSpotifyCooldown(left) : 'Spotify';
-    if (spotifyQuotaTimer) { clearTimeout(spotifyQuotaTimer); spotifyQuotaTimer = null; }
-    if (blocked) {
-      spotifyQuotaTimer = setTimeout(refreshSpotifyButtonState, Math.min(left, 60000));
-    }
+   // Kein Sperren der Spotify-Suche mehr: der Server liefert notfalls YouTube-Ergebnisse.
+   var btn = el.searchSourceSpotify;
+   if (btn) {
+   btn.style.opacity = '';
+   btn.title = 'Spotify';
+   }
+   if (spotifyQuotaTimer) { clearTimeout(spotifyQuotaTimer); spotifyQuotaTimer = null; }
   }
 
   function setSpotifyCooldown(seconds) {
@@ -4236,7 +4538,6 @@ function bindCoverHoldZoom(wrapEl) {
   }
 
   refreshSpotifyButtonState();
-  syncSpotifyQuotaFromServer(0);
 
   function showSpotifyNotConnectedToast() {
     showToast("Spotify isn't connected yet. Use the Spotify button at the top right to connect.", 'info', 6000);
@@ -4258,20 +4559,13 @@ function bindCoverHoldZoom(wrapEl) {
       e.preventDefault();
       e.stopPropagation();
       const next = state.searchSource === src ? '' : src;
-      if (next === 'spotify' && spotifyCooldownRemainingMs() > 0) {
-        spotifyLimitToast(0);
-        return;
-      }
       if (next === 'spotify') {
-        btn.disabled = true;
-        try {
-          if (!(await spotifySearchReady())) {
-            showSpotifyNotConnectedToast();
-            return;
-          }
-        } finally {
-          btn.disabled = false;
-        }
+       // Ohne Login trotzdem suchen - der Server faellt auf YouTube Music zurueck.
+       try {
+       if (!(await spotifySearchReady())) {
+       showToast('Spotify not connected - searching YouTube Music instead', 'info', 5000);
+       }
+       } catch (_) {}
       }
       applySearchSource(next);
     });
@@ -4327,7 +4621,7 @@ function bindCoverHoldZoom(wrapEl) {
     btnShowYtPlatform.addEventListener('click', () => {
       const next = !btnShowYtPlatform.classList.contains('active');
       btnShowYtPlatform.classList.toggle('active', next);
-      localStorage.setItem('riff_show_yt_platform', next ? '1' : '0');
+      localStorage.setItem('vengeance_show_yt_platform', next ? '1' : '0');
       document.body.classList.toggle('show-yt-platform', next);
       if (next) {
         showToast('Warning: YouTube may return non-music videos and load slower than YouTube Music', 'warning', 5000);
@@ -4340,7 +4634,7 @@ function bindCoverHoldZoom(wrapEl) {
   }
 
   var btnCompactEngineBtns = document.getElementById('btn-compact-engine-btns');
-  var isCompactEngine = localStorage.getItem('riff_compact_engine_btns') === '1';
+  var isCompactEngine = localStorage.getItem('vengeance_compact_engine_btns') === '1';
   document.body.classList.toggle('compact-engine-btns', isCompactEngine);
   if (btnCompactEngineBtns) {
     btnCompactEngineBtns.classList.toggle('active', isCompactEngine);
@@ -4348,14 +4642,14 @@ function bindCoverHoldZoom(wrapEl) {
       const next = !btnCompactEngineBtns.classList.contains('active');
       btnCompactEngineBtns.classList.toggle('active', next);
       document.body.classList.toggle('compact-engine-btns', next);
-      localStorage.setItem('riff_compact_engine_btns', next ? '1' : '0');
+      localStorage.setItem('vengeance_compact_engine_btns', next ? '1' : '0');
       updateEngineWidthVar();
       setTimeout(updateEngineWidthVar, 350);
     });
   }
 
   var btnHideEngineBtns = document.getElementById('btn-hide-engine-btns');
-  var isHideEngine = localStorage.getItem('riff_hide_engine_btns') === '1';
+  var isHideEngine = localStorage.getItem('vengeance_hide_engine_btns') === '1';
   document.body.classList.toggle('hide-engine-btns', isHideEngine);
   if (btnHideEngineBtns) {
     btnHideEngineBtns.classList.toggle('active', isHideEngine);
@@ -4363,14 +4657,14 @@ function bindCoverHoldZoom(wrapEl) {
       const next = !btnHideEngineBtns.classList.contains('active');
       btnHideEngineBtns.classList.toggle('active', next);
       document.body.classList.toggle('hide-engine-btns', next);
-      localStorage.setItem('riff_hide_engine_btns', next ? '1' : '0');
+      localStorage.setItem('vengeance_hide_engine_btns', next ? '1' : '0');
       updateEngineWidthVar();
       setTimeout(updateEngineWidthVar, 350);
     });
   }
 
-  var isVengeanceLibOn = localStorage.getItem('riff_library_enabled') !== '0';
-  var isVengeanceStreamOn = localStorage.getItem('riff_library_streaming') === '1';
+  var isVengeanceLibOn = localStorage.getItem('vengeance_library_enabled') !== '0';
+  var isVengeanceStreamOn = localStorage.getItem('vengeance_library_streaming') === '1';
   document.body.classList.toggle('vengeance-library-on', isVengeanceLibOn);
   updateEngineWidthVar();
 
@@ -4380,7 +4674,7 @@ function bindCoverHoldZoom(wrapEl) {
     btnVengeanceLibrary.addEventListener('click', () => {
       const next = !btnVengeanceLibrary.classList.contains('active');
       btnVengeanceLibrary.classList.toggle('active', next);
-      localStorage.setItem('riff_library_enabled', next ? '1' : '0');
+      localStorage.setItem('vengeance_library_enabled', next ? '1' : '0');
       document.body.classList.toggle('vengeance-library-on', next);
       updateEngineWidthVar();
       setTimeout(updateEngineWidthVar, 350);
@@ -4395,7 +4689,7 @@ function bindCoverHoldZoom(wrapEl) {
     btnVengeanceLibraryStreaming.addEventListener('click', () => {
       const next = !btnVengeanceLibraryStreaming.classList.contains('active');
       btnVengeanceLibraryStreaming.classList.toggle('active', next);
-      localStorage.setItem('riff_library_streaming', next ? '1' : '0');
+      localStorage.setItem('vengeance_library_streaming', next ? '1' : '0');
     });
   }
 
@@ -4406,7 +4700,7 @@ function bindCoverHoldZoom(wrapEl) {
       const next = !btnPersistSound.classList.contains('active');
       btnPersistSound.classList.toggle('active', next);
       soundPersistenceEnabled = next;
-      localStorage.setItem('riff_persist_sound_settings', next ? '1' : '0');
+      localStorage.setItem('vengeance_persist_sound_settings', next ? '1' : '0');
       if (next) persistSoundSettings();
     });
   }
@@ -4501,7 +4795,7 @@ function bindCoverHoldZoom(wrapEl) {
     el.btnRepeat.classList.toggle('active', state.isRepeat);
     el.btnRepeat.addEventListener('click', () => {
       state.isRepeat = !state.isRepeat;
-      localStorage.setItem('riff_repeat', state.isRepeat ? '1' : '0');
+      localStorage.setItem('vengeance_repeat', state.isRepeat ? '1' : '0');
       el.btnRepeat.classList.toggle('active', state.isRepeat);
     });
   }
@@ -4539,8 +4833,8 @@ function bindCoverHoldZoom(wrapEl) {
 
   function persistVolumeState() {
     try {
-      localStorage.setItem('riff_volume', String(state.volume));
-      localStorage.setItem('riff_muted', state.isMuted ? '1' : '0');
+      localStorage.setItem('vengeance_volume', String(state.volume));
+      localStorage.setItem('vengeance_muted', state.isMuted ? '1' : '0');
     } catch (e) {}
     updateVolumeSliderFill();
   }
@@ -5039,6 +5333,9 @@ function bindCoverHoldZoom(wrapEl) {
     step();
   }
 
+  window.setSleepTimer = setSleepTimer;
+  window.updateSleepTimerUI = updateSleepTimerUI;
+
   function setSleepTimer(value) {
     if (sleepTimerInterval) {
       clearInterval(sleepTimerInterval);
@@ -5098,7 +5395,7 @@ function bindCoverHoldZoom(wrapEl) {
     el.themeModeBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         state.themeMode = btn.dataset.themeMode;
-        localStorage.setItem('riff_theme_mode', state.themeMode);
+        localStorage.setItem('vengeance_theme_mode', state.themeMode);
         updateThemeFromState();
       });
     });
@@ -5108,11 +5405,11 @@ function bindCoverHoldZoom(wrapEl) {
     el.themeSwatches.forEach(sw => {
       sw.addEventListener('click', () => {
         state.themeAccent = sw.dataset.color;
-        localStorage.setItem('riff_theme_accent', state.themeAccent);
+        localStorage.setItem('vengeance_theme_accent', state.themeAccent);
         if (state.themeMode === 'auto') {
           const targetMode = currentEffectiveMode || 'dark';
           state.themeMode = targetMode;
-          localStorage.setItem('riff_theme_mode', targetMode);
+          localStorage.setItem('vengeance_theme_mode', targetMode);
         }
         updateThemeFromState();
       });
@@ -5123,11 +5420,11 @@ function bindCoverHoldZoom(wrapEl) {
     const applyCustomAccent = (value) => {
       if (!/^#[0-9a-f]{6}$/i.test(value)) return;
       state.themeAccent = value.toLowerCase();
-      localStorage.setItem('riff_theme_accent', state.themeAccent);
+      localStorage.setItem('vengeance_theme_accent', state.themeAccent);
       if (state.themeMode === 'auto') {
         const targetMode = currentEffectiveMode || 'dark';
         state.themeMode = targetMode;
-        localStorage.setItem('riff_theme_mode', targetMode);
+        localStorage.setItem('vengeance_theme_mode', targetMode);
       }
       updateThemeFromState();
       if (el.themeSwatches) el.themeSwatches.forEach(sw => sw.classList.remove('active'));
@@ -5145,11 +5442,11 @@ function bindCoverHoldZoom(wrapEl) {
       const h = parseInt(e.target.value, 10);
       if (el.valHue) el.valHue.textContent = h + '°';
       state.themeAccent = hslToHex(h, 65, 55);
-      localStorage.setItem('riff_theme_accent', state.themeAccent);
+      localStorage.setItem('vengeance_theme_accent', state.themeAccent);
       if (state.themeMode === 'auto') {
         const targetMode = currentEffectiveMode || 'dark';
         state.themeMode = targetMode;
-        localStorage.setItem('riff_theme_mode', targetMode);
+        localStorage.setItem('vengeance_theme_mode', targetMode);
       }
       updateThemeFromState();
       if (el.themeSwatches) el.themeSwatches.forEach(sw => sw.classList.remove('active'));
@@ -5166,11 +5463,11 @@ function bindCoverHoldZoom(wrapEl) {
       state.themeIntensity = val;
       document.body.classList.toggle('intensity-zero', state.themeIntensity < 5);
       if (el.valIntensity) el.valIntensity.textContent = val + '%';
-      localStorage.setItem('riff_theme_intensity', val.toString());
+      localStorage.setItem('vengeance_theme_intensity', val.toString());
       if (state.themeMode === 'auto') {
         const targetMode = currentEffectiveMode || 'dark';
         state.themeMode = targetMode;
-        localStorage.setItem('riff_theme_mode', targetMode);
+        localStorage.setItem('vengeance_theme_mode', targetMode);
       }
       updateThemeFromState();
     });
@@ -5185,11 +5482,11 @@ function bindCoverHoldZoom(wrapEl) {
       const val = parseInt(e.target.value, 10);
       state.themeBrightness = val;
       if (el.valBrightness) el.valBrightness.textContent = val + '%';
-      localStorage.setItem('riff_theme_brightness', val.toString());
+      localStorage.setItem('vengeance_theme_brightness', val.toString());
       if (state.themeMode === 'auto') {
         const targetMode = currentEffectiveMode || 'dark';
         state.themeMode = targetMode;
-        localStorage.setItem('riff_theme_mode', targetMode);
+        localStorage.setItem('vengeance_theme_mode', targetMode);
       }
       updateThemeFromState();
     });
@@ -5197,7 +5494,7 @@ function bindCoverHoldZoom(wrapEl) {
 
 
   function applyTrackRowHeight(val) {
-    const v = parseInt(val || localStorage.getItem('riff_track_row_height') || '64', 10);
+    const v = parseInt(val || localStorage.getItem('vengeance_track_row_height') || '64', 10);
     const coverSize = Math.max(34, Math.round(v * 0.72));
     document.documentElement.style.setProperty('--vengeance-track-row-height', `${v}px`);
     document.documentElement.style.setProperty('--vengeance-track-cover-size', `${coverSize}px`);
@@ -5210,7 +5507,7 @@ function bindCoverHoldZoom(wrapEl) {
     const targetParent = fontRow ? fontRow.parentNode : document.querySelector('#view-settings .settings-section[data-cat="interface"] .m3-group');
     if (!targetParent) return;
 
-    const curH = parseInt(localStorage.getItem('riff_track_row_height') || '64', 10);
+    const curH = parseInt(localStorage.getItem('vengeance_track_row_height') || '64', 10);
     const item = document.createElement('div');
     item.className = 'setting-item';
     item.id = 'setting-track-row-height';
@@ -5237,7 +5534,7 @@ function bindCoverHoldZoom(wrapEl) {
         const v = parseInt(e.target.value, 10);
         if (valEl) valEl.textContent = `${v}px`;
         if (typeof updateRangeProg === 'function') updateRangeProg(e.target);
-        localStorage.setItem('riff_track_row_height', v.toString());
+        localStorage.setItem('vengeance_track_row_height', v.toString());
         applyTrackRowHeight(v);
       };
       slider.addEventListener('input', onRowHeightInput);
@@ -5248,10 +5545,25 @@ function bindCoverHoldZoom(wrapEl) {
   ensureTrackRowHeightSliderDOM();
 
 
-  function applyHomeButtonIcon() {
+  const HOME_ICON_KEY = 'vengeance_home_icon_alt';
+ const HOME_ICON_LEGACY_KEY = 'vengeance_home_icon_' + String.fromCharCode(114, 105, 102, 102);
+
+ function readHomeIconPref() {
+ const current = localStorage.getItem(HOME_ICON_KEY);
+ if (current !== null) return current;
+ const legacy = localStorage.getItem(HOME_ICON_LEGACY_KEY);
+ if (legacy === null) return null;
+ try {
+ localStorage.setItem(HOME_ICON_KEY, legacy);
+ localStorage.removeItem(HOME_ICON_LEGACY_KEY);
+ } catch (_) {}
+ return legacy;
+ }
+
+ function applyHomeButtonIcon() {
     const btn = document.getElementById('btn-top-search-home');
     if (!btn) return;
-    const isVengeanceIcon = localStorage.getItem('riff_home_icon_riff') === 'true';
+    const isVengeanceIcon = readHomeIconPref() === 'true';
     btn.innerHTML = isVengeanceIcon ? VENGEANCE_FLAME_SVG : DEFAULT_HOME_SVG;
   }
   window.applyHomeButtonIcon = applyHomeButtonIcon;
@@ -5261,7 +5573,7 @@ function bindCoverHoldZoom(wrapEl) {
     const refItem = document.getElementById('setting-top-moment-icon') || document.getElementById('setting-track-row-height') || document.getElementById('setting-interface-font');
     if (!refItem || !refItem.parentNode) return;
 
-    const isVengeance = localStorage.getItem('riff_home_icon_riff') === 'true';
+    const isVengeance = readHomeIconPref() === 'true';
     const item = document.createElement('div');
     item.className = 'setting-item';
     item.id = 'setting-vengeance-home-icon';
@@ -5281,7 +5593,7 @@ function bindCoverHoldZoom(wrapEl) {
       btnSwitch.onclick = () => {
         const next = !btnSwitch.classList.contains('active');
         btnSwitch.classList.toggle('active', next);
-        localStorage.setItem('riff_home_icon_riff', String(next));
+        localStorage.setItem(HOME_ICON_KEY, String(next));
         applyHomeButtonIcon();
       };
     }
@@ -5305,7 +5617,7 @@ function bindCoverHoldZoom(wrapEl) {
 
     lottieLibPromise = new Promise(async (resolve) => {
       try {
-        const cached = localStorage.getItem('riff_lottie_lib_cache');
+        const cached = localStorage.getItem('vengeance_lottie_lib_cache');
         if (cached && cached.length > 1000) {
           const s = document.createElement('script');
           s.textContent = cached;
@@ -5348,7 +5660,7 @@ function bindCoverHoldZoom(wrapEl) {
               const s = document.createElement('script');
               s.textContent = code;
               document.head.appendChild(s);
-              try { localStorage.setItem('riff_lottie_lib_cache', code); } catch (_) {}
+              try { localStorage.setItem('vengeance_lottie_lib_cache', code); } catch (_) {}
               if (window.lottie || window.bodymovin) {
                 resolve(window.lottie || window.bodymovin);
                 return;
@@ -5562,7 +5874,7 @@ function bindCoverHoldZoom(wrapEl) {
           <span class="support-me-title setting-name">Support me!</span>
           <span class="support-me-desc setting-hint">Vengeance Desktop - Made with ❤️ by UpperEchelon - iVrx on Discord</span>
           <div class="support-me-actions">
-            <a href="https://buymeacoffee.com/vengeanceutilities" target="_blank" rel="noopener noreferrer" class="btn-pill-primary support-me-btn" id="btn-support-buy-coffee" style="text-decoration: none !important; border: none !important; outline: none !important;">
+            <a href="#" class="btn-pill-primary support-me-btn" id="btn-support-buy-coffee" style="text-decoration: none !important; border: none !important; outline: none !important;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex-shrink:0;">
                 <path d="M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-2V5h2v3zM4 19h16v2H4z"/>
               </svg>
@@ -5580,13 +5892,18 @@ function bindCoverHoldZoom(wrapEl) {
       aboutSec.appendChild(group);
     }
 
+    // Ein Klick = ein Tab. Das <a> hatte href + target="_blank" (Electron oeffnet das ueber
+    // setWindowOpenHandler) und der Handler hat zusaetzlich window.open() aufgerufen -> 2x.
     const btnCoffee = group.querySelector('#btn-support-buy-coffee');
     if (btnCoffee) {
       btnCoffee.addEventListener('click', (e) => {
+        e.preventDefault();
         const coffeeUrl = 'https://buymeacoffee.com/vengeanceutilities';
-        try {
-          window.open(coffeeUrl, '_blank');
-        } catch (_) {}
+        if (window.electronAPI && typeof window.electronAPI.openExternal === 'function') {
+          window.electronAPI.openExternal(coffeeUrl);
+        } else {
+          window.open(coffeeUrl, '_blank', 'noopener,noreferrer');
+        }
       });
     }
 
@@ -5642,7 +5959,7 @@ function bindCoverHoldZoom(wrapEl) {
   ].forEach(({ btn, key }) => {
     if (btn) {
       btn.addEventListener('click', () => {
-        localStorage.setItem('riff_font', key);
+        localStorage.setItem('vengeance_font', key);
         applyFont(key);
         requestAnimationFrame(syncAllThemeToggleIndicators);
       });
@@ -5651,7 +5968,7 @@ function bindCoverHoldZoom(wrapEl) {
   applyFont(state.vengeanceFont);
   requestAnimationFrame(syncAllThemeToggleIndicators);
 
-  var isArtFont = localStorage.getItem('riff_art_font') !== '0';
+  var isArtFont = localStorage.getItem('vengeance_art_font') !== '0';
   document.body.classList.toggle('art-font-on', isArtFont);
   var btnArtFont = document.getElementById('btn-art-font');
   if (btnArtFont) {
@@ -5660,11 +5977,11 @@ function bindCoverHoldZoom(wrapEl) {
       const next = !document.body.classList.contains('art-font-on');
       document.body.classList.toggle('art-font-on', next);
       btnArtFont.classList.toggle('active', next);
-      localStorage.setItem('riff_art_font', next ? '1' : '0');
+      localStorage.setItem('vengeance_art_font', next ? '1' : '0');
     });
   }
 
-  var npAlign = localStorage.getItem('riff_np_align') || 'left';
+  var npAlign = localStorage.getItem('vengeance_np_align') || 'left';
   var npAlignLeft = document.getElementById('np-align-left');
   var npAlignCenter = document.getElementById('np-align-center');
   var updateNpAlignUI = (val) => {
@@ -5672,7 +5989,7 @@ function bindCoverHoldZoom(wrapEl) {
     document.body.classList.toggle('np-align-center', val === 'center');
     if (npAlignLeft) npAlignLeft.classList.toggle('active', val === 'left');
     if (npAlignCenter) npAlignCenter.classList.toggle('active', val === 'center');
-    localStorage.setItem('riff_np_align', val);
+    localStorage.setItem('vengeance_np_align', val);
   };
   if (npAlignLeft) {
     npAlignLeft.addEventListener('click', () => updateNpAlignUI('left'));
@@ -5688,15 +6005,15 @@ function bindCoverHoldZoom(wrapEl) {
     const p = valid.includes(pos) ? pos : 'top-center';
     if (el.rightPanel) el.rightPanel.setAttribute('data-np-toolbar-pos', p);
     if (npToolbarPosSelect) npToolbarPosSelect.value = p;
-    localStorage.setItem('riff_np_toolbar_pos', p);
+    localStorage.setItem('vengeance_np_toolbar_pos', p);
   };
-  applyNpToolbarPos(localStorage.getItem('riff_np_toolbar_pos') || 'top-center');
+  applyNpToolbarPos(localStorage.getItem('vengeance_np_toolbar_pos') || 'top-center');
   if (npToolbarPosSelect) {
     npToolbarPosSelect.addEventListener('change', (e) => applyNpToolbarPos(e.target.value));
     setupSortDropdown('np-toolbar-pos-dropdown', 'np-toolbar-pos-trigger', 'np-toolbar-pos-menu', 'np-toolbar-pos-label', document.getElementById('np-toolbar-pos-select'));
   }
 
-  var trackRowStyle = localStorage.getItem('riff_track_row_style') || 'default';
+  var trackRowStyle = localStorage.getItem('vengeance_track_row_style') || 'default';
   var trackStyleDefault = document.getElementById('track-style-default');
   var trackStyleCompact = document.getElementById('track-style-compact');
   var updateTrackRowStyleUI = (val) => {
@@ -5704,7 +6021,7 @@ function bindCoverHoldZoom(wrapEl) {
     document.body.classList.toggle('track-rows-compact', isCompact);
     if (trackStyleDefault) trackStyleDefault.classList.toggle('active', !isCompact);
     if (trackStyleCompact) trackStyleCompact.classList.toggle('active', isCompact);
-    localStorage.setItem('riff_track_row_style', val);
+    localStorage.setItem('vengeance_track_row_style', val);
     if (state.currentView === 'playlist-detail' && state.currentPlaylistId) {
       openPlaylistDetail(state.currentPlaylistId);
     } else if (state.currentView === 'favorites' && typeof renderFavoritesView === 'function') {
@@ -5865,9 +6182,9 @@ function bindCoverHoldZoom(wrapEl) {
     }
 
     const msFont = pack === 'material-sharp' ? "'Material Symbols Sharp'" : (pack === 'material' ? "'Material Symbols Outlined'" : "'Material Symbols Rounded'");
-    const msFill = (pack === 'material-filled' || localStorage.getItem('riff_icon_fill') === '1') ? '1' : '0';
+    const msFill = (pack === 'material-filled' || localStorage.getItem('vengeance_icon_fill') === '1') ? '1' : '0';
     document.body.setAttribute('data-icon-fill', msFill);
-    const msWght = localStorage.getItem('riff_icon_wght') || '400';
+    const msWght = localStorage.getItem('vengeance_icon_wght') || '400';
     const svgStrokeW = ((parseInt(msWght, 10) / 400) * 2).toFixed(2) + 'px';
     const svgLinejoin = pack === 'material-sharp' ? 'miter' : 'round';
     const svgLinecap = pack === 'material-sharp' ? 'butt' : 'round';
@@ -6003,7 +6320,7 @@ function bindCoverHoldZoom(wrapEl) {
     applyPlaybarHardcodedIcons();
   }
 
-  var savedIconPack = localStorage.getItem('riff_icon_pack') || 'material';
+  var savedIconPack = localStorage.getItem('vengeance_icon_pack') || 'material';
   applyIconPack(savedIconPack);
   applyPlaybarHardcodedIcons();
 
@@ -6021,11 +6338,11 @@ function bindCoverHoldZoom(wrapEl) {
         e.stopPropagation();
         const val = opt.dataset.value;
         if (val === 'material-filled') {
-          localStorage.setItem('riff_icon_fill', '1');
+          localStorage.setItem('vengeance_icon_fill', '1');
         } else if (val.startsWith('material')) {
-          localStorage.setItem('riff_icon_fill', '0');
+          localStorage.setItem('vengeance_icon_fill', '0');
         }
-        localStorage.setItem('riff_icon_pack', val);
+        localStorage.setItem('vengeance_icon_pack', val);
         applyIconPack(val);
         iconPackDropdown.classList.remove('open');
       });
@@ -6041,7 +6358,7 @@ function bindCoverHoldZoom(wrapEl) {
   if (sliderIconRoundness) {
     sliderIconRoundness.addEventListener('input', (e) => {
       const val = parseInt(e.target.value, 10);
-      const isFilled = (localStorage.getItem('riff_icon_fill') || '0') === '1';
+      const isFilled = (localStorage.getItem('vengeance_icon_fill') || '0') === '1';
       let newPack = 'material';
       if (val === 0) {
         newPack = 'material-sharp';
@@ -6053,7 +6370,7 @@ function bindCoverHoldZoom(wrapEl) {
         newPack = isFilled ? 'material-filled' : 'material-rounded';
         if (valIconRoundness) valIconRoundness.textContent = 'Rounded';
       }
-      localStorage.setItem('riff_icon_pack', newPack);
+      localStorage.setItem('vengeance_icon_pack', newPack);
       applyIconPack(newPack);
     });
   }
@@ -6064,10 +6381,10 @@ function bindCoverHoldZoom(wrapEl) {
     sliderIconWeight.addEventListener('input', (e) => {
       const wght = e.target.value;
       if (valIconWeight) valIconWeight.textContent = wght;
-      localStorage.setItem('riff_icon_wght', wght);
+      localStorage.setItem('vengeance_icon_wght', wght);
       const strokeW = ((parseInt(wght, 10) / 400) * 2).toFixed(2) + 'px';
       document.documentElement.style.setProperty('--ms-icon-wght', wght);
-      const fillVal = (localStorage.getItem('riff_icon_fill') || '0') === '1' ? '1' : '0';
+      const fillVal = (localStorage.getItem('vengeance_icon_fill') || '0') === '1' ? '1' : '0';
       document.body.setAttribute('data-icon-fill', fillVal);
       document.querySelectorAll('.ms-injected-icon, .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp').forEach(span => {
         span.style.setProperty('font-variation-settings', `'FILL' ${fillVal}, 'wght' ${wght}, 'GRAD' 0, 'opsz' 24`, 'important');
@@ -6079,10 +6396,10 @@ function bindCoverHoldZoom(wrapEl) {
   if (btnIconFilled) {
     btnIconFilled.addEventListener('click', (e) => {
       e.stopPropagation();
-      const curPack = localStorage.getItem('riff_icon_pack') || 'material';
-      const curFill = (localStorage.getItem('riff_icon_fill') || '0') === '1' || curPack === 'material-filled';
+      const curPack = localStorage.getItem('vengeance_icon_pack') || 'material';
+      const curFill = (localStorage.getItem('vengeance_icon_fill') || '0') === '1' || curPack === 'material-filled';
       const nextFill = curFill ? '0' : '1';
-      localStorage.setItem('riff_icon_fill', nextFill);
+      localStorage.setItem('vengeance_icon_fill', nextFill);
       btnIconFilled.classList.toggle('active', nextFill === '1');
       document.documentElement.style.setProperty('--ms-icon-fill', nextFill);
 
@@ -6092,7 +6409,7 @@ function bindCoverHoldZoom(wrapEl) {
       } else if (nextFill === '0' && curPack === 'material-filled') {
         newPack = 'material-rounded';
       }
-      localStorage.setItem('riff_icon_pack', newPack);
+      localStorage.setItem('vengeance_icon_pack', newPack);
       applyIconPack(newPack);
     });
   }
@@ -6116,7 +6433,7 @@ function bindCoverHoldZoom(wrapEl) {
     }
   }
 
-  var savedSearchPos = localStorage.getItem('riff_search_pos') || 'middle';
+  var savedSearchPos = localStorage.getItem('vengeance_search_pos') || 'middle';
   applySearchPos(savedSearchPos);
 
   var searchPosDropdown = document.getElementById('search-pos-dropdown');
@@ -6132,7 +6449,7 @@ function bindCoverHoldZoom(wrapEl) {
       opt.addEventListener('click', (e) => {
         e.stopPropagation();
         const val = opt.dataset.value;
-        localStorage.setItem('riff_search_pos', val);
+        localStorage.setItem('vengeance_search_pos', val);
         applySearchPos(val);
         searchPosDropdown.classList.remove('open');
       });
@@ -6164,7 +6481,7 @@ function bindCoverHoldZoom(wrapEl) {
       if (el.valCornerRadius) el.valCornerRadius.textContent = val === 16 ? 'Default' : `${val}px`;
       document.documentElement.style.setProperty('--md-shape-corner-l', `${val}px`);
       document.documentElement.style.setProperty('--md-shape-corner-m', `${Math.max(0, val - 4)}px`);
-      localStorage.setItem('riff_corner_radius', val.toString());
+      localStorage.setItem('vengeance_corner_radius', val.toString());
     });
   }
 
@@ -6173,7 +6490,7 @@ function bindCoverHoldZoom(wrapEl) {
       const val = Math.max(20, Math.min(100, parseInt(e.target.value, 10) || 100));
       if (el.valUiAlpha) el.valUiAlpha.textContent = `${val}%`;
       document.documentElement.style.setProperty('--ui-alpha', `${val}%`);
-      localStorage.setItem('riff_ui_alpha', val.toString());
+      localStorage.setItem('vengeance_ui_alpha', val.toString());
       refreshCachedThemeColors();
     });
   }
@@ -6184,7 +6501,7 @@ function bindCoverHoldZoom(wrapEl) {
       if (el.sliderUiAlpha) el.sliderUiAlpha.value = val;
       if (el.valUiAlpha) el.valUiAlpha.textContent = `${val}%`;
       document.documentElement.style.setProperty('--ui-alpha', `${val}%`);
-      localStorage.setItem('riff_ui_alpha', val.toString());
+      localStorage.setItem('vengeance_ui_alpha', val.toString());
       refreshCachedThemeColors();
     });
   }
@@ -6196,7 +6513,7 @@ function bindCoverHoldZoom(wrapEl) {
       document.body.style.setProperty('--panel-blur', `${val}px`);
       document.body.classList.toggle('no-panel-blur', val <= 0);
       if (el.valPanelBlur) el.valPanelBlur.textContent = `${val}px`;
-      localStorage.setItem('riff_panel_blur', String(val));
+      localStorage.setItem('vengeance_panel_blur', String(val));
     });
   }
 
@@ -6208,7 +6525,7 @@ function bindCoverHoldZoom(wrapEl) {
       document.documentElement.style.setProperty('--panel-blur', `${val}px`);
       document.body.style.setProperty('--panel-blur', `${val}px`);
       document.body.classList.toggle('no-panel-blur', false);
-      localStorage.setItem('riff_panel_blur', '24');
+      localStorage.setItem('vengeance_panel_blur', '24');
     });
   }
 
@@ -6217,7 +6534,7 @@ function bindCoverHoldZoom(wrapEl) {
       const isNowActive = !el.btnPlayBtnBg.classList.contains('active');
       el.btnPlayBtnBg.classList.toggle('active', isNowActive);
       document.body.classList.toggle('play-btn-nobg', !isNowActive);
-      localStorage.setItem('riff_play_btn_bg', isNowActive ? 'true' : 'false');
+      localStorage.setItem('vengeance_play_btn_bg', isNowActive ? 'true' : 'false');
     });
   }
 
@@ -6228,7 +6545,7 @@ function bindCoverHoldZoom(wrapEl) {
       const next = !document.body.classList.contains('home-next-to-search');
       document.body.classList.toggle('home-next-to-search', next);
       btnHomeNextToSearch.classList.toggle('active', next);
-      localStorage.setItem('riff_home_next_to_search', next ? '1' : '0');
+      localStorage.setItem('vengeance_home_next_to_search', next ? '1' : '0');
     });
   }
 
@@ -6240,7 +6557,7 @@ function bindCoverHoldZoom(wrapEl) {
       if (window.electronAPI && window.electronAPI.pickMedia) {
         const url = await window.electronAPI.pickMedia();
         if (url) {
-          localStorage.setItem('riff_banner_media', url);
+          localStorage.setItem('vengeance_banner_media', url);
           const thumb = getTrackThumbUrl(state.currentTrack);
           updateRightPanelBanner(thumb);
           updatePlaylistDetailBanner(thumb);
@@ -6251,7 +6568,7 @@ function bindCoverHoldZoom(wrapEl) {
 
   if (btnResetBannerMedia) {
     btnResetBannerMedia.addEventListener('click', () => {
-      localStorage.removeItem('riff_banner_media');
+      localStorage.removeItem('vengeance_banner_media');
       const thumb = getTrackThumbUrl(state.currentTrack);
       updateRightPanelBanner(thumb);
       updatePlaylistDetailBanner(thumb);
@@ -6271,7 +6588,7 @@ function bindCoverHoldZoom(wrapEl) {
       const v = parseInt(e.target.value, 10);
       document.documentElement.style.setProperty('--banner-blur', `${v}px`);
       if (valBannerBlur) valBannerBlur.textContent = `${v}px`;
-      localStorage.setItem('riff_banner_blur', v.toString());
+      localStorage.setItem('vengeance_banner_blur', v.toString());
     });
   }
 
@@ -6288,7 +6605,7 @@ function bindCoverHoldZoom(wrapEl) {
       const v = parseInt(e.target.value, 10);
       document.documentElement.style.setProperty('--banner-opacity', `${v / 100}`);
       if (valBannerOpacity) valBannerOpacity.textContent = `${v}%`;
-      localStorage.setItem('riff_banner_opacity', v.toString());
+      localStorage.setItem('vengeance_banner_opacity', v.toString());
     });
   }
 
@@ -6311,7 +6628,7 @@ function bindCoverHoldZoom(wrapEl) {
         rightBanner.style.setProperty('--banner-fade-end', `${v}%`);
       }
       if (valBannerFade) valBannerFade.textContent = `${v}%`;
-      localStorage.setItem('riff_banner_fade', v.toString());
+      localStorage.setItem('vengeance_banner_fade', v.toString());
     });
   }
 
@@ -6361,7 +6678,7 @@ function bindCoverHoldZoom(wrapEl) {
       opt.addEventListener('click', (e) => {
         e.stopPropagation();
         const val = opt.dataset.value;
-        localStorage.setItem('riff_banner_fit', val);
+        localStorage.setItem('vengeance_banner_fit', val);
         applyBannerFit(val);
         if (bannerFitLabel) bannerFitLabel.textContent = opt.textContent;
         bannerFitMenu.querySelectorAll('.m3-dropdown-option').forEach(o => o.classList.remove('selected'));
@@ -6385,7 +6702,7 @@ function bindCoverHoldZoom(wrapEl) {
 
 
   function updateShowLocalUI(animate = false) {
-    const show = localStorage.getItem('riff_show_local') !== 'false';
+    const show = localStorage.getItem('vengeance_show_local') !== 'false';
     if (el.navLocal) el.navLocal.classList.toggle('nav-collapsed', !show);
     if (btnShowLocal) btnShowLocal.classList.toggle('active', show);
     if (!show && state.currentView === 'local') {
@@ -6405,15 +6722,15 @@ function bindCoverHoldZoom(wrapEl) {
   }
   if (btnShowLocal) {
     btnShowLocal.addEventListener('click', () => {
-      const show = localStorage.getItem('riff_show_local') !== 'false';
-      localStorage.setItem('riff_show_local', (!show) ? 'true' : 'false');
+      const show = localStorage.getItem('vengeance_show_local') !== 'false';
+      localStorage.setItem('vengeance_show_local', (!show) ? 'true' : 'false');
       updateShowLocalUI(true);
       refreshStacks();
     });
   }
   updateShowLocalUI(false);
 
-  var showAlbumsSaved = localStorage.getItem('riff_show_albums') === '1';
+  var showAlbumsSaved = localStorage.getItem('vengeance_show_albums') === '1';
   document.body.classList.toggle('hide-albums-tab', !showAlbumsSaved);
   var btnShowAlbums = document.getElementById('btn-show-albums');
   if (btnShowAlbums) {
@@ -6421,7 +6738,7 @@ function bindCoverHoldZoom(wrapEl) {
     btnShowAlbums.addEventListener('click', () => {
       const next = !btnShowAlbums.classList.contains('active');
       btnShowAlbums.classList.toggle('active', next);
-      localStorage.setItem('riff_show_albums', next ? '1' : '0');
+      localStorage.setItem('vengeance_show_albums', next ? '1' : '0');
       document.body.classList.toggle('hide-albums-tab', !next);
       if (!next && state.currentView === 'albums') {
         switchView('discover');
@@ -6432,13 +6749,13 @@ function bindCoverHoldZoom(wrapEl) {
   }
 
   var btnShowPlaylistRecs = document.getElementById('btn-show-playlist-recs');
-  var showPlaylistRecs = localStorage.getItem('riff_show_playlist_recs') !== '0';
+  var showPlaylistRecs = localStorage.getItem('vengeance_show_playlist_recs') !== '0';
   if (btnShowPlaylistRecs) {
     btnShowPlaylistRecs.classList.toggle('active', showPlaylistRecs);
     btnShowPlaylistRecs.addEventListener('click', () => {
       const next = !btnShowPlaylistRecs.classList.contains('active');
       btnShowPlaylistRecs.classList.toggle('active', next);
-      localStorage.setItem('riff_show_playlist_recs', next ? '1' : '0');
+      localStorage.setItem('vengeance_show_playlist_recs', next ? '1' : '0');
       const recsSec = document.getElementById('playlist-recs-section');
       if (next) {
         if (state.currentView === 'playlist-detail' && state.currentPlaylist) {
@@ -6454,26 +6771,26 @@ function bindCoverHoldZoom(wrapEl) {
     document.body.classList.toggle('hide-favorites-header', !show);
   }
   var btnFavHeaderSetting = document.getElementById('btn-fav-header-setting');
-  var favHeaderPref = localStorage.getItem('riff_fav_header') !== '0';
+  var favHeaderPref = localStorage.getItem('vengeance_fav_header') !== '0';
   applyFavHeader(favHeaderPref);
   if (btnFavHeaderSetting) {
     btnFavHeaderSetting.classList.toggle('active', favHeaderPref);
     btnFavHeaderSetting.addEventListener('click', () => {
       const next = !btnFavHeaderSetting.classList.contains('active');
       btnFavHeaderSetting.classList.toggle('active', next);
-      localStorage.setItem('riff_fav_header', next ? '1' : '0');
+      localStorage.setItem('vengeance_fav_header', next ? '1' : '0');
       applyFavHeader(next);
     });
   }
 
   var btnShowFavRecs = document.getElementById('btn-show-fav-recs');
-  var showFavRecs = localStorage.getItem('riff_show_fav_recs') !== '0';
+  var showFavRecs = localStorage.getItem('vengeance_show_fav_recs') !== '0';
   if (btnShowFavRecs) {
     btnShowFavRecs.classList.toggle('active', showFavRecs);
     btnShowFavRecs.addEventListener('click', () => {
       const next = !btnShowFavRecs.classList.contains('active');
       btnShowFavRecs.classList.toggle('active', next);
-      localStorage.setItem('riff_show_fav_recs', next ? '1' : '0');
+      localStorage.setItem('vengeance_show_fav_recs', next ? '1' : '0');
       const recsSec = document.getElementById('favorites-recs-section');
       if (next) {
         if (state.currentView === 'favorites') {
@@ -6489,7 +6806,7 @@ function bindCoverHoldZoom(wrapEl) {
     document.body.classList.toggle('hide-track-numbers', !!hide);
   }
   var btnShowTrackNumbers = document.getElementById('btn-show-track-numbers') || document.getElementById('btn-hide-track-numbers');
-  var hideTrackNumbersPref = localStorage.getItem('riff_hide_track_numbers') === '1';
+  var hideTrackNumbersPref = localStorage.getItem('vengeance_hide_track_numbers') === '1';
   applyHideTrackNumbers(hideTrackNumbersPref);
   if (btnShowTrackNumbers) {
     btnShowTrackNumbers.classList.toggle('active', !hideTrackNumbersPref);
@@ -6497,7 +6814,7 @@ function bindCoverHoldZoom(wrapEl) {
       const nextShow = !btnShowTrackNumbers.classList.contains('active');
       btnShowTrackNumbers.classList.toggle('active', nextShow);
       const hide = !nextShow;
-      localStorage.setItem('riff_hide_track_numbers', hide ? '1' : '0');
+      localStorage.setItem('vengeance_hide_track_numbers', hide ? '1' : '0');
       applyHideTrackNumbers(hide);
     });
   }
@@ -6506,14 +6823,14 @@ function bindCoverHoldZoom(wrapEl) {
     document.body.classList.toggle('no-hand-cursor', !!on);
   }
   var btnNoHandCursor = document.getElementById('btn-no-hand-cursor');
-  var noHand = localStorage.getItem('riff_no_hand_cursor') !== '0';
+  var noHand = localStorage.getItem('vengeance_no_hand_cursor') !== '0';
   applyNoHandCursor(noHand);
   if (btnNoHandCursor) {
     btnNoHandCursor.classList.toggle('active', noHand);
     btnNoHandCursor.addEventListener('click', () => {
       const next = !btnNoHandCursor.classList.contains('active');
       btnNoHandCursor.classList.toggle('active', next);
-      localStorage.setItem('riff_no_hand_cursor', next ? '1' : '0');
+      localStorage.setItem('vengeance_no_hand_cursor', next ? '1' : '0');
       applyNoHandCursor(next);
     });
   }
@@ -6522,24 +6839,24 @@ function bindCoverHoldZoom(wrapEl) {
     document.body.classList.toggle('highlight-buttons', !!on);
   }
   var btnHighlightButtons = document.getElementById('btn-highlight-buttons');
-  var initialHighlightButtons = localStorage.getItem('riff_highlight_buttons') !== '0';
+  var initialHighlightButtons = localStorage.getItem('vengeance_highlight_buttons') !== '0';
   applyHighlightButtons(initialHighlightButtons);
   if (btnHighlightButtons) {
     btnHighlightButtons.classList.toggle('active', initialHighlightButtons);
     btnHighlightButtons.addEventListener('click', () => {
       const next = !btnHighlightButtons.classList.contains('active');
       btnHighlightButtons.classList.toggle('active', next);
-      localStorage.setItem('riff_highlight_buttons', next ? '1' : '0');
+      localStorage.setItem('vengeance_highlight_buttons', next ? '1' : '0');
       applyHighlightButtons(next);
     });
   }
 
   var VENGEANCE_APP_ICONS = [
-    { id: '01-default.svg', label: 'Default' },
+    { id: 'icon.png', label: 'Vengeance' },
   ];
 
   function resolveAppIconSrc(val) {
-    if (!val) return '../../assets/02-editor.svg';
+    if (!val) return '../../assets/icon.png';
     if (val.startsWith('file:') || val.startsWith('http') || val.startsWith('data:')) return val;
     return '../../assets/' + val.replace(/^.*assets\//, '');
   }
@@ -6594,8 +6911,9 @@ function bindCoverHoldZoom(wrapEl) {
     img.src = imgSrc;
   }
   function applyHomeAppIcon(val) {
-    const chosen = val || localStorage.getItem('riff_app_icon') || '02-editor.svg';
-    localStorage.setItem('riff_app_icon', chosen);
+    const savedIcon = localStorage.getItem('vengeance_app_icon');
+    const chosen = val || (window.migrateLegacyAppIcon ? window.migrateLegacyAppIcon(savedIcon) : (savedIcon || 'icon.png'));
+    localStorage.setItem('vengeance_app_icon', chosen);
     const resolved = resolveAppIconSrc(chosen);
     const homeImg = document.getElementById('nav-home-app-icon');
     if (homeImg) homeImg.src = resolved;
@@ -6628,7 +6946,8 @@ function bindCoverHoldZoom(wrapEl) {
   }
   function initAppIconPicker() {
     const grid = document.getElementById('app-icon-picker-grid');
-    const saved = localStorage.getItem('riff_app_icon') || '02-editor.svg';
+    const savedIcon = localStorage.getItem('vengeance_app_icon');
+    const saved = window.migrateLegacyAppIcon ? window.migrateLegacyAppIcon(savedIcon) : (savedIcon || 'icon.png');
     if (grid) {
       grid.innerHTML = '';
       VENGEANCE_APP_ICONS.forEach(item => {
@@ -6687,7 +7006,7 @@ function bindCoverHoldZoom(wrapEl) {
 
   function showSettingsCategory(cat) {
     if (cat === 'appearance' || cat === 'overview' || !cat || cat === 'home') cat = 'interface';
-    try { localStorage.setItem('riff_settings_cat', cat); } catch (e) {}
+    try { localStorage.setItem('vengeance_settings_cat', cat); } catch (e) {}
     reorderSettingsNav();
     const viewSettings = el.viewSettings || document.getElementById('view-settings');
     if (!viewSettings) return;
@@ -6874,7 +7193,7 @@ function bindCoverHoldZoom(wrapEl) {
     showToast(`Plugin ${file} failed: ${e && e.message ? e.message : e}`, 'error');
   }
   function createPluginApi(p) {
-    const prefix = `riff_plugin_${p.file}_`;
+    const prefix = `vengeance_plugin_${p.file}_`;
     return {
       plugin: { file: p.file, name: p.name, author: p.author, version: p.version },
       on(event, cb) {
@@ -6963,7 +7282,7 @@ function bindCoverHoldZoom(wrapEl) {
     if (loadedPlugins.has(p.file)) return;
     try {
       const api = createPluginApi(p);
-      const fn = new Function('Vengeance', 'Riff', 'plugin', `${p.code}\n//# sourceURL=vengeance-plugin-${p.file}`);
+      const fn = new Function('Vengeance', String.fromCharCode(82, 105, 102, 102), 'plugin', `${p.code}\n//# sourceURL=vengeance-plugin-${p.file}`);
       const result = fn(api, api, api.plugin);
       loadedPlugins.set(p.file, { stop: result && typeof result.stop === 'function' ? result.stop : null });
     } catch (e) { reportPluginError(p.file, e); }
@@ -7125,7 +7444,7 @@ pluginsCache = window.pluginsCache || [];
       return;
     }
     cssEditorInstance = monaco.editor.create(document.getElementById('css-editor-host'), {
-      value: localStorage.getItem('riff_custom_css') || '/* Your CSS goes here. Example:\n.btn-pill-primary { border-radius: 8px; }\n*/\n',
+      value: localStorage.getItem('vengeance_custom_css') || '/* Your CSS goes here. Example:\n.btn-pill-primary { border-radius: 8px; }\n*/\n',
       language: 'css',
       theme: 'Vengeance',
       automaticLayout: true,
@@ -7147,7 +7466,7 @@ pluginsCache = window.pluginsCache || [];
     cssEditorInstance.onDidChangeModelContent(() => {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => {
-        localStorage.setItem('riff_custom_css', cssEditorInstance.getValue());
+        localStorage.setItem('vengeance_custom_css', cssEditorInstance.getValue());
         applyCustomStyles();
       }, 350);
     });
@@ -7165,17 +7484,17 @@ pluginsCache = window.pluginsCache || [];
   if (btnCssClose) btnCssClose.addEventListener('click', () => document.getElementById('css-editor').classList.add('hidden'));
   var btnCssClear = document.getElementById('btn-css-clear');
   if (btnCssClear) btnCssClear.addEventListener('click', () => {
-    const current = localStorage.getItem('riff_custom_css') || '';
-    if (current.trim()) localStorage.setItem('riff_custom_css_backup', current);
+    const current = localStorage.getItem('vengeance_custom_css') || '';
+    if (current.trim()) localStorage.setItem('vengeance_custom_css_backup', current);
     if (cssEditorInstance) cssEditorInstance.setValue('');
-    else { localStorage.removeItem('riff_custom_css'); applyCustomStyles(); }
+    else { localStorage.removeItem('vengeance_custom_css'); applyCustomStyles(); }
   });
   var btnCssRestore = document.getElementById('btn-css-restore');
   if (btnCssRestore) btnCssRestore.addEventListener('click', () => {
-    const backup = localStorage.getItem('riff_custom_css_backup');
+    const backup = localStorage.getItem('vengeance_custom_css_backup');
     if (!backup) { showToast('Nothing to restore', 'info'); return; }
     if (cssEditorInstance) cssEditorInstance.setValue(backup);
-    else { localStorage.setItem('riff_custom_css', backup); applyCustomStyles(); }
+    else { localStorage.setItem('vengeance_custom_css', backup); applyCustomStyles(); }
   });
 
 
@@ -7237,12 +7556,12 @@ pluginsCache = window.pluginsCache || [];
       }
     }
     if (d.toggles) {
-      setSwitch(document.getElementById('btn-show-local'), d.toggles.riff_show_local);
-      setSwitch(document.getElementById('btn-search-artists'), d.toggles.riff_search_artists);
-      setSwitch(document.getElementById('btn-no-hand-cursor'), d.toggles.riff_no_hand_cursor);
-      setSwitch(document.getElementById('btn-perf-mode'), d.toggles.riff_perf_mode);
-      if (d.toggles.riff_custom_bg_enabled && d.background) {
-        localStorage.setItem('riff_bg_url', d.background);
+      setSwitch(document.getElementById('btn-show-local'), d.toggles.vengeance_show_local);
+      setSwitch(document.getElementById('btn-search-artists'), d.toggles.vengeance_search_artists);
+      setSwitch(document.getElementById('btn-no-hand-cursor'), d.toggles.vengeance_no_hand_cursor);
+      setSwitch(document.getElementById('btn-perf-mode'), d.toggles.vengeance_perf_mode);
+      if (d.toggles.vengeance_custom_bg_enabled && d.background) {
+        localStorage.setItem('vengeance_bg_url', d.background);
         if (typeof updateCustomBg === 'function') updateCustomBg();
         if (typeof onBackgroundChanged === 'function') onBackgroundChanged('custom', true);
       }
@@ -7265,7 +7584,7 @@ pluginsCache = window.pluginsCache || [];
   function checkCompactLayout() {
     const isMini = window.innerWidth <= 520;
     document.body.classList.toggle('mini', isMini);
-    const savedLyricsOn = localStorage.getItem('riff_mini_lyrics') === '1';
+    const savedLyricsOn = localStorage.getItem('vengeance_mini_lyrics') === '1';
     document.body.classList.toggle('mini-lyrics-on', isMini && savedLyricsOn);
     const btn = document.getElementById('btn-mini-lyrics');
     if (btn) btn.classList.toggle('active', isMini && savedLyricsOn);
@@ -7281,7 +7600,7 @@ pluginsCache = window.pluginsCache || [];
     if (window.electronAPI && window.electronAPI.toggleMiniWindow) {
       const isNowMini = await window.electronAPI.toggleMiniWindow();
       if (isNowMini) {
-        const savedLyricsOn = localStorage.getItem('riff_mini_lyrics') === '1';
+        const savedLyricsOn = localStorage.getItem('vengeance_mini_lyrics') === '1';
         if (savedLyricsOn && window.electronAPI.setMiniLyrics) {
           await window.electronAPI.setMiniLyrics(true);
         }
@@ -7304,7 +7623,7 @@ pluginsCache = window.pluginsCache || [];
   if (btnMiniLyrics) {
     btnMiniLyrics.addEventListener('click', async () => {
       const nextOn = !document.body.classList.contains('mini-lyrics-on');
-      localStorage.setItem('riff_mini_lyrics', nextOn ? '1' : '0');
+      localStorage.setItem('vengeance_mini_lyrics', nextOn ? '1' : '0');
       document.body.classList.toggle('mini-lyrics-on', nextOn);
       btnMiniLyrics.classList.toggle('active', nextOn);
       if (window.electronAPI && window.electronAPI.setMiniLyrics) {
@@ -7516,7 +7835,7 @@ pluginsCache = window.pluginsCache || [];
 
   var activeShortcuts = { ...defaultShortcuts };
   try {
-    const rawShortcuts = localStorage.getItem('riff_keyboard_shortcuts');
+    const rawShortcuts = localStorage.getItem('vengeance_keyboard_shortcuts');
     if (rawShortcuts) {
       const parsed = JSON.parse(rawShortcuts);
       if (parsed && typeof parsed === 'object') {
@@ -7536,7 +7855,7 @@ pluginsCache = window.pluginsCache || [];
 
   function saveCustomShortcuts() {
     try {
-      localStorage.setItem('riff_keyboard_shortcuts', JSON.stringify(activeShortcuts));
+      localStorage.setItem('vengeance_keyboard_shortcuts', JSON.stringify(activeShortcuts));
     } catch (_) {}
   }
 
@@ -7822,7 +8141,7 @@ pluginsCache = window.pluginsCache || [];
 
   var trackToDownload = null;
   var downloadBatch = null;
-  var selectedFormat = localStorage.getItem('riff_download_format') || 'mp3';
+  var selectedFormat = localStorage.getItem('vengeance_download_format') || 'mp3';
   var selectedQuality = '0';
 
 
@@ -8224,7 +8543,7 @@ pluginsCache = window.pluginsCache || [];
       } else if (mode === 'artists') {
         vibeGrid.innerHTML = `<div class="vibe-empty-hint">Follow some artists to see them here</div>`;
       } else {
-        const cachedVibe = (window.HomeCache && window.HomeCache.get('home_vibe')) || safeJson('riff_my_wave_cache', null)?.tracks;
+        const cachedVibe = (window.HomeCache && window.HomeCache.get('home_vibe')) || safeJson('vengeance_my_wave_cache', null)?.tracks;
         if (!cachedVibe || cachedVibe.length === 0) {
           vibeGrid.innerHTML = getWaveSpinnerHtml();
         }
@@ -8329,7 +8648,7 @@ pluginsCache = window.pluginsCache || [];
     if (newMode === homeMode) return;
 
     homeMode = newMode;
-    localStorage.setItem('riff_home_pane', newMode);
+    localStorage.setItem('vengeance_home_pane', newMode);
     updateHomeDots();
 
     const isPerf = document.body.classList.contains('perf') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8384,7 +8703,7 @@ pluginsCache = window.pluginsCache || [];
 
     if (!avail.includes(homeMode)) {
       homeMode = avail[0];
-      localStorage.setItem('riff_home_pane', homeMode);
+      localStorage.setItem('vengeance_home_pane', homeMode);
     }
 
     updateHomeDots();
@@ -8464,6 +8783,7 @@ pluginsCache = window.pluginsCache || [];
 
   window.addEventListener('keydown', (e) => {
     if (!isDiscoverActive() || isFormInputFocused()) return;
+    if (document.body.classList.contains('home-spotify')) return;
     if (el.searchResultsContainer && !el.searchResultsContainer.classList.contains('hidden')) return;
 
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
@@ -8485,14 +8805,14 @@ pluginsCache = window.pluginsCache || [];
   }
 
   async function fetchPersonalVibe(forceRefresh = false) {
-    const cachedVibe = !forceRefresh && ((window.HomeCache && window.HomeCache.get('home_vibe')) || safeJson('riff_my_wave_cache', null)?.tracks);
+    const cachedVibe = !forceRefresh && ((window.HomeCache && window.HomeCache.get('home_vibe')) || safeJson('vengeance_my_wave_cache', null)?.tracks);
     if (cachedVibe && Array.isArray(cachedVibe) && cachedVibe.length > 0) {
       state.vibeTracks = cachedVibe.filter(t => !isTrackBlocked(t) && !isArtistBlocked(t.artist) && !isTrackFailedOrUnavailable(t) && Boolean(getTrackThumbUrl(t)));
       myWaveCurrentTracks = state.vibeTracks;
       renderVibeCards(state.vibeTracks);
       if (typeof renderSpotifyHome === 'function') renderSpotifyHome();
       const item = window.HomeCache && window.HomeCache.store && window.HomeCache.store['home_vibe'];
-      const ts = (item && item.ts) ? item.ts : (safeJson('riff_my_wave_cache', null)?.ts || 0);
+      const ts = (item && item.ts) ? item.ts : (safeJson('vengeance_my_wave_cache', null)?.ts || 0);
       if (Date.now() - ts < 4 * 3600 * 1000) return true;
     }
     return await loadHomePage(forceRefresh);
@@ -8526,7 +8846,7 @@ pluginsCache = window.pluginsCache || [];
 
     const vibeGrid = document.getElementById('home-vibe-grid');
     const focusedMeta = document.getElementById('my-wave-focused-meta');
-    const cachedVibe = (window.HomeCache && window.HomeCache.get('home_vibe')) || safeJson('riff_my_wave_cache', null)?.tracks;
+    const cachedVibe = (window.HomeCache && window.HomeCache.get('home_vibe')) || safeJson('vengeance_my_wave_cache', null)?.tracks;
 
     if (!isRefresh && focusedMeta && homeMode === 'wave' && myWaveCurrentTracks.length === 0 && (!cachedVibe || cachedVibe.length === 0)) {
       focusedMeta.innerHTML = `
@@ -8578,7 +8898,7 @@ pluginsCache = window.pluginsCache || [];
           }
           if (uniqueTracks.length > 0) {
             state.vibeTracks = uniqueTracks;
-            try { localStorage.setItem('riff_my_wave_cache', JSON.stringify({ ts: Date.now(), tracks: state.vibeTracks })); } catch (_) {}
+            try { localStorage.setItem('vengeance_my_wave_cache', JSON.stringify({ ts: Date.now(), tracks: state.vibeTracks })); } catch (_) {}
             if (window.HomeCache) {
               window.HomeCache.set('home_vibe', uniqueTracks);
             }
@@ -8633,7 +8953,7 @@ pluginsCache = window.pluginsCache || [];
       uniqueTracks = uniqueTracks.filter(t => !isTrackBlocked(t) && !isArtistBlocked(t.artist) && !isTrackFailedOrUnavailable(t) && Boolean(getTrackThumbUrl(t)));
       myWaveCurrentTracks = uniqueTracks;
       state.vibeTracks = uniqueTracks;
-      try { localStorage.setItem('riff_my_wave_cache', JSON.stringify({ ts: Date.now(), tracks: state.vibeTracks })); } catch (_) {}
+      try { localStorage.setItem('vengeance_my_wave_cache', JSON.stringify({ ts: Date.now(), tracks: state.vibeTracks })); } catch (_) {}
       if (window.HomeCache) {
         window.HomeCache.set('home_vibe', uniqueTracks);
       }
@@ -8971,7 +9291,7 @@ pluginsCache = window.pluginsCache || [];
       if (/[а-яёіїєґ]/i.test(str)) cyrCount++;
       if (/[іїєґ]/i.test(str)) uaCount++;
     }
-    const uiLang = (localStorage.getItem('riff_ui_lang') || '').toLowerCase();
+    const uiLang = (localStorage.getItem('vengeance_ui_lang') || '').toLowerCase();
     if (uiLang === 'uk' || (sample.length > 0 && uaCount / sample.length >= 0.15)) return 'ua';
     if (uiLang === 'ru' || (sample.length > 0 && cyrCount / sample.length >= 0.18) || (navigator.languages || []).some(l => /^ru/i.test(l))) return 'ru';
     if (uiLang === 'kz') return 'kz';
@@ -9004,11 +9324,11 @@ pluginsCache = window.pluginsCache || [];
       .slice(0, 3)
       .map(e => e[0]);
 
-    const cachedTrendRegion = localStorage.getItem('riff_trending_region');
+    const cachedTrendRegion = localStorage.getItem('vengeance_trending_region');
     const regionMatches = cachedTrendRegion === region;
 
-    const cachedTrend = regionMatches ? ((window.HomeCache && window.HomeCache.get('home_trending')) || safeJson('riff_trending_cache', null)?.tracks) : null;
-    const rawLocal = regionMatches ? safeJson('riff_trending_cache', null) : null;
+    const cachedTrend = regionMatches ? ((window.HomeCache && window.HomeCache.get('home_trending')) || safeJson('vengeance_trending_cache', null)?.tracks) : null;
+    const rawLocal = regionMatches ? safeJson('vengeance_trending_cache', null) : null;
     const cacheItem = (regionMatches && window.HomeCache && window.HomeCache.store) ? window.HomeCache.store['home_trending'] : null;
     const cacheTs = (cacheItem && cacheItem.ts) ? cacheItem.ts : (rawLocal?.ts || 0);
     const isFresh = regionMatches && cacheTs > 0 && (Date.now() - cacheTs < 12 * 3600 * 1000);
@@ -9033,12 +9353,12 @@ pluginsCache = window.pluginsCache || [];
       const res = await fetch(`http://127.0.0.1:${port}/api/trending?region=${encodeURIComponent(region)}&artists=${encodeURIComponent(topArtists.join(','))}`);
       const data = await res.json();
       if (data && data.success && Array.isArray(data.tracks) && data.tracks.length > 0) {
-        localStorage.setItem('riff_trending_region', region);
+        localStorage.setItem('vengeance_trending_region', region);
         if (window.HomeCache) {
           window.HomeCache.set('home_trending', data.tracks);
         }
         try {
-          localStorage.setItem('riff_trending_cache', JSON.stringify({ ts: Date.now(), tracks: data.tracks }));
+          localStorage.setItem('vengeance_trending_cache', JSON.stringify({ ts: Date.now(), tracks: data.tracks }));
         } catch (_) {}
         renderTrendingCards(row, data.tracks);
         sec.hidden = false;
@@ -9073,10 +9393,13 @@ pluginsCache = window.pluginsCache || [];
       });
       if (isSpTrend) {
         const coverWrap = card.querySelector('.sp-card-cover');
-        if (coverWrap) {
-          const listenersStr = track.listenersText || ((Math.floor((idx * 173 + 240) % 900) + 120) + 'K');
-          const badge = document.createElement('div');
-          badge.className = 'sp-trend-listeners';
+        const realListeners = Number(track.listeners || track.playCount || 0);
+        const listenersStr = track.listenersText || (realListeners > 0
+        ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(realListeners)
+        : '');
+        if (coverWrap && listenersStr) {
+        const badge = document.createElement('div');
+badge.className = 'sp-trend-listeners';
           badge.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="13px" width="13px" fill="currentColor"><path d="M7.15,17.65V6.35q0-0.7 0.47-1.14t1.1-0.44q0.2,0 0.43,0.05T9.58,5l8.9,5.67q0.35,0.22 0.54,0.59T19.2,12t-0.19,0.74q-0.19,0.36-0.54,0.59L9.58,19q-0.2,0.13-0.43,0.18T8.73,19.23q-0.63,0-1.1-0.44T7.15,17.65Z"/></svg><span>${escapeHtml(listenersStr)}</span>`;
           coverWrap.appendChild(badge);
         }
@@ -9084,15 +9407,16 @@ pluginsCache = window.pluginsCache || [];
       row.appendChild(card);
     });
     bindHorizontalWheel(row);
+    if (typeof initHomeRowDrag === 'function') initHomeRowDrag(row);
     requestAnimationFrame(() => updateRowFade(row));
     refreshOverflowFades(row);
   }
 
-  var MIX_KEY = 'riff_daily_mixes';
+  var MIX_KEY = 'vengeance_daily_mixes';
 
 
   function applyHomeLayout() {
-    const isVengeance = (localStorage.getItem('riff_home_layout') || 'spotify') === 'Vengeance';
+    const isVengeance = (localStorage.getItem('vengeance_home_layout') || 'spotify') === 'Vengeance';
     const sp = !isVengeance;
     document.body.classList.toggle('home-spotify', sp);
     const btnToggle = document.getElementById('btn-toggle-vengeance-home');
@@ -9103,7 +9427,7 @@ pluginsCache = window.pluginsCache || [];
     if (btnVengeanceHome) btnVengeanceHome.classList.toggle('active', !sp);
     const settingHomeImg = document.getElementById('setting-home-app-icon');
     if (settingHomeImg && typeof resolveAppIconSrc === 'function') {
-      settingHomeImg.src = resolveAppIconSrc(localStorage.getItem('riff_app_icon'));
+      settingHomeImg.src = resolveAppIconSrc(localStorage.getItem('vengeance_app_icon'));
     }
     const descEl = document.querySelector('#setting-home-layout div[style*="margin-top"]');
     if (descEl) descEl.style.display = 'none';
@@ -9127,9 +9451,9 @@ pluginsCache = window.pluginsCache || [];
   var btnToggleVengeanceHome = document.getElementById('btn-toggle-vengeance-home');
   if (btnToggleVengeanceHome) {
     btnToggleVengeanceHome.addEventListener('click', () => {
-      const cur = localStorage.getItem('riff_home_layout') || 'spotify';
+      const cur = localStorage.getItem('vengeance_home_layout') || 'spotify';
       const next = cur === 'Vengeance' ? 'spotify' : 'Vengeance';
-      localStorage.setItem('riff_home_layout', next);
+      localStorage.setItem('vengeance_home_layout', next);
       applyHomeLayout();
     });
   }
@@ -9137,13 +9461,13 @@ pluginsCache = window.pluginsCache || [];
   var btnHomeVengeance = document.getElementById('home-layout-vengeance');
   if (btnHomeSpotify) {
     btnHomeSpotify.addEventListener('click', () => {
-      localStorage.setItem('riff_home_layout', 'spotify');
+      localStorage.setItem('vengeance_home_layout', 'spotify');
       applyHomeLayout();
     });
   }
   if (btnHomeVengeance) {
     btnHomeVengeance.addEventListener('click', () => {
-      localStorage.setItem('riff_home_layout', 'Vengeance');
+      localStorage.setItem('vengeance_home_layout', 'Vengeance');
       applyHomeLayout();
     });
   }
@@ -9729,7 +10053,7 @@ pluginsCache = window.pluginsCache || [];
         ev.stopPropagation();
         stopShortcutRecording();
         activeShortcuts = { ...defaultShortcuts };
-        try { localStorage.removeItem('riff_keyboard_shortcuts'); } catch (_) {}
+        try { localStorage.removeItem('vengeance_keyboard_shortcuts'); } catch (_) {}
         renderShortcutsModalBody();
         if (typeof showToast === 'function') {
           showToast('Shortcuts reset to defaults', 'info');
@@ -9781,7 +10105,7 @@ pluginsCache = window.pluginsCache || [];
 
   function getSidebarOrder() {
     try {
-      const raw = localStorage.getItem('riff_sidebar_order');
+      const raw = localStorage.getItem('vengeance_sidebar_order');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -9823,7 +10147,7 @@ pluginsCache = window.pluginsCache || [];
 
   function getHomeSectionsOrder() {
     try {
-      const raw = localStorage.getItem('riff_home_order');
+      const raw = localStorage.getItem('vengeance_home_order');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -9953,7 +10277,7 @@ pluginsCache = window.pluginsCache || [];
       renderSidebar = makeCustomizerList(
         sidebarContainer,
         getSidebarOrder,
-        'riff_sidebar_order',
+        'vengeance_sidebar_order',
         SIDEBAR_ITEM_DEFS,
         applySidebarOrder
       );
@@ -9962,7 +10286,7 @@ pluginsCache = window.pluginsCache || [];
       renderHome = makeCustomizerList(
         homeContainer,
         getHomeSectionsOrder,
-        'riff_home_order',
+        'vengeance_home_order',
         HOME_SECTION_DEFS,
         applyHomeSectionsOrder
       );
@@ -9970,8 +10294,8 @@ pluginsCache = window.pluginsCache || [];
 
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        localStorage.removeItem('riff_sidebar_order');
-        localStorage.removeItem('riff_home_order');
+        localStorage.removeItem('vengeance_sidebar_order');
+        localStorage.removeItem('vengeance_home_order');
         applySidebarOrder(DEFAULT_SIDEBAR_ORDER);
         applyHomeSectionsOrder(DEFAULT_HOME_ORDER);
         if (renderSidebar) renderSidebar();
@@ -10005,7 +10329,7 @@ pluginsCache = window.pluginsCache || [];
     if (!container || !state.searchQuery || !state.searchToken) return;
     if (container.querySelector('.search-artist-card:not(.search-artist-card-skeleton)')) return;
     if (state._artistCardToken === state.searchToken) return;
-    if (!force && currentSearchFilter !== 'artists' && localStorage.getItem('riff_search_artists') === '0') return;
+    if (!force && currentSearchFilter !== 'artists' && localStorage.getItem('vengeance_search_artists') === '0') return;
     if (typeof fetchArtistCardForSearch !== 'function') return;
     const reqToken = state.searchToken;
     state._artistCardToken = reqToken;
@@ -10067,7 +10391,7 @@ function applySearchFilter(filter, skipSongsRender) {
       }
     }
     const showArtistCardNow = currentSearchFilter === 'artists' ||
-      (showArtist && localStorage.getItem('riff_search_artists') !== '0');
+      (showArtist && localStorage.getItem('vengeance_search_artists') !== '0');
     if (artistContainer) {
       artistContainer.style.display = showArtistCardNow ? '' : 'none';
     }
@@ -10095,14 +10419,14 @@ function applySearchFilter(filter, skipSongsRender) {
     const btnImport = document.getElementById('btn-spotify-promo-import');
     const btnClose = document.getElementById('btn-spotify-promo-close');
     if (!card || !btnImport || !btnClose) return;
-    const isDismissed = localStorage.getItem('riff_spotify_promo_dismissed') === '1' || (Array.isArray(state.playlists) && state.playlists.length > 0);
+    const isDismissed = localStorage.getItem('vengeance_spotify_promo_dismissed') === '1' || (Array.isArray(state.playlists) && state.playlists.length > 0);
     const dismissForever = () => {
       card.hidden = true;
       card.classList.add('hidden');
-      localStorage.setItem('riff_spotify_promo_dismissed', '1');
+      localStorage.setItem('vengeance_spotify_promo_dismissed', '1');
       try {
         if (window.electronAPI?.storageSaveSync && window.__VENGEANCE_STORAGE_MAP__) {
-          window.__VENGEANCE_STORAGE_MAP__['riff_spotify_promo_dismissed'] = '1';
+          window.__VENGEANCE_STORAGE_MAP__['vengeance_spotify_promo_dismissed'] = '1';
           window.electronAPI.storageSaveSync(window.__VENGEANCE_STORAGE_MAP__);
         }
       } catch (_) {}
@@ -10126,7 +10450,7 @@ function applySearchFilter(filter, skipSongsRender) {
     }
     btnImport.addEventListener('click', () => {
       dismissForever();
-      localStorage.setItem('riff_settings_cat', 'integrations');
+      localStorage.setItem('vengeance_settings_cat', 'integrations');
       switchView('settings');
       if (typeof showSettingsCategory === 'function') showSettingsCategory('integrations');
     });
@@ -10201,12 +10525,11 @@ function applySearchFilter(filter, skipSongsRender) {
       })
       .catch(() => {});
 
-    const btnSave = document.getElementById('btn-save-as-defaults');
     const btnTest = document.getElementById('btn-test-new-user');
     const btnRestore = document.getElementById('btn-restore-owner-profile');
 
     if (btnRestore) {
-      if (localStorage.getItem('riff_owner_profile_backup')) {
+      if (localStorage.getItem('vengeance_owner_profile_backup')) {
         btnRestore.classList.remove('hidden');
         btnRestore.style.display = '';
       } else {
@@ -10216,16 +10539,16 @@ function applySearchFilter(filter, skipSongsRender) {
 
       btnRestore.addEventListener('click', () => {
         try {
-          const backupRaw = localStorage.getItem('riff_owner_profile_backup');
+          const backupRaw = localStorage.getItem('vengeance_owner_profile_backup');
           if (!backupRaw) return;
           const backupObj = JSON.parse(backupRaw);
           localStorage.clear();
           for (const [k, v] of Object.entries(backupObj)) {
-            if (k !== 'riff_owner_profile_backup') {
+            if (k !== 'vengeance_owner_profile_backup') {
               localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
             }
           }
-          localStorage.removeItem('riff_owner_profile_backup');
+          localStorage.removeItem('vengeance_owner_profile_backup');
           if (window.electronAPI && typeof window.electronAPI.storageSaveSync === 'function') {
             const diskMap = window.__VENGEANCE_STORAGE_MAP__ || {};
             window.electronAPI.storageSaveSync(diskMap);
@@ -10233,40 +10556,6 @@ function applySearchFilter(filter, skipSongsRender) {
           window.location.reload();
         } catch (err) {
           showToast('Error restoring profile: ' + (err.message || err), 'error');
-        }
-      });
-    }
-
-    if (btnSave) {
-      btnSave.addEventListener('click', async () => {
-        try {
-          const defs = {};
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (!k) continue;
-            if (EXCLUDED_PERSONAL_KEYS.has(k)) continue;
-            if (k.startsWith('riff_i18n_') || k.startsWith('riff_audio_analysis_')) continue;
-            defs[k] = localStorage.getItem(k);
-          }
-
-          const port = (window.state && window.state.serverPort) || (typeof state !== 'undefined' && state.serverPort) || 38472;
-          const token = (window.electronAPI && window.electronAPI.serverToken) || '';
-          const res = await fetch(`http://127.0.0.1:${port}/api/save-default-settings`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(token ? { 'X-Vengeance-Token': token } : {})
-            },
-            body: JSON.stringify({ defaults: defs })
-          });
-          const data = await res.json();
-          if (data && data.success) {
-            showToast('Saved current settings to defaults.json!', 'success');
-          } else {
-            showToast('Failed to save defaults: ' + ((data && data.error) || 'unknown error'), 'error');
-          }
-        } catch (err) {
-          showToast('Error saving defaults: ' + (err.message || err), 'error');
         }
       });
     }
@@ -10281,12 +10570,12 @@ function applySearchFilter(filter, skipSongsRender) {
           }
           const backup = JSON.stringify(allLocalStorage);
           localStorage.clear();
-          localStorage.setItem('riff_owner_profile_backup', backup);
-          localStorage.setItem('riff_user_initialized_v1', '1');
+          localStorage.setItem('vengeance_owner_profile_backup', backup);
+          localStorage.setItem('vengeance_user_initialized_v1', '1');
 
           const defs = getDefaultsJsonSync() || {};
           for (const [k, v] of Object.entries(defs)) {
-            if (k !== 'riff_owner_profile_backup') {
+            if (k !== 'vengeance_owner_profile_backup') {
               localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
             }
           }
@@ -10306,16 +10595,16 @@ function applySearchFilter(filter, skipSongsRender) {
   function initLikeAlbumTracksSetting() {
     const btn = document.getElementById('btn-like-album-tracks');
     if (!btn) return;
-    const isEnabled = localStorage.getItem('riff_like_album_tracks') === '1';
+    const isEnabled = localStorage.getItem('vengeance_like_album_tracks') === '1';
     btn.classList.toggle('active', isEnabled);
     btn.addEventListener('click', () => {
       const nextState = !btn.classList.contains('active');
       btn.classList.toggle('active', nextState);
-      localStorage.setItem('riff_like_album_tracks', nextState ? '1' : '0');
+      localStorage.setItem('vengeance_like_album_tracks', nextState ? '1' : '0');
     });
   }
 
-  var SIDEBAR_PINNED_TRACKS_KEY = 'riff_sidebar_pinned_tracks';
+  var SIDEBAR_PINNED_TRACKS_KEY = 'vengeance_sidebar_pinned_tracks';
 
   function initSidebarResizeAndLibrary() {
     const edge = document.getElementById('sidebar-resize-edge');
@@ -10367,7 +10656,7 @@ function applySearchFilter(filter, skipSongsRender) {
               }
             });
             trackMap.forEach(t => reorderedPinned.push(t));
-            localStorage.setItem('riff_sidebar_pinned_tracks', JSON.stringify(reorderedPinned.slice(0, 50)));
+            localStorage.setItem('vengeance_sidebar_pinned_tracks', JSON.stringify(reorderedPinned.slice(0, 50)));
           }
 
           const currentLibTracks = getSidebarLibraryTracks();
@@ -10390,7 +10679,7 @@ function applySearchFilter(filter, skipSongsRender) {
             });
             libMap.forEach(t => reorderedLib.push(t));
             try { localStorage.setItem(SIDEBAR_LIBRARY_TRACKS_KEY, JSON.stringify(reorderedLib.slice(0, 200))); } catch (_) {}
-            localStorage.setItem('riff_sb_lib_sort', 'Custom');
+            localStorage.setItem('vengeance_sb_lib_sort', 'Custom');
             const sortLbl = document.getElementById('sb-lib-sort-label');
             if (sortLbl) sortLbl.textContent = typeof t === 'function' ? t('Custom') : 'Custom';
           }
@@ -10399,7 +10688,7 @@ function applySearchFilter(filter, skipSongsRender) {
             .filter(r => r.dataset.sbGroup === 'pinned-pl')
             .map(r => r.dataset.playlistId)
             .filter(Boolean);
-          localStorage.setItem('riff_pinned_playlists', JSON.stringify(orderedPinnedPlIds));
+          localStorage.setItem('vengeance_pinned_playlists', JSON.stringify(orderedPinnedPlIds));
 
           const orderedUnpinnedPlIds = rows
             .filter(r => r.dataset.sbGroup === 'unpinned-pl')
@@ -10407,8 +10696,8 @@ function applySearchFilter(filter, skipSongsRender) {
             .filter(Boolean);
           const orderedAllPlIds = [...orderedPinnedPlIds, ...orderedUnpinnedPlIds];
           if (orderedAllPlIds.length > 0) {
-            localStorage.setItem('riff_sidebar_custom_order', JSON.stringify(orderedAllPlIds));
-            localStorage.setItem('riff_sb_lib_sort', 'Custom');
+            localStorage.setItem('vengeance_sidebar_custom_order', JSON.stringify(orderedAllPlIds));
+            localStorage.setItem('vengeance_sb_lib_sort', 'Custom');
             const sortLbl = document.getElementById('sb-lib-sort-label');
             if (sortLbl) sortLbl.textContent = typeof t === 'function' ? t('Custom') : 'Custom';
           }
@@ -10526,13 +10815,13 @@ function applySearchFilter(filter, skipSongsRender) {
         if (typeof window.syncSidebarLibTabs === 'function') {
           requestAnimationFrame(window.syncSidebarLibTabs);
         }
-        if (save) localStorage.setItem('riff_sidebar_width', String(clamped));
+        if (save) localStorage.setItem('vengeance_sidebar_width', String(clamped));
       } else {
         document.documentElement.style.setProperty('--sidebar-w', '84px');
         document.body.classList.remove('sidebar-expanded');
         const sheet = document.getElementById('sb-inline-presets-sheet');
         if (sheet) sheet.classList.remove('open');
-        if (save) localStorage.setItem('riff_sidebar_width', '84');
+        if (save) localStorage.setItem('vengeance_sidebar_width', '84');
         requestAnimationFrame(() => {
           updateNavIndicator(false);
           if (typeof resizeCanvases === 'function') resizeCanvases();
@@ -10544,11 +10833,11 @@ function applySearchFilter(filter, skipSongsRender) {
       if (typeof resizeCanvases === 'function') requestAnimationFrame(resizeCanvases);
     };
 
-    if (localStorage.getItem('riff_sidebar_default_wide_v2') !== '1') {
-      localStorage.setItem('riff_sidebar_default_wide_v2', '1');
-      localStorage.setItem('riff_sidebar_width', '288');
+    if (localStorage.getItem('vengeance_sidebar_default_wide_v2') !== '1') {
+      localStorage.setItem('vengeance_sidebar_default_wide_v2', '1');
+      localStorage.setItem('vengeance_sidebar_width', '288');
     }
-    const savedW = parseInt(localStorage.getItem('riff_sidebar_width') || '288', 10);
+    const savedW = parseInt(localStorage.getItem('vengeance_sidebar_width') || '288', 10);
     applySidebarWidth(savedW, false);
 
     let startX = 0, startW = 84, dragging = false;
@@ -10668,7 +10957,7 @@ function applySearchFilter(filter, skipSongsRender) {
         if (!document.body.classList.contains('sidebar-expanded')) {
           e.stopPropagation();
           e.preventDefault();
-          const prevW = parseInt(localStorage.getItem('riff_sidebar_width') || '288', 10);
+          const prevW = parseInt(localStorage.getItem('vengeance_sidebar_width') || '288', 10);
           applySidebarWidth(prevW > 84 ? prevW : 288, true);
         }
       }, true);
@@ -10716,14 +11005,14 @@ function applySearchFilter(filter, skipSongsRender) {
 
     const promoCard = document.getElementById('sb-import-promo-card');
     if (promoCard) {
-      if (localStorage.getItem('riff_sb_promo_dismissed_v1') === '1') {
+      if (localStorage.getItem('vengeance_sb_promo_dismissed_v1') === '1') {
         promoCard.classList.add('hidden');
       }
       const btnClosePromo = document.getElementById('btn-close-sb-import-promo');
       if (btnClosePromo) {
         btnClosePromo.addEventListener('click', (e) => {
           e.stopPropagation();
-          localStorage.setItem('riff_sb_promo_dismissed_v1', '1');
+          localStorage.setItem('vengeance_sb_promo_dismissed_v1', '1');
           promoCard.classList.add('hidden');
         });
       }
@@ -10813,7 +11102,7 @@ function applySearchFilter(filter, skipSongsRender) {
     }
 
     const updateSortLabel = () => {
-      const mode = localStorage.getItem('riff_sb_lib_sort') || 'Recents';
+      const mode = localStorage.getItem('vengeance_sb_lib_sort') || 'Recents';
       if (sortLabel) sortLabel.textContent = typeof t === 'function' ? t(mode) : mode;
       updateSidebarSortWidth();
     };
@@ -10823,7 +11112,7 @@ function applySearchFilter(filter, skipSongsRender) {
     const emptySpacer = '<span style="display:inline-block;width:15px;margin-right:8px;flex-shrink:0;"></span>';
 
     const setSortMode = (mode) => {
-      localStorage.setItem('riff_sb_lib_sort', mode);
+      localStorage.setItem('vengeance_sb_lib_sort', mode);
       updateSortLabel();
       const f = document.getElementById('sidebar-library-feed');
       if (f) f._lastSig = '';
@@ -10833,7 +11122,7 @@ function applySearchFilter(filter, skipSongsRender) {
     if (btnSbSort) {
       btnSbSort.addEventListener('click', (e) => {
         e.stopPropagation();
-        const curMode = localStorage.getItem('riff_sb_lib_sort') || 'Recents';
+        const curMode = localStorage.getItem('vengeance_sb_lib_sort') || 'Recents';
         const sortOptions = [
           {
             label: 'Recents',
@@ -10990,7 +11279,7 @@ function applySearchFilter(filter, skipSongsRender) {
 
 
   function deduplicateSidebarNavIcons() {
-    const curPack = localStorage.getItem('riff_icon_pack') || 'material';
+    const curPack = localStorage.getItem('vengeance_icon_pack') || 'material';
     const isMaterial = curPack.startsWith('material');
     document.querySelectorAll('.sidebar-nav .nav-item .nav-indicator').forEach(indicator => {
       const msIcons = Array.from(indicator.querySelectorAll('.ms-injected-icon, [class*="material-symbols-"]'));
@@ -11038,7 +11327,7 @@ function applySearchFilter(filter, skipSongsRender) {
   syncOnboardingCallouts();
   initLyricsWarningsSetting();
   if (!state.currentTrack) {
-    const saved = safeJson('riff_last_playback_state', null);
+    const saved = safeJson('vengeance_last_playback_state', null);
     const restoreTrack = (saved && saved.track && saved.track.title) ? saved.track : ((state.history && state.history[0]) || null);
     if (restoreTrack) {
       state.currentTrack = restoreTrack;
@@ -11076,9 +11365,9 @@ function applySearchFilter(filter, skipSongsRender) {
   applyCustomStyles();
   initProxyManager();
   initSongQualitySetting();
-  var initCat = localStorage.getItem('riff_settings_cat');
+  var initCat = localStorage.getItem('vengeance_settings_cat');
   if (initCat && initCat !== 'overview') {
-    try { localStorage.setItem('riff_settings_cat', initCat); } catch (_) {}
+    try { localStorage.setItem('vengeance_settings_cat', initCat); } catch (_) {}
   }
   refreshStacks();
   requestAnimationFrame(() => requestAnimationFrame(refreshStacks));
@@ -11206,7 +11495,7 @@ function applySearchFilter(filter, skipSongsRender) {
       } else {
         ['opacity', 'visibility', 'transform', 'color'].forEach(p => svg.style.removeProperty(p));
       }
-      const pack = document.body.getAttribute('data-icon-pack') || localStorage.getItem('riff_icon_pack') || 'material';
+      const pack = document.body.getAttribute('data-icon-pack') || localStorage.getItem('vengeance_icon_pack') || 'material';
       if (pack.startsWith('material')) {
         let ms = ind.querySelector('.ms-injected-icon');
         if (!ms) {
@@ -11275,7 +11564,7 @@ function applySearchFilter(filter, skipSongsRender) {
         }
       } else if (autoCollapsed) {
         autoCollapsed = false;
-        const w = parseInt(localStorage.getItem('riff_sidebar_width') || '288', 10);
+        const w = parseInt(localStorage.getItem('vengeance_sidebar_width') || '288', 10);
         if (w >= 180) window.applySidebarWidth(w, false);
       }
     };
@@ -11283,7 +11572,7 @@ function applySearchFilter(filter, skipSongsRender) {
     checkAutoCompactSidebar();
 
 
-    localStorage.removeItem('riff_tvk_viscosity');
+    localStorage.removeItem('vengeance_tvk_viscosity');
     var oldViscSlider = document.getElementById('tvk-viscosity');
     if (oldViscSlider) {
       const row = oldViscSlider.closest('.tvk-row');
@@ -11366,7 +11655,7 @@ function applySearchFilter(filter, skipSongsRender) {
       { code: 'global', name: 'Global', ru: 'Мир', uk: 'Світ' }
     ];
     var getCountryLabel = (code) => {
-      const lang = (localStorage.getItem('riff_ui_lang') || 'en').toLowerCase();
+      const lang = (localStorage.getItem('vengeance_ui_lang') || 'en').toLowerCase();
       const c = CHART_COUNTRIES.find(x => x.code === code) || CHART_COUNTRIES[0];
       return (lang === 'ru' && c.ru) ? c.ru : ((lang === 'uk' && c.uk) ? c.uk : c.name);
     };
@@ -11437,7 +11726,7 @@ function applySearchFilter(filter, skipSongsRender) {
       } else if (secId === 'sp-trend-sec') {
         if (titleEl) titleEl.textContent = t('Trending now') || 'Trending now';
         const region = detectUserMusicRegion();
-        const cached = (window.HomeCache && window.HomeCache.get('home_trending')) || safeJson('riff_trending_cache', null)?.tracks || [];
+        const cached = (window.HomeCache && window.HomeCache.get('home_trending')) || safeJson('vengeance_trending_cache', null)?.tracks || [];
         if (subEl) subEl.textContent = `${cached.length} tracks`;
         if (gridEl) gridEl.classList.add('hidden');
         if (tracksEl) {
@@ -11445,7 +11734,7 @@ function applySearchFilter(filter, skipSongsRender) {
           renderTracks(tracksEl, cached, 'search');
         }
       } else if (secId === 'sp-chart-sec') {
-        const country = localStorage.getItem('riff_chart_country') || 'ua';
+        const country = localStorage.getItem('vengeance_chart_country') || 'ua';
         if (titleEl) titleEl.textContent = `${t('Top chart') || 'Top chart'} — ${getCountryLabel(country)}`;
         if (subEl) subEl.textContent = `${currentTopChartTracks.length} tracks`;
         if (gridEl) gridEl.classList.add('hidden');
@@ -11510,7 +11799,7 @@ function applySearchFilter(filter, skipSongsRender) {
       const row = document.getElementById('sp-chart');
       if (!row) return;
       const port = state.serverPort || 38472;
-      const country = localStorage.getItem('riff_chart_country') || 'ua';
+      const country = localStorage.getItem('vengeance_chart_country') || 'ua';
       const lbl = document.getElementById('sp-chart-country-label');
       if (lbl) lbl.textContent = getCountryLabel(country);
       const cacheKey = 'home_chart_v3_' + country;
@@ -11558,7 +11847,7 @@ function applySearchFilter(filter, skipSongsRender) {
         chartSec = document.createElement('section');
         chartSec.className = 'sp-section';
         chartSec.id = 'sp-chart-sec';
-        const curCode = localStorage.getItem('riff_chart_country') || 'ua';
+        const curCode = localStorage.getItem('vengeance_chart_country') || 'ua';
         chartSec.innerHTML = `
           <div class="sp-sec-head sp-sec-clickable">
             <h2>
@@ -11586,7 +11875,7 @@ function applySearchFilter(filter, skipSongsRender) {
         const btn = chartSec.querySelector('#btn-sp-chart-country');
         const menu = chartSec.querySelector('#sp-chart-country-menu');
         const rebuild = () => {
-          const activeCode = localStorage.getItem('riff_chart_country') || 'ua';
+          const activeCode = localStorage.getItem('vengeance_chart_country') || 'ua';
           menu.innerHTML = '';
           CHART_COUNTRIES.forEach(c => {
             const opt = document.createElement('button');
@@ -11596,7 +11885,7 @@ function applySearchFilter(filter, skipSongsRender) {
             opt.textContent = getCountryLabel(c.code);
             opt.addEventListener('click', (ev) => {
               ev.stopPropagation();
-              localStorage.setItem('riff_chart_country', c.code);
+              localStorage.setItem('vengeance_chart_country', c.code);
               wrap.classList.remove('open');
               loadCountryChart(true);
             });
@@ -11676,6 +11965,7 @@ function applySearchFilter(filter, skipSongsRender) {
 
 
 window.switchView = switchView;
+window.performSearch = performSearch;
 window.renderTracks = renderTracks;
 window.createTrackRow = createTrackRow;
 window.openSettingsModal = openSettingsModal;

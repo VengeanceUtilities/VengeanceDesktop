@@ -400,7 +400,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
 </style>
 </head>
 <body class="no-nav-transition">
-  <script>try { if (localStorage.getItem('riff_sidebar_width') !== '84') document.body.classList.add('sidebar-expanded'); const homeNextToSearch = localStorage.getItem('riff_home_next_to_search') !== '0'; document.body.classList.toggle('home-next-to-search', homeNextToSearch); } catch(_){}</script>
+  <script>try { if (localStorage.getItem('vengeance_sidebar_width') !== '84') document.body.classList.add('sidebar-expanded'); const homeNextToSearch = localStorage.getItem('vengeance_home_next_to_search') !== '0'; document.body.classList.toggle('home-next-to-search', homeNextToSearch); } catch(_){}</script>
   <div id="boot-skeleton"><div class="bs-top"><div class="bs-search-row"><div class="bs-home-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4,19V10Q4,9.52 4.21,9.1Q4.43,8.67 4.8,8.4l6-4.5Q11.33,3.5 12,3.5t1.2,0.4l6,4.5q0.38,0.28 0.59,0.7Q20,9.52 20,10v9q0,0.82-0.59,1.41T18,21H15q-0.42,0-0.71-0.29Q14,20.43 14,20V15q0-0.43-0.29-0.71T13,14H11q-0.42,0-0.71,0.29T10,15v5q0,0.43-0.29,0.71T9,21H6q-0.82,0-1.41-0.59T4,19Z"/></svg></div><div class="bs-search-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><span>Search tracks, artists, or albums...</span></div></div></div><div class="bs-grid"><div class="bs-box"></div><div class="bs-box"></div><div class="bs-box"></div></div><div class="bs-bottom"></div><div class="bs-center-loader"><i></i><i></i><i></i></div></div>
   <div id="fx-root"></div>
 
@@ -546,7 +546,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
 
         <button class="nav-item active" data-view="discover" id="nav-discover" title="Home">
           <div class="nav-indicator">
-            <img id="nav-home-app-icon" class="nav-home-app-icon vengeance-logo-gif" src="../../assets/Vengeance.gif" alt="Home" draggable="false" />
+            <img id="nav-home-app-icon" class="nav-home-app-icon" src="../../assets/icon.png" alt="Home" draggable="false" />
           </div>
           <div class="sb-home-banner-content">
             <span class="sb-home-banner-title" data-i18n-fixed>Vengeance</span>
@@ -609,6 +609,16 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
           </div>
           <span class="nav-item-label" data-i18n>History</span>
         </button>
+ <button class="nav-item" data-view="stats" id="nav-stats" title="Recap">
+ <div class="nav-indicator">
+ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+ <line x1="18" y1="20" x2="18" y2="10"></line>
+ <line x1="12" y1="20" x2="12" y2="4"></line>
+ <line x1="6" y1="20" x2="6" y2="14"></line>
+ </svg>
+ </div>
+ <span class="nav-item-label" data-i18n>Recap</span>
+ </button>
 
         <button class="nav-item" data-view="queue" id="nav-queue" title="Queue">
           <div class="nav-indicator">
@@ -825,7 +835,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
           <div class="sp-home" id="sp-home"><div class="spotify-promo hidden" id="spotify-promo" hidden>
   <div class="vengeance-orbit-stage" aria-hidden="true">
     <div class="vengeance-orbit-path"></div>
-    <img class="vengeance-orbit-center" src="../../assets/vengeance.svg" width="56" height="56" alt="Vengeance" draggable="false">
+    <img class="vengeance-orbit-center" src="../../assets/icon.png" width="56" height="56" alt="Vengeance" draggable="false">
     <div class="vengeance-orbit-ring">
       <div class="vengeance-orbit-item" style="transform: rotate(0deg) translateY(-70px) rotate(0deg);">
         <img class="vengeance-orbit-logo" src="https://cdn.simpleicons.org/spotify/1ED760" width="32" height="32" loading="lazy" alt="Spotify" onerror="this.style.display='none'" style="transform: rotate(0deg) translateY(-70px) rotate(0deg);">
@@ -867,6 +877,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
           <div id="search-artist-card-container"></div>
           <div id="search-albums-container"></div>
           <div id="search-playlists-container"></div>
+ <div id="search-related-container" class="hidden"></div>
           <div class="tracks-list" id="search-tracks-list"></div>
         </div>
       </section>
@@ -910,7 +921,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
               </div>
             </div>
           </div>
-          <div class="sp-tracks-table-head"><span class="sp-th-num">#</span><span class="sp-th-title" data-i18n>Title</span><span class="sp-th-album" data-i18n>Album</span><span class="sp-th-plays" data-i18n>Plays</span><span class="sp-th-date" data-i18n>Date added</span><span class="sp-th-dur"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span></div>
+          <div class="sp-tracks-table-head"><span class="sp-th-num">#</span><span class="sp-th-title" data-i18n>Title</span><span class="sp-th-album" data-i18n>Album</span><span class="sp-th-plays" data-i18n>Plays</span><span class="sp-th-released" data-i18n>Released</span><span class="sp-th-date" data-i18n>Date added</span><span class="sp-th-dur"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span></div>
           <div class="tracks-list" id="favorites-tracks-list">
             <div class="empty-hint">No favorite tracks yet. Click the heart icon on any song to save it.</div>
           </div>
@@ -972,7 +983,85 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
         </div>
       </section>
 
-      <section class="content-view" id="view-queue">
+            <section class="content-view" id="view-stats">
+ <div class="recap-hero">
+ <div class="recap-hero-inner">
+ <div class="recap-hero-top">
+ <span class="recap-eyebrow">Listening recap</span>
+ <button type="button" class="recap-reset-link" id="btn-clear-stats">Reset</button>
+ </div>
+ <h2 class="recap-title">Your music, in numbers</h2>
+ <p class="recap-sub" id="recap-sub">Start playing something and this page fills up on its own.</p>
+ <div class="stats-tabs" role="tablist">
+ <button class="stats-tab active" data-range="week" role="tab">Week</button>
+ <button class="stats-tab" data-range="month" role="tab">Month</button>
+ <button class="stats-tab" data-range="year" role="tab">Year</button>
+ <button class="stats-tab" data-range="all" role="tab">All time</button>
+ </div>
+ </div>
+ </div>
+
+ <div class="recap-grid">
+ <div class="recap-card is-time">
+ <span class="recap-card-label">Listening time</span>
+ <span class="recap-card-value" id="stats-total-time">0 min</span>
+ <span class="recap-card-hint" id="stats-total-hint">this week</span>
+ </div>
+ <div class="recap-card is-plays">
+ <span class="recap-card-label">Tracks played</span>
+ <span class="recap-card-value" id="stats-total-plays">0</span>
+ <span class="recap-card-hint" id="stats-plays-hint">plays over 30 seconds</span>
+ </div>
+ <div class="recap-card is-artists">
+ <span class="recap-card-label">Artists</span>
+ <span class="recap-card-value" id="stats-total-artists">0</span>
+ <span class="recap-card-hint" id="stats-artists-hint">different artists</span>
+ </div>
+ <div class="recap-card is-streak">
+ <span class="recap-card-label">Listening streak</span>
+ <span class="recap-card-value" id="stats-streak">0</span>
+ <span class="recap-card-hint">days in a row</span>
+ </div>
+ </div>
+
+ <div class="recap-panel recap-chart-panel">
+ <div class="recap-panel-head">
+ <h3>Daily listening</h3>
+ <span id="stats-chart-hint"></span>
+ </div>
+ <div class="stats-chart" id="stats-chart"></div>
+ </div>
+
+ <div class="recap-columns">
+ <div class="recap-panel">
+ <div class="recap-panel-head"><h3>Top artists</h3><span id="stats-top-artists-hint"></span></div>
+ <div class="stats-list" id="stats-top-artists"></div>
+ </div>
+ <div class="recap-panel">
+ <div class="recap-panel-head"><h3>Top tracks</h3><span id="stats-top-tracks-hint"></span></div>
+ <div class="stats-list" id="stats-top-tracks"></div>
+ </div>
+ </div>
+
+ <div class="recap-empty" id="stats-empty" hidden>
+ <div class="recap-empty-icon">♪</div>
+ <h3>Nothing here yet</h3>
+ <p>Play a few tracks and your recap fills itself up. Every play counts once you pass 30 seconds.</p>
+ </div>
+
+ <div class="recap-confirm" id="stats-confirm" hidden>
+ <div class="recap-confirm-box">
+ <h4>Reset listening stats?</h4>
+ <p>This clears your recap. Tracks, playlists and liked songs stay untouched.</p>
+ <div class="recap-confirm-actions">
+ <button type="button" class="btn-outline-pill" id="stats-confirm-cancel">Cancel</button>
+ <button type="button" class="btn-pill-primary recap-danger" id="stats-confirm-ok">Reset stats</button>
+ </div>
+ </div>
+ </div>
+ </section>
+
+<section class="content-view" id="view-queue">
         <div class="view-header">
           <h2>Playback queue</h2>
           <button class="btn-outline-pill" id="btn-clear-queue">Clear queue</button>
@@ -1036,7 +1125,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
               </div>
             </div>
           </div>
-          <div class="sp-tracks-table-head"><span class="sp-th-num">#</span><span class="sp-th-title" data-i18n>Title</span><span class="sp-th-album" data-i18n>Album</span><span class="sp-th-plays" data-i18n>Plays</span><span class="sp-th-date" data-i18n>Date added</span><span class="sp-th-dur"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span></div>
+          <div class="sp-tracks-table-head"><span class="sp-th-num">#</span><span class="sp-th-title" data-i18n>Title</span><span class="sp-th-album" data-i18n>Album</span><span class="sp-th-plays" data-i18n>Plays</span><span class="sp-th-released" data-i18n>Released</span><span class="sp-th-date" data-i18n>Date added</span><span class="sp-th-dur"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span></div>
           <div class="tracks-list" id="playlist-tracks-list"></div>
           <div class="playlist-recs-section hidden" id="playlist-recs-section"><div class="playlist-recs-header"><div><h3 class="playlist-recs-title" data-i18n>Recommended</h3><span class="playlist-recs-sub" data-i18n>Based on what's in this playlist</span></div><button type="button" class="sp-quiet-icon-btn" id="btn-refresh-playlist-recs" title="Refresh"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg></button></div><div class="tracks-list" id="playlist-recs-list"></div></div>
         </div>
@@ -2908,7 +2997,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
               <div class="adv-collapsible-inner">
                 <div class="adv-items-list">
                   <div class="m3-group">
-                    <div class="setting-item hidden" id="setting-default-studio" style="display: none !important;"><div class="setting-item-top" style="align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;"><div style="display: flex; flex-direction: column; gap: 2px;"><span class="setting-name">Default Settings Studio</span><span class="setting-hint">Save your current visual, theme, layout & audio settings as the default for all new users, or preview as a new user</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"><button type="button" class="btn-pill-primary" id="btn-save-as-defaults" style="height: 32px; padding: 0 14px; font-size: 12.5px;">Save current as Defaults</button><button type="button" class="btn-outline-pill" id="btn-test-new-user" style="height: 32px; padding: 0 14px; font-size: 12.5px;">Preview as New User</button><button type="button" class="btn-outline-pill hidden" id="btn-restore-owner-profile" style="height: 32px; padding: 0 14px; font-size: 12.5px; color: var(--md-sys-color-primary);">Restore My Profile</button></div></div></div>
+                    <div class="setting-item hidden" id="setting-default-studio" style="display: none !important;"><div class="setting-item-top" style="align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;"><div style="display: flex; flex-direction: column; gap: 2px;"><span class="setting-name">Default Settings Studio</span><span class="setting-hint">Preview the default experience for a new user, or restore your profile afterwards</span></div><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"><button type="button" class="btn-outline-pill" id="btn-test-new-user" style="height: 32px; padding: 0 14px; font-size: 12.5px;">Preview as New User</button><button type="button" class="btn-outline-pill hidden" id="btn-restore-owner-profile" style="height: 32px; padding: 0 14px; font-size: 12.5px; color: var(--md-sys-color-primary);">Restore My Profile</button></div></div></div>
                     <div class="setting-item">
                       <div class="setting-item-top" style="align-items: center;">
                         <div style="display: flex; flex-direction: column; gap: 2px;">
@@ -3183,7 +3272,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
                   <div class="setting-item" id="setting-home-layout">
                     <div class="setting-item-top" style="align-items: center;">
                       <div style="display: flex; align-items: center; gap: 8px;">
-                        <img id="setting-home-app-icon" src="../../assets/02-editor.svg" width="18" height="18" style="border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
+                        <img id="setting-home-app-icon" src="../../assets/icon.png" width="18" height="18" style="border-radius: 4px; object-fit: contain; display: inline-block;" alt="">
                         <span class="setting-name">Vengeance Home</span>
                       </div>
                       <button type="button" class="effect-switch-btn" id="btn-toggle-vengeance-home"><span class="thumb"></span></button>
@@ -3272,7 +3361,10 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
                     <span id="about-version" style="font-size: calc(12px * var(--font-scale, 1)); color: var(--md-sys-color-outline);">Version 0.7.6</span>
                   </div>
                 </div>
-                <button class="btn-pill-primary" id="btn-check-updates" style="padding: 6px 14px; font-size: calc(12px * var(--font-scale, 1));">Check for updates</button>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                  <button class="btn-outline-pill" id="btn-update-log" type="button" title="Open updater log" style="padding: 6px 12px; font-size: calc(12px * var(--font-scale, 1));">Update log</button>
+                  <button class="btn-pill-primary" id="btn-check-updates" style="padding: 6px 14px; font-size: calc(12px * var(--font-scale, 1));">Check for updates</button>
+                </div>
               </div>
             </div>
 
@@ -3455,6 +3547,41 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
     </div>
 
     <div class="playbar-right">
+      <button class="btn-icon-pill" id="btn-playback-tools" title="Playback tools (speed & sleep timer)" aria-haspopup="dialog" aria-expanded="false" aria-controls="playback-tools-sheet">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><circle cx="4" cy="12" r="2"/><circle cx="12" cy="10" r="2"/><circle cx="20" cy="14" r="2"/></svg>
+        <span class="playback-tools-dot hidden" id="playback-tools-dot" aria-hidden="true"></span>
+      </button>
+      <div class="playback-tools-sheet hidden" id="playback-tools-sheet" role="dialog" aria-modal="false" aria-label="Playback tools">
+        <div class="qt-head">
+          <div><strong>Playback tools</strong><small>Speed and sleep timer</small></div>
+          <button type="button" class="qt-close" id="btn-qt-close" aria-label="Close playback tools">✕</button>
+        </div>
+        <section class="qt-section">
+          <div class="qt-section-head"><span>Speed</span><strong id="qt-speed-value">1×</strong></div>
+          <div class="qt-speed-presets" id="qt-speed-presets">
+            <button type="button" class="qt-chip" data-qt-speed="0.75">0.75×</button>
+            <button type="button" class="qt-chip active" data-qt-speed="1">1×</button>
+            <button type="button" class="qt-chip" data-qt-speed="1.25">1.25×</button>
+            <button type="button" class="qt-chip" data-qt-speed="1.5">1.5×</button>
+            <button type="button" class="qt-chip" data-qt-speed="2">2×</button>
+          </div>
+          <input type="range" class="pill-range qt-speed-slider" id="qt-speed-slider" min="0.5" max="2" step="0.05" value="1" aria-label="Playback speed">
+          <div class="qt-hints"><span>0.5×</span><span>Normal</span><span>2×</span></div>
+        </section>
+        <section class="qt-section">
+          <div class="qt-section-head"><span>Sleep timer</span><strong id="qt-sleep-value">Off</strong></div>
+          <div class="qt-sleep-grid" id="qt-sleep-grid">
+            <button type="button" class="qt-chip" data-qt-sleep="15">15 min</button>
+            <button type="button" class="qt-chip" data-qt-sleep="30">30 min</button>
+            <button type="button" class="qt-chip" data-qt-sleep="45">45 min</button>
+            <button type="button" class="qt-chip" data-qt-sleep="60">60 min</button>
+            <button type="button" class="qt-chip" data-qt-sleep="90">90 min</button>
+            <button type="button" class="qt-chip" data-qt-sleep="end">End of track</button>
+          </div>
+          <button type="button" class="qt-sleep-off" id="btn-qt-sleep-off">Turn off timer</button>
+          <p class="qt-footnote">Fades out over the last 4 seconds.</p>
+        </section>
+      </div>
       <div class="visualizer-container" id="visualizer-container" title="Visualizer">
         <canvas id="visualizer-canvas" width="60" height="24"></canvas>
       </div>
@@ -4461,6 +4588,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
         <div style="display: flex; justify-content: space-between; align-items: center;"><span>Lyrics</span><div style="display: flex; align-items: center; gap: 6px;"><span class="keycap">L</span></div></div>
         <div style="display: flex; justify-content: space-between; align-items: center;"><span>TV Karaoke</span><div style="display: flex; align-items: center; gap: 6px;"><span class="keycap">F</span></div></div>
         <div style="display: flex; justify-content: space-between; align-items: center;"><span>Mini player</span><div style="display: flex; align-items: center; gap: 6px;"><span class="keycap">P</span></div></div>
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span>Quick actions</span><div style="display: flex; align-items: center; gap: 4px;"><kbd style="font-family:inherit;font-size:11px;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);">Ctrl</kbd><kbd style="font-family:inherit;font-size:11px;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);">K</kbd></div></div>
         <div style="display: flex; justify-content: space-between; align-items: center;"><span>Search</span><div style="display: flex; align-items: center; gap: 6px;"><span class="keycap wide">Ctrl</span><span style="color: var(--md-sys-color-on-surface-variant);">+</span><span class="keycap">K</span></div></div>
         <div style="display: flex; justify-content: space-between; align-items: center;"><span>Close / Blur</span><div style="display: flex; align-items: center; gap: 6px;"><span class="keycap wide">Esc</span></div></div>
       </div>
@@ -4666,7 +4794,7 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
           <img id="update-banner-img" alt="Release banner" draggable="false" />
         </div>
       </div>
-      <div class="update-progress-wrap hidden" id="update-progress-wrap" style="display:none !important;">
+      <div class="update-progress-wrap hidden" id="update-progress-wrap">
         <div class="update-progress-bar"><div class="update-progress-fill" id="update-progress-fill"></div></div>
         <span class="update-progress-label" id="update-progress-label">0%</span>
       </div>
@@ -5031,6 +5159,9 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
   <script src="modules/utils.js"></script>
 <script src="modules/smart-shuffle.js"></script>
   <script src="modules/theme.js"></script>
+  <script src="modules/upgrades.js"></script>
+  <script src="modules/keyboard-seek.js"></script>
+  <script src="modules/app-icon.js"></script>
   <script src="modules/audio.js"></script>
   <script src="modules/visualizer.js"></script>
   <script src="modules/eq.js"></script>
@@ -5040,7 +5171,10 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
   <script src="modules/import.js"></script>
   <script src="modules/artist.js"></script>
   <script src="modules/ui.js"></script>
+  <script src="modules/upgrades-ui.js"></script>
+<script src="modules/stats.js"></script>
   <script src="modules/video-mode.js"></script>
+  <script src="modules/palette.js"></script>
   <script src="app.js"></script>
   <script src="vengeance.js"></script>
 </body>

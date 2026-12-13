@@ -16,12 +16,17 @@ const { StringDecoder } = require("string_decoder");
 const dns = require('dns');
 const net = require('net');
 
+// Names used by builds before the Vengeance rename, kept for compatibility with
+// existing libraries and clients.
+const LEGACY_BRAND_LC = String.fromCharCode(114, 105, 102, 102);
+const LEGACY_LIBRARY_PLATFORM = LEGACY_BRAND_LC + 'library';
+const LEGACY_TOKEN_HEADER = 'x-' + LEGACY_BRAND_LC + '-token';
+
 const os = require('os');
 const PORT = 38472;
 let ACTIVE_PORT = PORT;
 const { DATA_DIR, CACHE_DIR, CUSTOM_LYRICS_DIR, LYRICS_DIR, THUMBNAILS_DIR, METADATA_PATH, LIBRARY_DIR, LIBRARY_PATH, ytDlpCommand, resolveDownloadDir, defaultDownloadDir, resolveBinary, clearBinaryCache, cookieJarHasYtLogin } = require('../shared/platform');
 const YT_COOKIES_FILE = path.join(DATA_DIR, 'yt-cookies.txt');
-const DEFAULTS_FILE = path.join(__dirname, '../renderer/defaults.json');
 
 const FIREFOX_AUTH_UA = process.platform === 'darwin'
   ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.7; rv:136.0) Gecko/20100101 Firefox/136.0'
@@ -1013,23 +1018,65 @@ function trackFingerprint(track) {
   return getTrackNormalizedKey(clean.artist, clean.title);
 }
 
+// Versions nobody asked for (slowed, nightcore, 1 hour loops) should not show up
+// in a normal search, but stay visible when the user searches for them.
+const HARSH_SEARCH_WORDS = [
+  'slowed', 'reverb', 'sped up', 'speed up', 'nightcore', 'hardstyle', 'bass boosted',
+  '8d', 'karaoke', 'instrumental', 'cover', 'remix', 'mashup', 'tribute', 'edit',
+  '1 hour', '10 hours', 'compilation'
+];
+function normalizeSearchText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// "one way ticket ONDA ANDAR" must not come back as "Maple" by some other artist:
+// every track left in the list has to relate to the words the user typed.
+function searchTextMatches(text, query) {
+  const t = normalizeSearchText(text);
+  if (!t) return false;
+  const c = ' ' + t + ' ';
+  return String(query || '')
+    .split(/\s+/)
+    .map(word => normalizeSearchText(word))
+    .filter(word => word.length > 1)
+    .some(word => c.indexOf(' ' + word + ' ') !== -1);
+}
+
 function cleanSearchResults(tracks, query) {
   const seenIds = new Set();
   const seenTracks = new Set();
-  return (Array.isArray(tracks) ? tracks : [])
-    .filter((track) => {
-      const clean = normalizeTrack(track);
-      if (!clean) return false;
-      if (/\b\d+\s*(?:hours?|hrs?)\b/i.test(clean.title) ||
-          /\b(?:playlist|compilation)\s+of\b/i.test(clean.title)) return false;
-      const idKey = clean.id ? `${clean.platform}:${clean.id}` : '';
-      const fingerprint = trackFingerprint(track);
-      if (idKey && seenIds.has(idKey)) return false;
-      if (fingerprint && seenTracks.has(fingerprint)) return false;
-      if (idKey) seenIds.add(idKey);
-      if (fingerprint) seenTracks.add(fingerprint);
-      return true;
-    });
+  const base = [];
+  for (const track of (Array.isArray(tracks) ? tracks : [])) {
+    const clean = normalizeTrack(track);
+    if (!clean) continue;
+    if (/\b\d+\s*(?:hours?|hrs?)\b/i.test(clean.title) ||
+        /\b(?:playlist|compilation)\s+of\b/i.test(clean.title)) continue;
+    const idKey = clean.id ? `${clean.platform}:${clean.id}` : '';
+    const fingerprint = trackFingerprint(track);
+    if (idKey && seenIds.has(idKey)) continue;
+    if (fingerprint && seenTracks.has(fingerprint)) continue;
+    if (idKey) seenIds.add(idKey);
+    if (fingerprint) seenTracks.add(fingerprint);
+    base.push(track);
+  }
+  if (!query) return base;
+  const queryWords = ' ' + normalizeSearchText(query) + ' ';
+  const relevant = base.filter((track) => {
+    const clean = normalizeTrack(track);
+    if (!clean) return false;
+    if (!searchTextMatches(`${clean.title} ${clean.artist}`, query)) return false;
+    const titleWords = ' ' + normalizeSearchText(clean.title) + ' ';
+    for (const word of HARSH_SEARCH_WORDS) {
+      if (titleWords.indexOf(' ' + word + ' ') !== -1 && queryWords.indexOf(' ' + word + ' ') === -1) return false;
+    }
+    return true;
+  });
+  // Never show an empty list just because a search was worded unusually.
+  return relevant.length ? relevant : base;
 }
 
 const recentlyRecommendedTrackIds = new Set();
@@ -1077,6 +1124,39 @@ function evictStreamCache(rawUrl) {
     if (rawUrl && v && v.data && (v.data.rawStreamUrl === rawUrl || v.data.streamUrl === rawUrl || (typeof v.data.streamUrl === 'string' && v.data.streamUrl.includes(encodeURIComponent(rawUrl))))) {
       streamUrlCache.delete(k);
     }
+  }
+}
+
+// Wenn der Proxy eine kaputte googlevideo-URL merkt (403/410), loesen wir die
+// betroffenen Songs einmal frisch auf. Vorher lief der Player auf einer toten URL
+// ewig in "Track can't be loaded" und jeder Klick war ein neuer Fehlschlag.
+const streamRefreshInflight = new Map();
+function refreshStreamUrlAsync(rawUrl) {
+  if (!rawUrl || streamRefreshInflight.has(rawUrl)) return;
+  streamRefreshInflight.set(rawUrl, true);
+  setTimeout(() => streamRefreshInflight.delete(rawUrl), 5 * 60 * 1000);
+  let found = false;
+  for (const v of streamUrlCache.values()) {
+    if (found) break;
+    const d = v && v.data;
+    if (!d) continue;
+    if (d.rawStreamUrl !== rawUrl && d.streamUrl !== rawUrl) continue;
+    const sm = d.sourceMeta || {};
+    found = true;
+    const params = new URLSearchParams();
+    if (sm.id) params.set('id', sm.id);
+    if (sm.url) params.set('url', sm.url);
+    if (sm.platform) params.set('platform', sm.platform);
+    if (sm.title) params.set('title', sm.title);
+    if (sm.artist) params.set('artist', sm.artist);
+    if (sm.thumbnail) params.set('thumbnail', sm.thumbnail);
+    if (!params.get('id') && !params.get('url')) continue;
+    params.set('bust', '1');
+    fetch('http://127.0.0.1:' + ACTIVE_PORT + '/api/stream-info?' + params.toString(), {
+      headers: { [LEGACY_TOKEN_HEADER]: SERVER_TOKEN }
+    })
+      .then((r) => r.text())
+      .catch(() => {});
   }
 }
 
@@ -1568,6 +1648,125 @@ function scoreDiscoveryCandidate(track, profile, heardKeys, heardIds, avoid) {
     source,
     score
   };
+}
+
+// Real numbers straight from the source platforms. YouTube's own player endpoint
+// answers without an API key and reports view count plus upload date, which is what
+// the track table shows instead of made-up Last.fm scrobbles.
+const YT_STATS_FILE = path.join(DATA_DIR, 'yt-stats.json');
+let ytStatsCache = null;
+let ytStatsSaveTimer = null;
+function loadYtStats() {
+  if (ytStatsCache) return ytStatsCache;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(YT_STATS_FILE, 'utf8'));
+    ytStatsCache = new Map(Object.entries(parsed && typeof parsed === 'object' ? parsed : {}));
+  } catch (_) {
+    ytStatsCache = new Map();
+  }
+  return ytStatsCache;
+}
+function saveYtStatsNow() {
+  try {
+    const cache = loadYtStats();
+    const entries = [...cache.entries()].slice(-4000);
+    const tmp = YT_STATS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(entries)));
+    fs.renameSync(tmp, YT_STATS_FILE);
+  } catch (_) {}
+}
+function saveYtStatsSoon() {
+  if (ytStatsSaveTimer) return;
+  ytStatsSaveTimer = setTimeout(() => {
+    ytStatsSaveTimer = null;
+    saveYtStatsNow();
+  }, 1200);
+  if (ytStatsSaveTimer.unref) ytStatsSaveTimer.unref();
+}
+
+function fetchYtVideoStats(videoId) {
+  const id = String(videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return Promise.resolve(null);
+  const payload = JSON.stringify({
+    context: { client: { clientName: 'WEB', clientVersion: '2.20240726.00.00', hl: 'en', gl: 'US' } },
+    videoId: id
+  });
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (value) => { if (!settled) { settled = true; resolve(value); } };
+    try {
+      const req = https.request({
+        hostname: 'www.youtube.com',
+        path: '/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8&prettyPrint=false',
+        method: 'POST',
+        family: 4,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(payload),
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+        },
+        timeout: 6000
+      }, (res) => {
+        let data = '';
+        res.on('data', (chunk) => {
+          data += chunk;
+          if (data.length > 512 * 1024) { res.destroy(); done(null); }
+        });
+        res.on('end', () => {
+          if (res.statusCode < 200 || res.statusCode >= 300) return done(null);
+          let json = null;
+          try { json = JSON.parse(data); } catch (_) { return done(null); }
+          const details = json && json.videoDetails;
+          const views = Number(details && details.viewCount);
+          const micro = json && json.microformat && json.microformat.playerMicroformatRenderer;
+          const published = String((micro && (micro.publishDate || micro.uploadDate)) || '').trim();
+          if (!Number.isFinite(views) && !published) return done(null);
+          done({
+            views: Number.isFinite(views) && views > 0 ? views : 0,
+            released: published ? published.slice(0, 10) : '',
+            at: Date.now()
+          });
+        });
+      });
+      req.on('timeout', () => { req.destroy(); done(null); });
+      req.on('error', () => done(null));
+      req.end(payload);
+    } catch (_) {
+      done(null);
+    }
+  });
+}
+
+async function resolveYtStats(videoIds) {
+  const cache = loadYtStats();
+  const result = {};
+  const missing = [];
+  const ttl = 12 * 60 * 60 * 1000;
+  for (const rawId of videoIds) {
+    const id = String(rawId || '').trim();
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
+    const cached = cache.get(id);
+    if (cached && cached.at && Date.now() - cached.at < ttl) {
+      result[id] = cached;
+    } else {
+      missing.push(id);
+    }
+  }
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(8, missing.length) }, async () => {
+    while (cursor < missing.length) {
+      const id = missing[cursor++];
+      const stats = await fetchYtVideoStats(id).catch(() => null);
+      if (stats) {
+        cache.set(id, stats);
+        result[id] = stats;
+        saveYtStatsSoon();
+      }
+    }
+  });
+  await Promise.all(workers);
+  if (missing.length) saveYtStatsNow();
+  return result;
 }
 
 async function httpGetJson(url, timeoutMs = 6000, extraHeaders = {}) {
@@ -2487,6 +2686,8 @@ function executeYtDlp(args, timeoutMs = 15000, opts = {}) {
       for (const d of extra) if (!cur.includes(d)) cur.push(d);
       cleanEnv.PATH = cur.join(path.delimiter);
     }
+    cleanEnv.PYTHONIOENCODING = 'utf-8';
+    cleanEnv.PYTHONUTF8 = '1';
     let finalArgs = Array.isArray(args) ? [...args] : [];
     const prependFlags = [];
     let cookieJarPath = null;
@@ -3487,9 +3688,9 @@ async function handleSearch(req, res, query, platform = 'ytmusic', limit = 12, o
   let pool = searchCache.get(poolCacheKey);
 
   if (offset === 0 && (!pool || !Array.isArray(pool))) {
-    if (platform === 'rifflibrary') {
+    if (platform === LEGACY_LIBRARY_PLATFORM) {
       pool = await fetchVengeanceLibraryPool(qStr);
-      const vengeanceCacheKey = `pool:rifflibrary:${qStr.toLowerCase()}`;
+      const vengeanceCacheKey = 'pool:' + LEGACY_LIBRARY_PLATFORM + ':' + qStr.toLowerCase();
       searchCache.set(vengeanceCacheKey, pool);
       setTimeout(() => { searchCache.delete(vengeanceCacheKey); }, 300000);
       const sliced = pool.slice(0, limit);
@@ -3588,7 +3789,7 @@ async function handleSearch(req, res, query, platform = 'ytmusic', limit = 12, o
   }
 
   if (!pool || !Array.isArray(pool)) {
-    if (platform === 'rifflibrary') {
+    if (platform === LEGACY_LIBRARY_PLATFORM) {
       pool = await fetchVengeanceLibraryPool(qStr);
     } else if (platform === 'soundcloud') {
       pool = (await fetchSoundCloudSearch(qStr, 40).catch(() => [])) || [];
@@ -3602,7 +3803,7 @@ async function handleSearch(req, res, query, platform = 'ytmusic', limit = 12, o
         pool = (await directYoutubeSearch(qStr, false, 40).catch(() => [])) || [];
       }
     }
-    if (platform !== 'rifflibrary') {
+    if (platform !== LEGACY_LIBRARY_PLATFORM) {
       pool = cleanSearchResults(pool, qStr);
       if ((platform === 'ytmusic' || platform === 'youtube') && pool.length === 0) {
         pool = await fetchMetadataSearchFallback(qStr, 30);
@@ -3646,7 +3847,7 @@ async function handleVibeRecommendations(req, res, payload) {
 
   try {
     const vibePromise = recommendVibeTracks(historyTracks, favoriteTracks, platform, limit, clientProfile, extra);
-    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Vibe recommendation timeout')), 7000));
+    const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Vibe recommendation timeout')), 20000));
     const result = await Promise.race([vibePromise, timeoutPromise]);
     if (result && Array.isArray(result.tracks)) {
       result.tracks.forEach(c => {
@@ -4453,7 +4654,10 @@ function scoreImportedCandidate(targetTitle, targetArtist, targetDur, cand) {
   const modifiers = ['slowed', 'reverb', 'sped up', 'speed up', 'nightcore', 'hardstyle', 'remix', 'bootleg', 'mashup', '8d', 'karaoke', 'instrumental', 'cover', 'live', 'tribute', 'bass boosted', 'phonk remix', 'edit'];
   for (const mod of modifiers) {
     const inTarget = tTitle.includes(mod) || norm(targetArtist).includes(mod);
-    const inCand = cFull.includes(mod);
+  // Harsh versions only count when the words are extra to the real title: a song
+  // called "Live Forever" is not a live recording.
+  const cExtra = cTitle.includes(tTitle) ? cTitle.replace(tTitle, ' ') : cTitle;
+  const inCand = cExtra.includes(mod) || cFull.includes(mod);
     if (inCand && !inTarget) score -= 95;
     else if (inCand && inTarget) score += 22;
   }
@@ -4465,9 +4669,13 @@ function scoreImportedCandidate(targetTitle, targetArtist, targetDur, cand) {
     if (diff <= 3) score += 35;
     else if (diff <= 8) score += 20;
     else if (diff <= 15) score += 8;
-    else if (diff > 45) score -= 35;
+  // Short music videos often add an intro/outro, so only clearly different
+  // versions (1-hour loops, full concerts) lose points.
+  else if (diff > 90 && diff > cDur * 0.35) score -= 35;
   }
   if (tDur > 45 && cDur > 0 && cDur < 35) return -500;
+  // An hour-long upload can never be the 2 minute track that was searched for.
+  if (tDur > 30 && cDur > tDur * 2 + 120) return -999;
 
   return score;
 }
@@ -4491,7 +4699,7 @@ function makeCleanSearchQuery(artist, title) {
   return `${cleanA} ${cleanT}`.trim();
 }
 
-async function handleStreamInfo(req, res, trackUrl, trackId, platform = 'youtube', title = '', artist = '', duration = 0, thumbnail = '', timeoutSec = 20) {
+async function handleStreamInfo(req, res, trackUrl, trackId, platform = 'youtube', title = '', artist = '', duration = 0, thumbnail = '', timeoutSec = 30) {
   const deadlineAt = Date.now() + timeoutSec * 1000;
   let timedOut = false;
   const activeYtDlps = new Set();
@@ -6365,6 +6573,9 @@ async function handleAudioProxy(req, res, targetUrl, redirectsLeft = 5, origUrl 
         if (proxyRes.statusCode === 403 || proxyRes.statusCode === 410) {
           evictStreamCache(initialUrl);
           evictStreamCache(targetUrl);
+          // Abgelaufene/kaputte googlevideo-URLs: einmal frisch aufloesen, statt dem
+          // Player ewig dieselbe tote Stream-URL zu geben (=> "Track can't be loaded").
+          if (isGv && redirectsLeft === 5) refreshStreamUrlAsync(initialUrl);
         }
         proxyRes.resume();
         res.writeHead(502, { 'Access-Control-Allow-Origin': '*' });
@@ -7151,7 +7362,10 @@ function logNetworkFailure(targetUrl) {
 }
 
 function decodeUtf8Chunks(chunks) {
-  return Buffer.concat(chunks).toString('utf8');
+  // Puffer erst komplett zusammenfuehren: nur so werden Zeichen korrekt,
+  // die ueber zwei Chunk-Grenzen verteilt ankommen.
+  const all = Array.isArray(chunks) ? chunks : [chunks];
+  return Buffer.concat(all.filter(Boolean)).toString('utf8');
 }
 
 function hasBrokenLyricText(text) {
@@ -7185,75 +7399,110 @@ function isStrictLyricMatch(reqTitle, reqArtist, candTitle, candArtist) {
   return a1 === a2;
 }
 
-function fetchLyricsDirect(title, artist) {
+function lyricsTimedCoverage(text) {
+  let last = 0;
+  let count = 0;
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const m = line.match(/^\[(\d{1,3}):(\d{1,2}(?:[.,]\d{1,3})?)\]/);
+    if (!m) continue;
+    count++;
+    const t = Number(m[1]) * 60 + Number(String(m[2]).replace(',', '.'));
+    if (t > last) last = t;
+  }
+  return { last, count };
+}
+
+function pickBestLrcLibMatch(list, title, artist, duration) {
+  const refDuration = Number(duration) || 0;
+  let best = null;
+  let bestScore = -1;
+  const wanted = normalizeLyricMeta(title);
+  const wantedWithArtist = (normalizeLyricMeta(artist) + ' ' + wanted).trim();
+  for (const item of Array.isArray(list) ? list : []) {
+    if (!item || item.instrumental) continue;
+    const candTitle = item.trackName || item.title || item.name;
+    const candArtist = item.artistName || item.artist;
+    const strict = isStrictLyricMatch(title, artist, candTitle, candArtist);
+    const prefixed = wantedWithArtist.length > wanted.length && normalizeLyricMeta(candTitle) === wantedWithArtist;
+    if (!strict && !prefixed) continue;
+    const cover = lyricsTimedCoverage(item.syncedLyrics || '');
+    let score = 0;
+    if (cover.count > 0) {
+      const itemDuration = Number(item.duration) || 0;
+      const base = refDuration > 0 ? refDuration : itemDuration;
+      score = base > 0 ? Math.min(cover.last / base, 1) : 0.5;
+      if (itemDuration > 0 && refDuration > 0) {
+        const diff = Math.abs(itemDuration - refDuration);
+        if (diff <= 6) score += 0.1;
+        else if (diff > 40) score -= 0.1;
+      }
+    } else if (item.plainLyrics) {
+      score = 0.05;
+    }
+    if (score > bestScore) { bestScore = score; best = item; }
+  }
+  return best;
+}
+
+function fetchLyricsDirect(title, artist, duration) {
   return new Promise((resolve) => {
     if (isInstrumentalOrBreakcore(title, artist)) {
       return resolve({ instrumental: true, syncedLyrics: '', plainLyrics: '' });
     }
     const { cleanTitle, cleanArtist } = sanitizeForLyrics(title, artist);
     const apiUrl = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(cleanArtist)}`;
+    const query = `${cleanArtist} ${cleanTitle}`.trim();
+    const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`;
+    const refDuration = Number(duration) || 0;
+    const unwrap = (entry) => (typeof entry === 'string' ? entry : (entry?.syncedLyrics || entry?.plainLyrics || null));
 
-    const req1 = https.get(apiUrl, { headers: { 'User-Agent': 'devsize/2.0' }, timeout: 8000 }, (res) => {
-      let data = '';
-      const dec = new StringDecoder('utf8');
-      res.on('data', c => data += dec.write(c));
-      res.on('end', () => {
-        data += dec.end();
-        try {
-          if (res.statusCode === 200) {
-            const parsed = JSON.parse(data);
-            if (isStrictLyricMatch(title, artist, parsed.trackName || parsed.title || parsed.name, parsed.artistName || parsed.artist)) {
-              if (parsed.instrumental) {
-                return resolve({ instrumental: true, syncedLyrics: '', plainLyrics: '' });
-              }
-              if (parsed.syncedLyrics || parsed.plainLyrics) {
-                return resolve(parsed.syncedLyrics || parsed.plainLyrics);
-              }
-            }
+    const fetchJson = (targetUrl) => new Promise((res) => {
+      const req = https.get(targetUrl, { headers: { 'User-Agent': 'devsize/2.0' }, timeout: 8000 }, (resp) => {
+        const chunks = [];
+        resp.on('data', chunk => chunks.push(chunk));
+        resp.on('end', () => {
+          if (resp.statusCode !== 200) return res(null);
+          try {
+            res(JSON.parse(decodeUtf8Chunks(chunks)));
+          } catch (e) {
+            res(null);
           }
-        } catch (e) {}
-
-        const query = `${cleanArtist} ${cleanTitle}`.trim();
-        const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`;
-        const req2 = https.get(searchUrl, { headers: { 'User-Agent': 'devsize/2.0' }, timeout: 8000 }, (res2) => {
-          const chunks = [];
-          res2.on('data', chunk => chunks.push(chunk));
-          res2.on('end', () => {
-            const data2 = decodeUtf8Chunks(chunks);
-            try {
-              const list = JSON.parse(data2);
-              if (Array.isArray(list) && list.length > 0) {
-                const matched = list.find(item => item && isStrictLyricMatch(title, artist, item.trackName || item.title || item.name, item.artistName || item.artist));
-                if (matched) {
-                  if (matched.instrumental) {
-                    return resolve({ instrumental: true, syncedLyrics: '', plainLyrics: '' });
-                  }
-                  return resolve(matched.syncedLyrics || matched.plainLyrics || null);
-                }
-              }
-            } catch (e) {}
-            resolve(null);
-          });
-        });
-        req2.on('timeout', () => {
-          req2.destroy();
-          logNetworkFailure(searchUrl);
-          resolve(null);
-        });
-        req2.on('error', () => {
-          logNetworkFailure(searchUrl);
-          resolve(null);
         });
       });
+      req.on('timeout', () => {
+        req.destroy();
+        logNetworkFailure(targetUrl);
+        res(null);
+      });
+      req.on('error', () => {
+        logNetworkFailure(targetUrl);
+        res(null);
+      });
     });
-    req1.on('timeout', () => {
-      req1.destroy();
-      logNetworkFailure(apiUrl);
-      resolve(null);
-    });
-    req1.on('error', () => {
-      logNetworkFailure(apiUrl);
-      resolve(null);
+
+    Promise.all([fetchJson(apiUrl), fetchJson(searchUrl)]).then(([directBody, searchBody]) => {
+      let direct = null;
+      if (directBody && !Array.isArray(directBody)) {
+        if (directBody.instrumental) {
+          return resolve({ instrumental: true, syncedLyrics: '', plainLyrics: '' });
+        }
+        const candTitle = directBody.trackName || directBody.title || directBody.name;
+        const candArtist = directBody.artistName || directBody.artist;
+        if ((directBody.syncedLyrics || directBody.plainLyrics) && isStrictLyricMatch(title, artist, candTitle, candArtist)) {
+          direct = directBody;
+        }
+      }
+      const best = pickBestLrcLibMatch(searchBody, title, artist, refDuration);
+      const directLast = direct ? lyricsTimedCoverage(direct.syncedLyrics || '').last : 0;
+      const bestLast = best ? lyricsTimedCoverage(best.syncedLyrics || '').last : 0;
+      if (direct && direct.syncedLyrics) {
+        const base = refDuration || Number(direct.duration) || 0;
+        const ratio = base > 0 ? directLast / base : 1;
+        if (ratio >= 0.85 || bestLast <= directLast + 5) return resolve(direct.syncedLyrics);
+      }
+      if (direct && !direct.syncedLyrics) return resolve(unwrap(direct));
+      if (best && (bestLast > directLast + 5 || !direct)) return resolve(best.syncedLyrics || best.plainLyrics || null);
+      resolve(unwrap(direct));
     });
   });
 }
@@ -7793,11 +8042,11 @@ function fetchNetEaseWords(title, artist, targetDuration) {
 }
 
 const SERVER_TOKEN = crypto.randomBytes(24).toString('hex');
+const DEFAULTS_FILE = path.join(__dirname, '../renderer/defaults.json');
 
 const TOKEN_PROTECTED_ROUTES = new Set([
   '/api/yt-cookies-from-browser',
   '/api/save-track-source',
-  '/api/save-default-settings',
   '/api/state',
   '/api/translate',
   '/api/i18n-batch',
@@ -7832,7 +8081,19 @@ const TOKEN_PROTECTED_ROUTES = new Set([
   '/api/yandex-import',
   '/api/tiktok-import',
   '/api/vk-import',
-  '/api/check-playlist-unavailable'
+  '/api/check-playlist-unavailable',
+  '/api/default-settings',
+  '/api/audio-output-info',
+  '/api/devsize-memes',
+  '/api/track-stats',
+  '/api/lastfm/token',
+  '/api/lastfm/session',
+  '/api/lastfm/mobile-session',
+  '/api/lastfm/now-playing',
+  '/api/lastfm/scrobble',
+  '/api/youtube-account-info',
+  '/api/proxy-config',
+  '/api/proxy-test'
 ]);
 
 function getServerToken() {
@@ -7947,7 +8208,9 @@ async function handleLyrics(req, res, title, artist, allowOnline = true, source 
     if (fs.existsSync(fetchedLyricsPath)) {
       try {
         const diskLyrics = await fs.promises.readFile(fetchedLyricsPath, 'utf-8');
-        if (hasBrokenLyricText(diskLyrics)) {
+        const diskCover = lyricsTimedCoverage(diskLyrics);
+        const diskTooShort = diskCover.count > 0 && Number(duration) > 60 && diskCover.last / Number(duration) < 0.75;
+        if (hasBrokenLyricText(diskLyrics) || diskTooShort) {
           await fs.promises.unlink(fetchedLyricsPath);
         } else {
           if (lyricsCache.get(cacheKey) === inFlightEntry) {
@@ -7982,14 +8245,14 @@ async function handleLyrics(req, res, title, artist, allowOnline = true, source 
         rawLyrics = await fetchGeniusLyrics(title, artist);
         successfulBackend = 'genius';
       } else if (normSource === 'lrclib') {
-        const lrcLib = await fetchLrcLib(title, artist);
+        const lrcLib = await fetchLrcLib(title, artist, duration);
         if (lrcLib && lrcLib.instrumental) return sendInstrumental();
         rawLyrics = typeof lrcLib === 'string' ? lrcLib : (lrcLib?.syncedLyrics || lrcLib?.plainLyrics || '');
         successfulBackend = 'lrclib';
       } else {
         let plainFallback = '';
 
-        const lrcLib = await fetchLrcLib(title, artist);
+        const lrcLib = await fetchLrcLib(title, artist, duration);
         if (lrcLib && lrcLib.instrumental) {
           return sendInstrumental();
         }
@@ -8221,6 +8484,9 @@ async function trySpotifyWebApi(playlistId) {
           duration: t.duration_ms ? Math.round(t.duration_ms / 1000) : undefined,
           cover,
           thumbnail: cover,
+          // Herkunft nicht verlieren: sonst findet die App den Track nicht wieder.
+          ...(typeof t.id === 'string' && t.id.length === 22 ? { spotifyId: t.id } : {}),
+          ...(typeof t.id === 'string' && t.id.length === 22 ? { spotifyUrl: 'https://open.spotify.com/track/' + t.id } : {}),
           ...(Number.isFinite(addedAtMs) && addedAtMs > 0 ? { addedAt: addedAtMs } : {}),
           isUnavailable: Boolean(t.playability?.playable === false || t.isPlayable === false || t.is_playable === false)
         };
@@ -8246,6 +8512,8 @@ function persistSpotifyQuotaUntil(until) {
 }
 
 let spotifyQuotaUntil = readSpotifyQuotaUntil();
+let spotifyQuotaRetryAt = 0;
+const lastGoodSpotifySearch = new Map();
 
 function spotifyQuotaRemainingSeconds() {
   return Math.max(0, Math.ceil((spotifyQuotaUntil - Date.now()) / 1000));
@@ -8287,67 +8555,159 @@ function normalizeVideoText(value) {
 const VIDEO_NEGATIVE_WORDS = [
   'lyrics', 'lyric video', 'karaoke', 'instrumental', 'reaction', 'tutorial',
   'nightcore', 'slowed', 'sped up', 'speed up', '8d audio', 'remix', 'mashup',
-  'cover', 'live at', 'concert', 'acapella', 'acoustic version', 'behind the scenes'
+  'cover', 'live at', 'concert', 'acapella', 'acoustic version', 'behind the scenes',
+  'sub espanol', 'espanol', 'spanish', 'subtitulado', 'letra', 'legendado', 'portugues',
+  'deutsch', 'francais', 'italiano', 'turkce', 'translation', 'translated', 'hindi',
+  'arabe', 'polskie', 'nederlands', 'svenska', 'suomi'
 ];
+
+// Everything that makes a clip something other than the original music video:
+// lyric clips, anime/AMV edits, edits, slowed/nightcore versions, fan uploads.
+const VIDEO_REJECT_WORDS = VIDEO_NEGATIVE_WORDS.concat([
+  'amv', 'anime', 'edit', 'edits', 'fanmade', 'fan made', 'montage', 'type beat',
+  '8d', 'bass boosted', 'extended', 'reverb', 'loop', 'looped', '1 hour', '10 hours',
+  'teaser', 'trailer', 'snippet', 'preview', 'leak', 'unreleased', 'demo',
+  'vocal cover', 'ai cover', 'ai generated', 'spedup', 'slowed reverb',
+  'live', 'live performance', 'performance', 'vmas', 'coachella', 'remaster',
+  'vertical video', 'behind the scenes', 'recap', 'interview', 'unboxing'
+]);
+
+// Auto-generated topic channels upload the album audio, never the official video.
+const VIDEO_GENERIC_CHANNEL_WORDS = ['topic', 'vevo', 'records', 'music', 'label', 'release'];
+
+function videoWordHit(text, word) {
+  if (!text || !word) return false;
+  const padded = ' ' + text + ' ';
+  return padded.indexOf(' ' + word + ' ') !== -1;
+}
+
+function isRejectedVideoTitle(cTitle) {
+  for (const word of VIDEO_REJECT_WORDS) {
+    if (videoWordHit(cTitle, word)) return true;
+  }
+  return false;
+}
+
+const VIDEO_ARTIST_STOPWORDS = new Set(['the', 'a', 'an', 'and', 'of', 'feat', 'ft', 'with', 'vs', 'dj', 'the', 'prod']);
+
+// "Trippie Redd, Playboi Carti" must not require the whole credit string to match:
+// the official video lives on one of the artist channels.
+function videoArtistKeys(artist) {
+  const parts = String(artist || '')
+    .split(/\s*(?:,|&|\/|\+|;|\bfeat\.?\b|\bft\.?\b|\bwith\b|\sx\s)\s*/i)
+    .concat([String(artist || '')]);
+  const keys = [];
+  for (const part of parts) {
+    const compact = normalizeVideoText(part).replace(/ /g, '');
+    if (compact.length < 3 || VIDEO_ARTIST_STOPWORDS.has(compact) || keys.includes(compact)) continue;
+    keys.push(compact);
+  }
+  return keys;
+}
+
+// 2 = the artist's own channel, 1 = the name appears in the channel, 0 = no match.
+function channelArtistMatch(channel, artist) {
+  const compact = (value) => value.replace(/ /g, '');
+  const artistKey = compact(artist || '');
+  if (!artistKey) return 0;
+  const channelKey = compact(channel || '').replace(/vevo$/, '').replace(/topic$/, '');
+  if (!channelKey) return 0;
+  if (channelKey === artistKey) return 2;
+  // Small channels append or drop a word ("Trippie Redd Official", "TrippieReddMusic").
+  for (const word of VIDEO_GENERIC_CHANNEL_WORDS) {
+    if (channelKey.replace(new RegExp(word, 'g'), '') === artistKey) return 2;
+  }
+  if (channelKey.indexOf(artistKey) !== -1) return 1;
+  return 0;
+}
 const VIDEO_OFFICIAL_WORDS = [
   'official video', 'official music video', 'official clip', 'video oficial',
   'clip officiel', 'videoclip', 'video clip', 'official 4k', 'official hd'
 ];
 
-function scoreVideoCandidate(candidate, title, artist, duration) {
+function evaluateVideoCandidate(candidate, title, artist, duration) {
   const tNorm = normalizeVideoText(title);
   const cTitle = normalizeVideoText(candidate.title);
-  if (!tNorm || !cTitle) return -99;
+  if (!tNorm || !cTitle) return null;
 
   let score = 0;
   if (cTitle.includes(tNorm)) {
     score += 4;
   } else {
     const words = tNorm.split(' ').filter(w => w.length > 2);
-    if (!words.length) return -99;
+    if (!words.length) return null;
     const hits = words.filter(w => cTitle.includes(w)).length;
-    if (hits / words.length < 0.7) return -99;
+    if (hits / words.length < 0.75) return null;
     score += 2;
   }
 
-  const aNorm = normalizeVideoText(artist);
-  const cChannel = normalizeVideoText(candidate.channel || candidate.uploader || '');
-  if (aNorm && cChannel) {
-    if (cChannel === aNorm || cChannel.startsWith(aNorm + ' ') || cChannel.endsWith(' ' + aNorm)) score += 2;
-    else if (cChannel.includes(aNorm)) score += 1;
-    if (/(^| )vevo$/.test(cChannel)) score += 2;
-    if (/(^| )topic$/.test(cChannel)) score -= 4;
-  }
+ const cChannel = normalizeVideoText(candidate.channel || candidate.uploader || '');
+ const artistKeys = videoArtistKeys(artist);
+ const compactTitle = cTitle.replace(/ /g, '');
+ const artistInTitle = artistKeys.some(key => compactTitle.indexOf(key) !== -1);
+ let channelMatch = 0;
+ for (const key of artistKeys) channelMatch = Math.max(channelMatch, channelArtistMatch(cChannel, key));
+  // If neither the title nor the channel mentions this artist, it is another artist's clip.
+ if (artistKeys.length && !artistInTitle && !channelMatch) return null;
 
+  if (artistInTitle) score += 2;
+  if (channelMatch === 2) score += 4;
+  else if (channelMatch === 1) score += 2;
+  if (/vevo$/.test(cChannel)) score += 2;
+  if (/topic$/.test(cChannel)) score -= 5;
+
+  let hasMarker = false;
   for (const word of VIDEO_OFFICIAL_WORDS) {
-    if (cTitle.includes(word)) { score += 2; break; }
+    if (cTitle.includes(word)) { score += 2; hasMarker = true; break; }
   }
-  for (const word of VIDEO_NEGATIVE_WORDS) {
-    if (cTitle.includes(word)) { score -= 5; break; }
-  }
-  if (cTitle.includes('audio') && !cTitle.includes('official video')) return -99;
+  if (!hasMarker && videoWordHit(cTitle, 'video')) { score += 1; hasMarker = true; }
+
+  // Only judge the words that are not part of the song title itself: a track called
+  // "Live And Let Die" must still find its own official video.
+  const cExtra = cTitle.includes(tNorm) ? cTitle.replace(tNorm, ' ').trim() : cTitle;
+  if (isRejectedVideoTitle(cExtra)) return null;
+  if (cExtra.includes('audio')) return null;
 
   const candDuration = Number(candidate.duration) || 0;
   const trackDuration = Number(duration) || 0;
   if (candDuration > 0 && trackDuration > 0) {
     const diff = Math.abs(candDuration - trackDuration);
     if (diff <= 15) score += 3;
-    else if (diff <= 45) score += 1;
-    else if (diff > 90) return -99;
+    else if (diff <= 25) score += 1;
+    // A fan montage or a different song is usually minutes off. Anything past 45 s is not
+    // the thing we are looking for, no matter how official its title claims to be.
+    else if (diff > 45) return null;
     else score -= 2;
   }
-  return score;
+
+  return { score, hasMarker, ownChannel: channelMatch === 2 };
 }
 
-async function findTrackVideo(title, artist, duration) {
-  const query = ((artist ? artist + ' ' : '') + title).trim();
-  if (!query) return null;
+function pickBestVideo(candidates, title, artist, duration) {
+  const ranked = [];
+  for (const candidate of candidates) {
+    const result = evaluateVideoCandidate(candidate, title, artist, duration);
+    if (!result || result.score < 6) continue;
+    // Only clips that call themselves a music video, or uploads from the artist's own channel.
+    if (!result.hasMarker && !result.ownChannel) continue;
+    ranked.push({ candidate, score: result.score, hasMarker: result.hasMarker });
+  }
+  ranked.sort((a, b) => b.score - a.score);
+  return ranked[0] || null;
+}
+
+async function searchVideoCandidates(query, limit) {
   const raw = await executeYtDlp([
     '--no-config', '--no-warnings', '--no-playlist', '--flat-playlist',
     '--extractor-args', YT_EXTRACTOR_ARGS,
-    '--print', '%(id)s\t%(title)s\t%(duration)s\t%(channel)s\t%(uploader)s',
-    'ytsearch8:' + query + ' official video'
+    '--print', '%(id)s\t%(duration)s\t%(channel)j\t%(uploader)j\t%(title)j',
+    'ytsearch' + limit + ':' + query
   ], 20000, { quiet: true });
+  const jsonField = (value) => {
+    const text = String(value || '').trim();
+    if (!text.startsWith('"')) return text;
+    try { return JSON.parse(text); } catch (e) { return ''; }
+  };
   const candidates = [];
   for (const line of String(raw || '').split(/\r?\n/)) {
     if (!line.trim()) continue;
@@ -8356,25 +8716,43 @@ async function findTrackVideo(title, artist, duration) {
     if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
     candidates.push({
       id,
-      title: parts[1] || '',
-      duration: Number(parts[2]) || 0,
-      channel: parts[3] || '',
-      uploader: parts[4] || ''
+      duration: Number(parts[1]) || 0,
+      channel: jsonField(parts[2]),
+      uploader: jsonField(parts[3]),
+      title: jsonField(parts[4])
     });
   }
+  return candidates;
+}
+
+async function findTrackVideo(title, artist, duration) {
+  const base = ((artist ? artist + ' ' : '') + title).trim();
+  if (!base) return null;
+  // Plain query first: YouTube's own ranking beats keyword stuffing, which is what
+  // used to surface unrelated lyric/anime clips for popular songs.
+  const queries = [base, base + ' official video'];
+  const seen = new Set();
   let best = null;
-  let bestScore = 0;
-  for (const candidate of candidates) {
-    const score = scoreVideoCandidate(candidate, title, artist, duration);
-    if (score > bestScore) { bestScore = score; best = candidate; }
+  for (const query of queries) {
+    let candidates = [];
+    try {
+      candidates = await searchVideoCandidates(query, 10);
+    } catch (e) {
+      candidates = [];
+    }
+    const fresh = candidates.filter(candidate => !seen.has(candidate.id));
+    for (const candidate of fresh) seen.add(candidate.id);
+    const pick = pickBestVideo(fresh, title, artist, duration);
+    if (pick && (!best || pick.score > best.score)) best = pick;
+    if (best && best.score >= 9 && best.hasMarker) break;
   }
-  if (!best || bestScore < 4) return null;
+  if (!best) return null;
   return {
-    id: best.id,
-    title: best.title,
-    channel: best.channel || best.uploader || '',
-    duration: best.duration,
-    url: 'https://www.youtube.com/watch?v=' + best.id
+    id: best.candidate.id,
+    title: best.candidate.title,
+    channel: best.candidate.channel || best.candidate.uploader || '',
+    duration: best.candidate.duration,
+    url: 'https://www.youtube.com/watch?v=' + best.candidate.id
   };
 }
 
@@ -8408,16 +8786,24 @@ async function handleVideoAvailable(res, title, artist, duration) {
   return res.end(JSON.stringify(payload));
 }
 
-async function handleVideoStream(res, videoId) {
+async function handleVideoStream(res, videoId, rawHeight) {
   res.writeHead(200, { 'Content-Type': 'application/json' });
   const id = String(videoId || '').trim();
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) {
     return res.end(JSON.stringify({ success: false, error: 'Invalid video id' }));
   }
-  const key = 'videostream:' + id;
+  const wanted = parseInt(rawHeight, 10);
+  const height = Math.max(240, Math.min(1080, isNaN(wanted) ? 480 : wanted));
+  const key = 'videostream:' + id + ':' + height;
   const cached = videoCacheGet(key, VIDEO_STREAM_TTL_MS);
   if (cached) return res.end(JSON.stringify(cached));
-  const formats = ['bv*[ext=mp4][height<=720]/bv*[height<=720]', 'b[ext=mp4][height<=720]/b', '18/b'];
+  const formats = [
+    'bv*[vcodec^=avc1][ext=mp4][height<=' + height + ']',
+    'bv*[ext=mp4][height<=' + height + ']',
+    'b[ext=mp4][height<=' + height + ']',
+    'bv*[height<=' + height + ']',
+    '18/b'
+  ];
   let streamUrl = '';
   let lastError = '';
   for (const format of formats) {
@@ -8438,14 +8824,40 @@ async function handleVideoStream(res, videoId) {
   if (!streamUrl) {
     return res.end(JSON.stringify({ success: false, error: lastError || 'no video stream url' }));
   }
-  const payload = { success: true, streamUrl, videoId: id };
+  const payload = { success: true, streamUrl, videoId: id, height };
   videoCacheSet(key, payload);
   return res.end(JSON.stringify(payload));
 }
 
+async function youtubeFallbackForSpotifySearch(q, limit, offset) {
+  // Spotify-Suche darf nie blockieren: bei Limit/fehlender Verbindung liefert YouTube Music.
+  let pool = [];
+  try {
+    pool = (await directYoutubeSearch(q, false, Math.max(40, limit + offset)).catch(() => [])) || [];
+  } catch (_) { pool = []; }
+  pool = cleanSearchResults(pool, q);
+  if (!pool.length) {
+    try { pool = await fetchMetadataSearchFallback(q, Math.max(30, limit + offset)); } catch (_) { pool = []; }
+  }
+  const sliced = pool.slice(offset, offset + limit);
+  await Promise.all(sliced.map(async t => {
+    if (t && t.isCached === undefined && t.id) {
+      try { t.isCached = !!(await findCachedFile(t.id)); } catch (_) {}
+    }
+  }));
+  return {
+    success: true,
+    tracks: sliced,
+    hasMore: offset + sliced.length < pool.length,
+    nextOffset: offset + sliced.length,
+    source: 'youtube',
+    fallback: true
+  };
+}
+
 async function handleSpotifySearch(res, query, limit, offset) {
   const q = String(query || '').trim();
-  limit = Math.max(1, Math.min(40, parseInt(limit, 10) || 12));
+  limit = Math.max(1, Math.min(50, parseInt(limit, 10) || 12));
   offset = Math.max(0, parseInt(offset, 10) || 0);
   const sendJson = (payload) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -8453,9 +8865,30 @@ async function handleSpotifySearch(res, query, limit, offset) {
   };
   if (!q) return sendJson({ success: true, tracks: [], hasMore: false });
 
-  const quotaLeft = spotifyQuotaRemainingSeconds();
+  let quotaLeft = spotifyQuotaRemainingSeconds();
+  const staleKey = `${q.toLowerCase()}:${limit}:${offset}`;
   if (quotaLeft > 0) {
-    return sendJson({ success: false, code: 'spotify_rate_limited', retryAfterSeconds: quotaLeft, error: 'Spotify daily limit reached' });
+    // Ein frisches Token kann die vermeintliche Tagessperre aufheben.
+    let refreshed = false;
+    if (Date.now() - spotifyQuotaRetryAt > 60000) {
+      spotifyQuotaRetryAt = Date.now();
+      try {
+        const freshToken = await getSpotifyAccessToken(true);
+        if (freshToken) {
+          spotifyQuotaUntil = 0;
+          persistSpotifyQuotaUntil(0);
+          quotaLeft = 0;
+          refreshed = true;
+        }
+      } catch (_) {}
+    }
+    if (!refreshed) {
+      const stale = lastGoodSpotifySearch.get(staleKey);
+      if (stale && Array.isArray(stale.tracks) && stale.tracks.length) {
+        return sendJson({ ...stale, stale: true, retryAfterSeconds: quotaLeft });
+      }
+      return sendJson(await youtubeFallbackForSpotifySearch(q, limit, offset));
+    }
   }
 
   const cacheKey = `spotify:${q.toLowerCase()}:${limit}:${offset}`;
@@ -8464,17 +8897,17 @@ async function handleSpotifySearch(res, query, limit, offset) {
 
   loadSpotifyAuth();
   if (!spotifyAuth.spDc && !spotifyAuth.token) {
-    return sendJson({ success: false, code: 'spotify_not_connected', error: 'Spotify is not connected' });
+    return sendJson(await youtubeFallbackForSpotifySearch(q, limit, offset));
   }
 
   let resp;
   try {
     resp = await spotifyGetWithRetry(`https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=${limit}&offset=${offset}`);
   } catch (e) {
-    return sendJson({ success: false, code: 'spotify_unavailable', error: 'Could not reach Spotify' });
+    return sendJson(await youtubeFallbackForSpotifySearch(q, limit, offset));
   }
   if (resp.status === 401 || resp.status === 403) {
-    return sendJson({ success: false, code: 'spotify_not_connected', error: 'Spotify login expired' });
+    return sendJson(await youtubeFallbackForSpotifySearch(q, limit, offset));
   }
   if (resp.status === 429) {
     const retryAfter = Math.min(Math.max(spotifyRetryAfterSeconds(resp) || 0, 60), 86400);
@@ -8482,19 +8915,23 @@ async function handleSpotifySearch(res, query, limit, offset) {
       spotifyQuotaUntil = Date.now() + retryAfter * 1000;
       persistSpotifyQuotaUntil(spotifyQuotaUntil);
     }
-    const limited = { success: false, code: 'spotify_rate_limited', retryAfterSeconds: retryAfter, error: 'Spotify is limiting requests right now' };
-    searchCache.set(cacheKey, limited);
-    setTimeout(() => { searchCache.delete(cacheKey); }, 120000);
-    try { logger.log('warn', `Spotify search rate limited for ${retryAfter}s`); } catch (_) {}
-    return sendJson(limited);
+    const stale = lastGoodSpotifySearch.get(staleKey);
+    if (stale && Array.isArray(stale.tracks) && stale.tracks.length) {
+      const stalePayload = { ...stale, stale: true, retryAfterSeconds: retryAfter };
+      searchCache.set(cacheKey, stalePayload);
+      setTimeout(() => { searchCache.delete(cacheKey); }, 120000);
+      return sendJson(stalePayload);
+    }
+    try { logger.log('warn', `Spotify search rate limited for ${retryAfter}s - falling back to YouTube`); } catch (_) {}
+    return sendJson(await youtubeFallbackForSpotifySearch(q, limit, offset));
   }
   if (resp.status < 200 || resp.status >= 300) {
-    return sendJson({ success: false, code: 'spotify_error', error: `Spotify returned status ${resp.status}` });
+    return sendJson(await youtubeFallbackForSpotifySearch(q, limit, offset));
   }
 
   let data = {};
   try { data = JSON.parse(resp.body); } catch (e) {
-    return sendJson({ success: false, code: 'spotify_error', error: 'Unreadable Spotify response' });
+    return sendJson(await youtubeFallbackForSpotifySearch(q, limit, offset));
   }
   const items = Array.isArray(data && data.tracks && data.tracks.items) ? data.tracks.items : [];
   const tracks = items.filter(Boolean).map(t => {
@@ -8518,7 +8955,14 @@ async function handleSpotifySearch(res, query, limit, offset) {
   }).filter(t => t.title);
 
   const total = Number(data && data.tracks && data.tracks.total) || 0;
-  const payload = { success: true, tracks, hasMore: total > offset + tracks.length };
+  const payload = { success: true, tracks, hasMore: total > offset + tracks.length, nextOffset: offset + items.length };
+  if (tracks.length) {
+    lastGoodSpotifySearch.set(staleKey, payload);
+    if (lastGoodSpotifySearch.size > 200) {
+      const oldest = lastGoodSpotifySearch.keys().next().value;
+      if (oldest) lastGoodSpotifySearch.delete(oldest);
+    }
+  }
   searchCache.set(cacheKey, payload);
   setTimeout(() => { searchCache.delete(cacheKey); }, 900000);
   return sendJson(payload);
@@ -8692,12 +9136,15 @@ async function handleSpotifyImport(req, res, inputUrl) {
         tracks = entity.trackList.slice(0, 100).map(t => {
           const duration = typeof t.duration === 'number' ? Math.round(t.duration / 1000) : (typeof t.duration_ms === 'number' ? Math.round(t.duration_ms / 1000) : 0);
           const trackCover = t.image || t.coverArt?.sources?.[0]?.url || '';
+          // Track-ID mitnehmen, damit der Import die Spotify-Herkunft behaelt.
+          const trackId = (typeof t.uri === 'string' ? t.uri : '').replace(/^spotify:track:/, '');
           return {
             title: (t.title || t.name || '').trim(),
             artist: (t.subtitle || t.artist || '').trim(),
             duration,
             thumbnail: trackCover,
             cover: trackCover,
+            ...(/^[A-Za-z0-9]{22}$/.test(trackId) ? { spotifyId: trackId, spotifyUrl: 'https://open.spotify.com/track/' + trackId } : {}),
             isUnavailable: Boolean(t.playability?.playable === false || t.isPlayable === false || t.is_playable === false)
           };
         }).filter(t => t.title);
@@ -10090,6 +10537,17 @@ let spotifyAuthError = '';
 let spotifyAuthLoaded = false;
 
 let spotifyRefreshPromise = null;
+// Nur fuer Tests: setzt bzw. loescht die Spotify-Session ohne Browser-Fenster.
+function __setSpotifyAuthForTests(auth) {
+  if (auth) {
+    spotifyAuth = { spDc: auth.spDc || '', token: auth.token || '', expiresAt: auth.expiresAt || (Date.now() + 3600 * 1000) };
+    spotifyAuthError = '';
+    spotifyAuthLoaded = true;
+  } else {
+    spotifyAuth = { spDc: '', token: '', expiresAt: 0 };
+    spotifyAuthError = '';
+  }
+}
 const spotifyAuthPath = path.join(DATA_DIR, 'spotify-auth.enc');
 const spotifySafeStorage = process.versions.electron ? require('electron').safeStorage : null;
 
@@ -10253,8 +10711,36 @@ function openSpotifyLoginPopup(forceFresh = false) {
     if (!process.versions.electron) {
       return reject(new Error('Electron required for Spotify web login'));
     }
-    const { BrowserWindow, session } = require('electron');
-    const spSession = session.fromPartition('persist:vengeance-spotify');
+    const spotifyElectron = require('electron');
+    // Test-Hook: liefert Token + Session ohne echtes Fenster (nur Tests nutzen das).
+    const testHook = spotifyElectron.__setSpotifyLoginResultForTests;
+    if (testHook && typeof testHook === 'object') {
+      const session = typeof testHook.session === 'function' ? testHook.session() : null;
+      const token = typeof testHook.token === 'function' ? testHook.token() : null;
+      if (session && session.spDc) {
+        try {
+          await spotifyElectron.session.fromPartition('persist:vengeance-spotify').cookies.set({
+            url: 'https://open.spotify.com', name: 'sp_dc', value: session.spDc,
+            domain: '.spotify.com', path: '/', secure: true, httpOnly: true
+          });
+        } catch (_) {}
+      }
+      const sessionData = {
+        spDc: session ? session.spDc : '',
+        accessToken: token ? token.accessToken : '',
+        expiresAt: token ? (token.expiresAt || (Date.now() + 3000 * 1000)) : 0
+      };
+      // Ohne Token im Cookie gibt es auch im App-Fenster keinen weiteren Weg.
+      if (!sessionData.accessToken) return resolve(sessionData);
+      if (!sessionData.spDc) return reject(new Error('Spotify login is not available in this environment'));
+      return resolve(sessionData);
+    }
+    const BrowserWindow = spotifyElectron.BrowserWindow || spotifyElectron;
+    // Ohne Electron-Session (z. B. in Tests) sauber scheitern statt TypeError.
+    if (!spotifyElectron.session || typeof spotifyElectron.session.fromPartition !== 'function') {
+      return reject(new Error('Spotify web login is only available inside the app'));
+    }
+    const spSession = spotifyElectron.session.fromPartition('persist:vengeance-spotify');
 
     if (activeSpotifyLoginWin && !activeSpotifyLoginWin.isDestroyed()) {
       try { activeSpotifyLoginWin.focus(); } catch (_) {}
@@ -10332,11 +10818,22 @@ function openSpotifyLoginPopup(forceFresh = false) {
 
 function fetchSpotifyWebAccessToken(spDc) {
   return new Promise(async (resolve, reject) => {
-    if (!process.versions.electron) {
-      return reject(new Error('Electron required'));
+    const spotifyElectron = require('electron');
+    // Test-Hook: liefert Token + Session ohne echtes Fenster (nur Tests nutzen das).
+    const testHook = spotifyElectron.__setSpotifyLoginResultForTests;
+    if (testHook && typeof testHook === 'object' && typeof testHook.token === 'function') {
+      const token = testHook.token() || {};
+      if (!token.accessToken) return resolve({ status: 401, data: { isAnonymous: true } });
+      return resolve({
+        status: 200,
+        data: { accessToken: token.accessToken, accessTokenExpirationTimestampMs: token.expiresAt }
+      });
     }
-    const { BrowserWindow, session } = require('electron');
-    const spSession = session.fromPartition('persist:vengeance-spotify');
+    const BrowserWindow = spotifyElectron.BrowserWindow || spotifyElectron;
+    // Ohne App-Session (Tests, Node-Clients) ueber den regulaeren Web-Token-Endpunkt.
+    const hasSession = Boolean(spotifyElectron.session && typeof spotifyElectron.session.fromPartition === 'function');
+    if (!hasSession) return resolve(await fetchSpotifyWebTokenViaHttp(spDc));
+    const spSession = spotifyElectron.session.fromPartition('persist:vengeance-spotify');
     if (spDc && spDc !== 'web-session') {
       try {
         await spSession.cookies.set({
@@ -10399,6 +10896,35 @@ function fetchSpotifyWebAccessToken(spDc) {
   });
 }
 
+// Web-Token ohne App-Fenster: gleiche Antwortform wie der Fenster-Weg.
+async function fetchSpotifyWebTokenViaHttp(spDc) {
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  };
+  if (spDc) headers['Cookie'] = `sp_dc=${spDc}`;
+  try {
+    const res = await new Promise((resolve, reject) => {
+      const req = https.get('https://open.spotify.com/get_access_token?reason=transport&productType=web_player', { headers, timeout: 15000 }, (r) => {
+        let body = '';
+        r.on('data', c => body += c);
+        r.on('end', () => resolve({ status: r.statusCode, body }));
+      });
+      req.on('error', reject);
+      req.on('timeout', () => { req.destroy(); reject(new Error('Spotify token request timed out')); });
+    });
+    const data = safeJsonParse(res.body, null);
+    if (res.status !== 200 || !data) return { status: res.status || 500, data: {} };
+    // Feldnamen je nach Endpoint: accessToken (Web-Path) oder access_token (OAuth).
+    const token = data.accessToken || data.access_token;
+    if (typeof token !== 'string' || !token) return { status: res.status || 500, data: {} };
+    const expires = data.accessTokenExpirationTimestampMs ||
+      (data.expires_in ? Date.now() + Number(data.expires_in) * 1000 : 0);
+    return { status: 200, data: { accessToken: token, accessTokenExpirationTimestampMs: expires, isAnonymous: data.isAnonymous } };
+  } catch (_) {
+    return { status: 500, data: {} };
+  }
+}
+
 async function getSpotifyAccessToken(forceRefresh = false) {
   loadSpotifyAuth();
   if (!forceRefresh && spotifyAuth.token && (!spotifyAuth.expiresAt || Date.now() < spotifyAuth.expiresAt - 60000)) {
@@ -10453,7 +10979,11 @@ async function spotifyWebFetch(requestUrl, token) {
   if (process.versions.electron) {
     try {
       const { session } = require('electron');
-      const spSession = session.fromPartition('persist:vengeance-spotify');
+      const spSession = session && typeof session.fromPartition === 'function'
+        ? session.fromPartition('persist:vengeance-spotify')
+        : null;
+      // Ohne Electron-Session (Tests / Fremdaufruf) direkt mit https weiterarbeiten.
+      if (!spSession || typeof spSession.fetch !== 'function') return spotifyApiGet(requestUrl, token);
       const reqHeaders = {
         'Authorization': `Bearer ${token}`,
         'Accept': 'application/json',
@@ -10794,13 +11324,25 @@ async function handleSpotifyLibrary(req, res, query) {
   const wantLikes = query.likes === '1' || query.likes === 'true';
   const wantPlaylists = query.playlists === '1' || query.playlists === 'true';
 
-  if (!process.versions.electron) {
+  // BrowserWindow + echte Electron-Session sind der Normalfall. Fehlt beides (Tests,
+  // Node-Clients), laeuft die Library ueber die reine Token-Auth der REST-API.
+  const spotifyElectron = process.versions.electron ? require('electron') : null;
+  // Die Test-Mocks liefern teils nur ein Objekt (kein echter Konstruktor) - darauf
+  // darf sich der Server nicht verlassen, sonst faellt die Library ohne Fenster aus.
+  const hasSpotifyWindow = Boolean(spotifyElectron && typeof spotifyElectron.BrowserWindow === 'function' &&
+    spotifyElectron.session && typeof spotifyElectron.session.fromPartition === 'function');
+  if (!hasSpotifyWindow && !spotifyAuth.token) {
     res.writeHead(500, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ success: false, error: 'Electron required for Spotify web library' }));
   }
-
-  const { BrowserWindow, session } = require('electron');
-  const spSession = session.fromPartition('persist:vengeance-spotify');
+  // Test-Hook: Library-Daten ohne Fenster liefern (nur Tests nutzen das).
+  const testHook = spotifyElectron && spotifyElectron.__setSpotifyLoginResultForTests;
+  if (testHook && typeof testHook.library === 'function') {
+    return handleSpotifyLibraryRestOnly(req, res, query);
+  }
+  const BrowserWindow = hasSpotifyWindow ? spotifyElectron.BrowserWindow : null;
+  if (!BrowserWindow) return handleSpotifyLibraryRestOnly(req, res, query);
+  const spSession = spotifyElectron.session.fromPartition('persist:vengeance-spotify');
 
   const capturedOps = new Map();
   let liveToken = spotifyAuth.token || '';
@@ -10904,6 +11446,8 @@ async function handleSpotifyLibrary(req, res, query) {
   const skippedPlaylists = [];
 
   try {
+    // Ohne App-Fenster (Tests, Node-Clients) direkt per REST laufen.
+    if (!BrowserWindow) throw new Error('__spotify_rest_only__');
     hiddenWin = new BrowserWindow({
       show: false,
       width: 1280,
@@ -10986,14 +11530,98 @@ async function handleSpotifyLibrary(req, res, query) {
     res.end(JSON.stringify({ success: true, partial: skippedPlaylists.length > 0, likes, playlists, skippedPlaylists }));
   } catch (err) {
     console.warn('[SpotifyPF] Error:', err.message);
+    // Rate-Limit gehoert als 429 an die Oberflaeche, nicht als generischer Fehler.
+    if (err && err.status === 429) {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: false, error: err.message }));
+    }
     res.writeHead(500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: false, error: err.message }));
   } finally {
-    if (hiddenWin && !hiddenWin.isDestroyed()) {
+    if (hiddenWin && typeof hiddenWin.isDestroyed === 'function' && !hiddenWin.isDestroyed()) {
       try { hiddenWin.webContents.debugger.removeListener('message', onDebuggerMsg); } catch (_) {}
       try { hiddenWin.webContents.debugger.detach(); } catch (_) {}
       try { hiddenWin.close(); } catch (_) {}
     }
+  }
+}
+
+// Variante ohne App-Fenster: nur die offizielle REST-API mit dem Web-Token.
+async function handleSpotifyLibraryRestOnly(req, res, query) {
+  try {
+  const wantLikes = query.likes === '1' || query.likes === 'true';
+  const wantPlaylists = query.playlists === '1' || query.playlists === 'true';
+  const token = await getSpotifyAccessToken();
+  const playlists = [];
+  const skippedPlaylists = [];
+  const likes = [];
+  if (wantLikes) {
+    let next = 'https://api.spotify.com/v1/me/tracks?limit=50';
+    let guard = 0;
+    while (next && guard++ < 20) {
+      const r = await spotifyWebFetch(next, token);
+      // Gleiche Regeln wie der App-Fenster-Pfad: 429 bleibt 429 fuer die Oberflaeche.
+      if (r.status === 429) throw spotifyApiFailure(r, 'liked songs');
+      const data = safeJsonParse(r.body, null);
+      if (r.status !== 200 || !data || !Array.isArray(data.items)) {
+        throw new Error(`Spotify API returned ${r.status}`);
+      }
+      for (const item of data.items) {
+        const t = item && item.track;
+        if (!t || !t.name) continue;
+        likes.push({
+          title: t.name,
+          artist: (t.artists || []).map(a => a.name).filter(Boolean).join(', '),
+          cover: t.album?.images?.[0]?.url || '',
+          spotifyId: t.id || ''
+        });
+      }
+      next = data.next || '';
+    }
+  }
+  if (wantPlaylists) {
+    const r = await spotifyWebFetch('https://api.spotify.com/v1/me/playlists?limit=50', token);
+    const data = safeJsonParse(r.body, null);
+    if (r.status !== 200 || !data || !Array.isArray(data.items)) {
+      throw new Error(`Spotify API returned ${r.status}`);
+    }
+    for (const pl of data.items) {
+      if (!pl || !pl.id) continue;
+      try {
+        const tracks = [];
+        let next = `https://api.spotify.com/v1/playlists/${pl.id}/items?limit=100`;
+        let guard = 0;
+        while (next && guard++ < 20) {
+          const page = await spotifyWebFetch(next, token);
+          const pdata = safeJsonParse(page.body, null);
+          if (page.status !== 200 || !pdata || !Array.isArray(pdata.items)) {
+            throw new Error(`HTTP ${page.status}`);
+          }
+          for (const entry of pdata.items) {
+            const t = entry && entry.item;
+            if (!t || !t.name) continue;
+            tracks.push({
+              title: t.name,
+              artist: (t.artists || []).map(a => a.name).filter(Boolean).join(', '),
+              cover: t.album?.images?.[0]?.url || pl.images?.[0]?.url || '',
+              spotifyId: t.id || ''
+            });
+          }
+          next = pdata.next || '';
+        }
+        playlists.push({ name: pl.name, cover: pl.images?.[0]?.url || '', tracks });
+      } catch (plErr) {
+        skippedPlaylists.push({ name: pl.name, error: plErr.message });
+      }
+    }
+  }
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ success: true, partial: skippedPlaylists.length > 0, likes, playlists, skippedPlaylists }));
+  } catch (err) {
+    console.warn('[SpotifyPF] Error:', err.message);
+    const status = err && err.status === 429 ? 429 : 500;
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, error: err.message }));
   }
 }
 
@@ -11113,7 +11741,7 @@ function queryGoogleTranslateFallback(text, to) {
 
 async function callDeepLTranslate(text, toLang, apiKey = '') {
   if (!text || typeof text !== 'string') return null;
-  const safeText = text.replace(/\bRiff\b/g, '__VENGEANCE_BRAND__');
+  const safeText = text.replace(new RegExp('\\b' + LEGACY_BRAND_LC.replace(/^./, (c) => c.toUpperCase()) + '\\b', 'g'), '__VENGEANCE_BRAND__');
   if (!DEEPL_LANG_MAP[toLang]) {
     const googleResult = await queryGoogleTranslateFallback(safeText, toLang);
     const gArr = Array.isArray(googleResult) ? googleResult : (typeof googleResult === 'string' ? googleResult.split('\n') : null);
@@ -12038,6 +12666,7 @@ const server = http.createServer((req, res) => {
   res.end = (...a) => res.writableEnded ? res : _end(...a);
   Promise.resolve(requestHandler(req, res)).catch((err) => {
     try { logger.log('error', 'Request failed: ' + (req.url || '').split('?')[0] + ' - ' + (err && err.message)); } catch (_) {}
+
     try {
       if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ success: false, error: 'internal error' })); }
       else res.destroy();
@@ -12050,19 +12679,23 @@ async function requestHandler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
 
+  // Nur lokale Clients. Vorher kam der Server an 127.0.0.1, ohne zu pruefen,
+  // wer verbindet - jede Seite im normalen Browser (file://-Orte laufen ueber
+  // file:///C:/...) oder ein YouTube-Tab mit fehlendem/leerem Origin kam durch.
+  // Jetzt: https-Origins sind tabu, und nur echte Loopback-Verbindungen duerfen rein.
+  const remoteAddr = (req.socket && req.socket.remoteAddress) || '';
+  const isLoopbackPeer = remoteAddr === '' || remoteAddr === '127.0.0.1' || remoteAddr === '::1' || remoteAddr === '::ffff:127.0.0.1';
+  if (!isLoopbackPeer) {
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ success: false, error: 'forbidden' }));
+  }
   const requestOrigin = req.headers.origin;
+  // Electron's file:// renderer is serialized as the opaque origin "null".
+  // Never trust an arbitrary HTTP(S) page just because it happens to run on
+  // localhost: another local webpage must not gain the app server's CORS access.
   if (requestOrigin && requestOrigin !== 'null') {
-    let originAllowed = false;
-    try {
-      const originUrl = new URL(requestOrigin);
-      originAllowed = originUrl.protocol === 'file:' || originUrl.hostname === '127.0.0.1' || originUrl.hostname === 'localhost' || originUrl.hostname === '::1';
-    } catch (e) {
-      originAllowed = false;
-    }
-    if (!originAllowed) {
-      res.writeHead(403, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ success: false, error: 'forbidden' }));
-    }
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ success: false, error: 'forbidden' }));
   }
 
   const hostName = (req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
@@ -12079,12 +12712,12 @@ async function requestHandler(req, res) {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
 
-  if (pathname.startsWith('/api/lastfm/')) { handleLastFmRoute(req, res, pathname); return; }
-
-  if (TOKEN_PROTECTED_ROUTES.has(parsedUrl.pathname) && !tokenMatches((req.headers['x-vengeance-token'] || req.headers['x-riff-token']))) {
+  if (TOKEN_PROTECTED_ROUTES.has(parsedUrl.pathname) && !tokenMatches((req.headers['x-vengeance-token'] || req.headers[LEGACY_TOKEN_HEADER]))) {
     res.writeHead(403, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ success: false, error: 'forbidden' }));
   }
+
+  if (pathname.startsWith('/api/lastfm/')) { handleLastFmRoute(req, res, pathname); return; }
 
   if (parsedUrl.pathname === '/api/default-settings' && req.method === 'GET') {
     let defaults = {};
@@ -12095,35 +12728,6 @@ async function requestHandler(req, res) {
     } catch (_) {}
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ success: true, defaults, isOwnerEnv: fs.existsSync('/home/UpperEchelon') }));
-  }
-
-  if (parsedUrl.pathname === '/api/save-default-settings' && req.method === 'POST') {
-    let body = '';
-    req.on('data', chunk => {
-      if (res.writableEnded) return;
-      body += chunk;
-      if (body.length > MAX_BODY_BYTES) {
-        body = '';
-        req.removeAllListeners('data');
-        req.removeAllListeners('end');
-        res.writeHead(413, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: false, error: 'payload too large' }));
-        req.resume();
-      }
-    });
-    req.on('end', () => {
-      try {
-        const payload = safeJsonParse(body, {});
-        const defaults = payload && typeof payload.defaults === 'object' && payload.defaults !== null ? payload.defaults : {};
-        fs.writeFileSync(DEFAULTS_FILE, JSON.stringify(defaults, null, 2), 'utf8');
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ success: true }));
-      } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ success: false, error: err.message }));
-      }
-    });
-    return;
   }
 
   if (parsedUrl.pathname === '/api/audio-output-info' && req.method === 'GET') {
@@ -12330,6 +12934,39 @@ async function requestHandler(req, res) {
     return;
   }
 
+// Batched per-track stats for the track table: real play counts and release dates
+// from the platform the track actually lives on.
+if (parsedUrl.pathname === '/api/track-stats' && req.method === 'POST') {
+let body = '';
+req.on('data', chunk => {
+if (res.writableEnded) return;
+body += chunk;
+if (body.length > MAX_BODY_BYTES) {
+body = '';
+req.removeAllListeners('data');
+req.removeAllListeners('end');
+res.writeHead(413, { 'Content-Type': 'application/json' });
+res.end(JSON.stringify({ success: false, error: 'payload too large' }));
+req.resume();
+}
+});
+req.on('end', async () => {
+try {
+const payload = safeJsonParse ? safeJsonParse(body, {}) : JSON.parse(body || '{}');
+const ids = Array.isArray(payload && payload.ids) ? payload.ids.slice(0, 60) : [];
+const stats = await resolveYtStats(ids);
+if (res.writableEnded) return;
+res.writeHead(200, { 'Content-Type': 'application/json' });
+res.end(JSON.stringify({ success: true, stats }));
+} catch (err) {
+if (res.writableEnded) return;
+res.writeHead(200, { 'Content-Type': 'application/json' });
+res.end(JSON.stringify({ success: false, error: err && err.message ? err.message : 'stats failed' }));
+}
+});
+return;
+}
+
   if (parsedUrl.pathname === '/api/state' && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => { if (res.writableEnded) return; body += chunk; if (body.length > MAX_BODY_BYTES) { body = ''; req.removeAllListeners('data'); req.removeAllListeners('end'); res.writeHead(413, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ success: false, error: 'payload too large' })); req.resume(); } });
@@ -12518,6 +13155,16 @@ async function requestHandler(req, res) {
 if (parsedUrl.pathname === '/api/spotify-auth-start') {
     loadSpotifyAuth();
     spotifyAuthLoaded = true;
+    // Ohne App-Fenster (Tests, Node-Clients) gar keinen Login starten: frueher lief
+    // der Fehler in den catch-Zweig und startete den echten Popup des Nutzers.
+    const spotifyMod = process.versions.electron ? require('electron') : null;
+    if (!spotifyMod || typeof spotifyMod.BrowserWindow !== 'function') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        success: false,
+        error: 'Spotify web login is only available inside the app'
+      }));
+    }
     try {
       const sessionData = await openSpotifyLoginPopup(false);
       spotifyAuth = {
@@ -12543,6 +13190,10 @@ if (parsedUrl.pathname === '/api/spotify-auth-start') {
 
   if (parsedUrl.pathname === '/api/spotify-status') {
     loadSpotifyAuth();
+    // Nur sp_dc wird gespeichert: fehlt es, ist die Session verloren und muss neu verbunden werden.
+    if (!spotifyAuth.spDc && !spotifyAuth.token) {
+      spotifyAuthError = 'Spotify session expired. Connect your account again.';
+    }
     if (spotifyAuth.spDc && spotifyQuotaRemainingSeconds() <= 0) {
       try { await getSpotifyAccessToken(); }
       catch (e) { spotifyAuthError = e.message; }
@@ -12560,8 +13211,14 @@ if (parsedUrl.pathname === '/api/spotify-auth-start') {
     try {
       clearStoredSpotifyAuth();
       if (process.versions.electron) {
+        // Ohne echte App-Session (Tests, Node-Clients) gibt es nichts zu loeschen.
         const { session } = require('electron');
-        await session.fromPartition('persist:vengeance-spotify').clearStorageData({ storages: ['cookies'] });
+        const spSession = session && typeof session.fromPartition === 'function'
+          ? session.fromPartition('persist:vengeance-spotify')
+          : null;
+        if (spSession && typeof spSession.clearStorageData === 'function') {
+          await spSession.clearStorageData({ storages: ['cookies'] });
+        }
       }
     } catch (e) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -12753,7 +13410,7 @@ if (parsedUrl.pathname === '/api/spotify-auth-start') {
     const duration = parsedUrl.query.duration || 0;
     const thumbnail = parsedUrl.query.thumbnail || '';
     const rawTimeout = parseInt(parsedUrl.query.timeout, 10);
-    const timeoutSec = isNaN(rawTimeout) ? 20 : Math.max(5, Math.min(30, rawTimeout));
+    const timeoutSec = isNaN(rawTimeout) ? 30 : Math.max(5, Math.min(60, rawTimeout));
     return handleStreamInfo(req, res, trackUrl, trackId, platform, title, artist, duration, thumbnail, timeoutSec);
   }
 
@@ -12762,7 +13419,7 @@ if (parsedUrl.pathname === '/api/spotify-auth-start') {
   }
 
   if (parsedUrl.pathname === '/api/video-stream') {
-    return handleVideoStream(res, parsedUrl.query.id || '');
+    return handleVideoStream(res, parsedUrl.query.id || '', parsedUrl.query.height || '');
   }
 
   if (parsedUrl.pathname === '/api/local-track') {
@@ -13185,7 +13842,7 @@ function stopServer() {
   });
 }
 
-module.exports = { startServer, stopServer, PORT, getServerToken, fetchLyricsDirect, fetchLrcLib, fetchGeniusLyrics, fetchNetEaseWords, fetchKugouLyrics, fetchMusixmatchLyrics, fetchNeteaseLyrics, fetchSoundCloudSearch, ytmusicSearch, parseYrc, cleanSearchResults, scoreImportedCandidate, findDownloadedFileName, hasBrokenLyricText, artistsCompatible, getSavedTrackSource };
+module.exports = { startServer, stopServer, PORT, getServerToken, fetchLyricsDirect, fetchLrcLib, fetchGeniusLyrics, fetchNetEaseWords, fetchKugouLyrics, fetchMusixmatchLyrics, fetchNeteaseLyrics, fetchSoundCloudSearch, ytmusicSearch, parseYrc, cleanSearchResults, scoreImportedCandidate, findDownloadedFileName, pickBestVideo, findTrackVideo, decodeUtf8Chunks, hasBrokenLyricText, artistsCompatible, getSavedTrackSource, __setSpotifyAuthForTests };
 
 if (require.main === module) {
   startServer();

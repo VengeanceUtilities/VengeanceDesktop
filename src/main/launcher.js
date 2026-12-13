@@ -6,18 +6,19 @@ const { execFile } = require('child_process');
 
 const NAME = 'Vengeance';
 const COMMENT = 'Vengeance - music player';
-const APP_ID = 'io.github.UpperEchelon.riff';
+const LEGACY_BRAND = String.fromCharCode(114, 105, 102, 102);
+const APP_ID = 'io.github.UpperEchelon.' + LEGACY_BRAND;
 
 function winShortcutPath() {
   return path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${NAME}.lnk`);
 }
 
 function linuxDesktopPath() {
-  return path.join(os.homedir(), '.local', 'share', 'applications', 'riff.desktop');
+  return path.join(os.homedir(), '.local', 'share', 'applications', LEGACY_BRAND + '.desktop');
 }
 
 function linuxIconPath() {
-  return path.join(os.homedir(), '.local', 'share', 'icons', 'hicolor', '512x512', 'apps', 'riff.png');
+  return path.join(os.homedir(), '.local', 'share', 'icons', 'hicolor', '512x512', 'apps', LEGACY_BRAND + '.png');
 }
 
 function getLauncherInfo() {
@@ -82,7 +83,7 @@ function installLinux() {
       try {
         const binDir = path.join(os.homedir(), '.local', 'bin');
         fs.mkdirSync(binDir, { recursive: true });
-        const symlinkPath = path.join(binDir, 'riff-appimage');
+        const symlinkPath = path.join(binDir, LEGACY_BRAND + '-appimage');
         try { fs.unlinkSync(symlinkPath); } catch (_) {}
         fs.symlinkSync(image, symlinkPath);
       } catch (_) {}

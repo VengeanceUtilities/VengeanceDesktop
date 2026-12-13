@@ -141,9 +141,9 @@ body.v-is-light #cover-bg {
 }
 
 .titlebar-vengeance-icon {
-  background-color: var(--v-dyn) !important;
-  -webkit-mask: url('../../assets/06-cosmos.svg') no-repeat center / contain !important;
-  mask: url('../../assets/06-cosmos.svg') no-repeat center / contain !important;
+  width: 24px !important;
+  height: 24px !important;
+  background: url('../../assets/icon.png') center / contain no-repeat !important;
 }
 
 .vengeance-hud-btn.active {
@@ -170,7 +170,7 @@ body.v-is-light #cover-bg {
 .vengeance-brand-icon {
   width: 24px !important;
   height: 24px !important;
-  border-radius: 50% !important;
+  border-radius: 5px !important;
   background: transparent !important;
   box-shadow: none !important;
   display: inline-flex !important;
@@ -182,7 +182,7 @@ body.v-is-light #cover-bg {
 .vengeance-brand-icon img {
   width: 100% !important;
   height: 100% !important;
-  object-fit: cover !important;
+  object-fit: contain !important;
   display: block !important;
   filter: none !important;
 }
@@ -567,10 +567,18 @@ body.v-is-light #cover-bg {
   color: #d6d3eb;
 }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--v-dyn) 26%, transparent); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--v-dyn) 48%, transparent); }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 40%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  min-height: 36px;
+}
+.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 56%, transparent); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 64%, transparent); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 70%, transparent); background-clip: padding-box; }
 
 #tg-easter-meme,
 .tg-pat-meme {
@@ -605,24 +613,11 @@ body.v-is-light #cover-bg {
   color: var(--v-dyn) !important;
 }
 
-.vengeance-logo-gif {
-  width: 24px !important;
-  height: 24px !important;
-  border-radius: 50% !important;
-  object-fit: cover !important;
-  display: block !important;
-  background: transparent !important;
-  -webkit-mask: none !important;
-  mask: none !important;
-  pointer-events: none;
-}
-
-#nav-home-app-icon.vengeance-logo-gif,
 #nav-home-app-icon {
   width: 28px !important;
   height: 28px !important;
-  border-radius: 50% !important;
-  object-fit: cover !important;
+  border-radius: 0 !important;
+  object-fit: contain !important;
   filter: none !important;
   background: transparent !important;
 }

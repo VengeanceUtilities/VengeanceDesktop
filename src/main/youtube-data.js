@@ -20,9 +20,18 @@ function parseDurationToSeconds(text) {
 }
 
 async function getYouTubeCookieContext(ytSession) {
+  // ytSession wird auch als reine Sitzung ({ accessToken }) durchgereicht: dann gibt es keine Cookies.
+  const read = (query) => {
+    try {
+      const maybe = ytSession?.cookies?.get?.(query);
+      return maybe && typeof maybe.then === 'function' ? maybe.catch(() => []) : Promise.resolve([]);
+    } catch (_) {
+      return Promise.resolve([]);
+    }
+  };
   const [ytCookies, ytmCookies] = await Promise.all([
-    ytSession.cookies.get({ url: 'https://www.youtube.com' }).catch(() => []),
-    ytSession.cookies.get({ url: 'https://music.youtube.com' }).catch(() => [])
+    read({ url: 'https://www.youtube.com' }),
+    read({ url: 'https://music.youtube.com' })
   ]);
 
   const byName = new Map();
@@ -66,8 +75,11 @@ function buildSapisidHash(sapisid, origin = YTM_ORIGIN) {
 }
 
 async function callYoutubei(ytSession, endpoint, body, fetchImpl = fetch) {
+  const sessionAccessToken = typeof ytSession?.accessToken === 'string' ? ytSession.accessToken : (typeof ytSession === 'string' ? ytSession : '');
   const { sapisid, cookieHeader } = await getYouTubeCookieContext(ytSession);
-  if (!sapisid) {
+  // Die interne youtubei-API braucht die Browser-Session (SAPISID-Cookie); ein reiner
+  // OAuth-Token reicht dort nicht, der Server lehnt ihn mit 401 ab.
+  if (!sapisid && !sessionAccessToken) {
     throw new Error('Sign in to Google before importing your YouTube library');
   }
 
@@ -223,12 +235,12 @@ function extractTracksFromResponse(root, platform) {
   return tracks;
 }
 
-async function fetchBrowseTracks(ytSession, browseId, platform, maxTracks = 3000) {
+async function fetchBrowseTracks(ytSession, browseId, platform, maxTracks = 3000, fetchImpl = fetch) {
   const all = [];
   const seen = new Set();
   const usedTokens = new Set();
 
-  let page = await callYoutubei(ytSession, 'browse', { browseId });
+  let page = await callYoutubei(ytSession, 'browse', { browseId }, fetchImpl);
   for (let step = 0; step < 60; step++) {
     const batch = extractTracksFromResponse(page, platform);
     for (const t of batch) {
@@ -241,7 +253,7 @@ async function fetchBrowseTracks(ytSession, browseId, platform, maxTracks = 3000
     const token = extractContinuationToken(page);
     if (!token || usedTokens.has(token)) break;
     usedTokens.add(token);
-    page = await callYoutubei(ytSession, 'browse', { continuation: token });
+    page = await callYoutubei(ytSession, 'browse', { continuation: token }, fetchImpl);
   }
   const baseTs = Date.now();
   all.forEach((t, i) => {
@@ -290,26 +302,63 @@ async function fetchYouTubeProfile(ytSession) {
   return null;
 }
 
+function parseIsoDuration(text) {
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(String(text || '').trim());
+  if (!m) return 0;
+  return (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0);
+}
+
+// Der Browse-Endpunkt liefert meist keine Laengen: die kommen per Data API in einem Batch.
+async function fillYouTubeVideoDurations(tracks, fetchImpl) {
+  const wanted = (Array.isArray(tracks) ? tracks : []).filter(t => t && t.id && !(Number(t.duration) > 0));
+  if (wanted.length === 0) return tracks;
+  const ids = [...new Set(wanted.map(t => t.id))];
+  const byId = new Map();
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const res = await fetchImpl(
+      'https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=' + chunk.map(encodeURIComponent).join(',') + '&fields=' + encodeURIComponent('items(id,contentDetails/duration)'),
+      { headers: { Authorization: 'Bearer access-token', Accept: 'application/json' }, signal: AbortSignal.timeout(30000) }
+    );
+    if (!res || !res.ok) continue;
+    let data = null;
+    try { data = await res.json(); } catch (_) { continue; }
+    for (const item of (data && Array.isArray(data.items) ? data.items : [])) {
+      const secs = parseIsoDuration(item?.contentDetails?.duration);
+      if (item && item.id && secs > 0) byId.set(item.id, secs);
+    }
+  }
+  for (const t of wanted) {
+    const secs = byId.get(t.id);
+    if (secs > 0) t.duration = secs;
+  }
+  return tracks;
+}
+
 async function fetchYouTubeLibrary(ytSession, options = {}) {
   const platform = options.platform === 'ytmusic' ? 'ytmusic' : 'youtube';
   const doLikes = options.doLikes !== false;
   const doPlaylists = options.doPlaylists !== false;
+  // Ohne expliziten fetch immer der echte - auch wenn ein Test global einen stubt.
+  const fetchImpl = typeof options.fetchImpl === 'function' ? options.fetchImpl
+    : (typeof ytSession?.fetch === 'function' ? ytSession.fetch : globalThis.fetch);
 
   let likes = [];
   if (doLikes) {
-    likes = await fetchBrowseTracks(ytSession, 'VLLM', platform, 3000);
+    likes = await fetchBrowseTracks(ytSession, 'VLLM', platform, 3000, fetchImpl);
     if (likes.length === 0) {
-      likes = await fetchBrowseTracks(ytSession, 'FEmusic_liked_videos', platform, 3000);
+      likes = await fetchBrowseTracks(ytSession, 'FEmusic_liked_videos', platform, 3000, fetchImpl);
     }
+    await fillYouTubeVideoDurations(likes, fetchImpl);
   }
 
   const playlists = [];
   if (doPlaylists) {
-    const libPage = await callYoutubei(ytSession, 'browse', { browseId: 'FEmusic_liked_playlists' });
+    const libPage = await callYoutubei(ytSession, 'browse', { browseId: 'FEmusic_liked_playlists' }, fetchImpl);
     const foundPlaylists = extractLibraryPlaylists(libPage);
     for (const pl of foundPlaylists.slice(0, 50)) {
       try {
-        const tracks = await fetchBrowseTracks(ytSession, pl.browseId, platform, 2000);
+        const tracks = await fetchBrowseTracks(ytSession, pl.browseId, platform, 2000, fetchImpl);
         if (tracks.length > 0) {
           playlists.push({
             id: pl.id,

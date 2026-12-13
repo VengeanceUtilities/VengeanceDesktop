@@ -86,8 +86,33 @@
       }
 
       const matchedAlbum = (credits && credits.album && credits.album.title) ? credits.album : null;
+      let metaChanged = false;
       if (matchedAlbum && !track.album) {
-        track.album = matchedAlbum.title;
+       track.album = matchedAlbum.title;
+       metaChanged = true;
+      }
+      if (credits && credits.releaseDate && !track.releaseDate) {
+       track.releaseDate = credits.releaseDate;
+       metaChanged = true;
+      }
+      if (metaChanged) {
+       // Fill the album and release cells of the playing row right away.
+       document.querySelectorAll('.track-row').forEach((row) => {
+        if (row._trackData !== track) return;
+        const albumEl = row.querySelector('.track-row-col-album');
+        if (albumEl && track.album) {
+         albumEl.textContent = track.album;
+         albumEl.title = track.album;
+         albumEl.classList.remove('is-placeholder');
+        }
+        const releasedEl = row.querySelector('.track-row-col-released');
+        const releasedText = (typeof formatTrackReleased === 'function') ? formatTrackReleased(track.releaseDate) : '';
+        if (releasedEl && releasedText) {
+         releasedEl.textContent = releasedText;
+ releasedEl.dataset.locked = '1';
+         releasedEl.classList.remove('is-empty');
+        }
+       });
       }
 
     const hasRealCredits = (composers.length > 0 || writers.length > 0 || producers.length > 0);
@@ -239,7 +264,7 @@
     }
     banner.style.display = '';
     const bannerImg = banner.querySelector('.banner-image') || banner;
-    const globalMedia = localStorage.getItem('riff_banner_media');
+    const globalMedia = localStorage.getItem('vengeance_banner_media');
     const mediaToUse = globalMedia || thumbUrl;
 
     if (!mediaToUse) {
@@ -530,7 +555,7 @@
 
   function getSavedAlbums() {
     try {
-      const raw = localStorage.getItem('riff_saved_albums');
+      const raw = localStorage.getItem('vengeance_saved_albums');
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch (_) {
@@ -540,7 +565,7 @@
 
   function setSavedAlbums(list) {
     try {
-      localStorage.setItem('riff_saved_albums', JSON.stringify(list));
+      localStorage.setItem('vengeance_saved_albums', JSON.stringify(list));
     } catch (_) {}
     updateAlbumsCount();
     if (typeof renderSidebarLibraryFeed === 'function') renderSidebarLibraryFeed();
@@ -555,7 +580,7 @@
     const container = document.getElementById('saved-albums-grid');
     if (!container) return;
     const saved = typeof getSavedAlbums === 'function' ? [...getSavedAlbums()] : [];
-    const showLocal = localStorage.getItem('riff_show_local') !== 'false';
+    const showLocal = localStorage.getItem('vengeance_show_local') !== 'false';
     const localCnt = (state.localTracks && state.localTracks.length) || 0;
 
     if (!showLocal && saved.length === 0) {
@@ -691,7 +716,7 @@
               year: album.year || '',
               trackCount: album.trackCount || (album._tracks ? album._tracks.length : 0)
             });
-            if (localStorage.getItem('riff_like_album_tracks') === 'true' && album._tracks && Array.isArray(album._tracks)) {
+            if (localStorage.getItem('vengeance_like_album_tracks') === 'true' && album._tracks && Array.isArray(album._tracks)) {
               let favAdded = false;
               album._tracks.forEach(tr => {
                 if (tr && !state.favorites.some(f => isSameTrack(f, tr))) {
@@ -989,7 +1014,7 @@
 
   function getTopMomentsMap() {
     try {
-      return JSON.parse(localStorage.getItem('riff_top_moments') || '{}');
+      return JSON.parse(localStorage.getItem('vengeance_top_moments') || '{}');
     } catch (_) {
       return {};
     }
@@ -1019,7 +1044,7 @@
     if (track.id) map[track.id] = val;
     const norm = (track.artist && track.title) ? `${track.artist.trim().toLowerCase()} - ${track.title.trim().toLowerCase()}` : '';
     if (norm) map[norm] = val;
-    localStorage.setItem('riff_top_moments', JSON.stringify(map));
+    localStorage.setItem('vengeance_top_moments', JSON.stringify(map));
     updateTopMomentPin();
   }
 
@@ -1031,12 +1056,12 @@
     if (track.id) delete map[track.id];
     const norm = (track.artist && track.title) ? `${track.artist.trim().toLowerCase()} - ${track.title.trim().toLowerCase()}` : '';
     if (norm) delete map[norm];
-    localStorage.setItem('riff_top_moments', JSON.stringify(map));
+    localStorage.setItem('vengeance_top_moments', JSON.stringify(map));
     updateTopMomentPin();
   }
 
   function getTopMomentIconHtml() {
-    const iconType = localStorage.getItem('riff_top_moment_icon') || 'heart';
+    const iconType = localStorage.getItem('vengeance_top_moment_icon') || 'heart';
     if (iconType === 'minecraft') {
       const mcSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" shape-rendering="crispEdges" width="18" height="18" style="display:block;image-rendering:pixelated;"><rect x="2" y="0" width="1" height="1" fill="#000000"/><rect x="3" y="0" width="1" height="1" fill="#000000"/><rect x="5" y="0" width="1" height="1" fill="#000000"/><rect x="6" y="0" width="1" height="1" fill="#000000"/><rect x="1" y="1" width="1" height="1" fill="#000000"/><rect x="2" y="1" width="1" height="1" fill="#ff1313"/><rect x="3" y="1" width="1" height="1" fill="#ff1313"/><rect x="4" y="1" width="1" height="1" fill="#000000"/><rect x="5" y="1" width="1" height="1" fill="#ff1313"/><rect x="6" y="1" width="1" height="1" fill="#ff1313"/><rect x="7" y="1" width="1" height="1" fill="#000000"/><rect x="0" y="2" width="1" height="1" fill="#000000"/><rect x="1" y="2" width="1" height="1" fill="#ff1313"/><rect x="2" y="2" width="1" height="1" fill="#ffc8c8"/><rect x="3" y="2" width="1" height="1" fill="#ff1313"/><rect x="4" y="2" width="1" height="1" fill="#ff1313"/><rect x="5" y="2" width="1" height="1" fill="#ff1313"/><rect x="6" y="2" width="1" height="1" fill="#ff1313"/><rect x="7" y="2" width="1" height="1" fill="#ff1313"/><rect x="8" y="2" width="1" height="1" fill="#000000"/><rect x="0" y="3" width="1" height="1" fill="#000000"/><rect x="1" y="3" width="1" height="1" fill="#ff1313"/><rect x="2" y="3" width="1" height="1" fill="#ff1313"/><rect x="3" y="3" width="1" height="1" fill="#ff1313"/><rect x="4" y="3" width="1" height="1" fill="#ff1313"/><rect x="5" y="3" width="1" height="1" fill="#ff1313"/><rect x="6" y="3" width="1" height="1" fill="#ff1313"/><rect x="7" y="3" width="1" height="1" fill="#ff1313"/><rect x="8" y="3" width="1" height="1" fill="#000000"/><rect x="0" y="4" width="1" height="1" fill="#000000"/><rect x="1" y="4" width="1" height="1" fill="#bb1313"/><rect x="2" y="4" width="1" height="1" fill="#ff1313"/><rect x="3" y="4" width="1" height="1" fill="#ff1313"/><rect x="4" y="4" width="1" height="1" fill="#ff1313"/><rect x="5" y="4" width="1" height="1" fill="#ff1313"/><rect x="6" y="4" width="1" height="1" fill="#ff1313"/><rect x="7" y="4" width="1" height="1" fill="#bb1313"/><rect x="8" y="4" width="1" height="1" fill="#000000"/><rect x="1" y="5" width="1" height="1" fill="#000000"/><rect x="2" y="5" width="1" height="1" fill="#bb1313"/><rect x="3" y="5" width="1" height="1" fill="#ff1313"/><rect x="4" y="5" width="1" height="1" fill="#ff1313"/><rect x="5" y="5" width="1" height="1" fill="#ff1313"/><rect x="6" y="5" width="1" height="1" fill="#bb1313"/><rect x="7" y="5" width="1" height="1" fill="#000000"/><rect x="2" y="6" width="1" height="1" fill="#000000"/><rect x="3" y="6" width="1" height="1" fill="#bb1313"/><rect x="4" y="6" width="1" height="1" fill="#ff1313"/><rect x="5" y="6" width="1" height="1" fill="#bb1313"/><rect x="6" y="6" width="1" height="1" fill="#000000"/><rect x="3" y="7" width="1" height="1" fill="#000000"/><rect x="4" y="7" width="1" height="1" fill="#bb1313"/><rect x="5" y="7" width="1" height="1" fill="#000000"/><rect x="4" y="8" width="1" height="1" fill="#000000"/></svg>';
       return `<div class="top-moment-inner top-moment-mc" style="width:18px;height:18px;position:relative;background:none !important;border-radius:0 !important;mask:none !important;-webkit-mask:none !important;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5));">
@@ -1082,7 +1107,7 @@
         container.appendChild(pin);
       }
 
-      const currentIconType = localStorage.getItem('riff_top_moment_icon') || 'heart';
+      const currentIconType = localStorage.getItem('vengeance_top_moment_icon') || 'heart';
       if (!pin.firstElementChild || pin.dataset.iconType !== currentIconType) {
         pin.innerHTML = getTopMomentIconHtml();
         pin.dataset.iconType = currentIconType;
@@ -1131,7 +1156,7 @@
 
   function formatCount(num) {
     if (!num || isNaN(num) || num <= 0) return '';
-    const lang = localStorage.getItem('riff_ui_lang') || 'en';
+    const lang = localStorage.getItem('vengeance_ui_lang') || 'en';
     try {
       return new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 }).format(num);
     } catch (e) {
@@ -1218,17 +1243,17 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
   function isArtistFollowed(artistName) {
     if (!artistName) return false;
     const lower = artistName.trim().toLowerCase();
-    const favs = safeArray('riff_favorite_artists');
+    const favs = safeArray('vengeance_favorite_artists');
     return favs.some(x => (typeof x === 'string' ? x : x.name || '').toLowerCase().trim() === lower);
   }
 
   function getFavoriteArtistsList() {
-    const favsRaw = safeArray('riff_favorite_artists');
+    const favsRaw = safeArray('vengeance_favorite_artists');
     if (!favsRaw || favsRaw.length === 0) return [];
 
-    const unfollowedList = safeArray('riff_unfollowed_artists');
+    const unfollowedList = safeArray('vengeance_unfollowed_artists');
     const unfollowed = new Set(unfollowedList.map(a => (typeof a === 'string' ? a : a.name || '').toLowerCase().trim()));
-    const metaCache = safeJson('riff_artist_meta_cache', {});
+    const metaCache = safeJson('vengeance_artist_meta_cache', {});
 
     const result = [];
     const seen = new Set();
@@ -1258,9 +1283,9 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     const cleanName = artistName.trim();
     const lower = cleanName.toLowerCase();
 
-    let favs = safeArray('riff_favorite_artists');
-    let unfollowed = safeArray('riff_unfollowed_artists');
-    const metaCache = safeJson('riff_artist_meta_cache', {});
+    let favs = safeArray('vengeance_favorite_artists');
+    let unfollowed = safeArray('vengeance_unfollowed_artists');
+    const metaCache = safeJson('vengeance_artist_meta_cache', {});
 
     const isFav = favs.some(x => (typeof x === 'string' ? x : x.name || '').toLowerCase().trim() === lower);
 
@@ -1284,11 +1309,11 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
 
     if (meta && (meta.avatar || meta.fans)) {
       metaCache[lower] = { ...(metaCache[lower] || {}), ...meta };
-      localStorage.setItem('riff_artist_meta_cache', JSON.stringify(metaCache));
+      localStorage.setItem('vengeance_artist_meta_cache', JSON.stringify(metaCache));
     }
 
-    localStorage.setItem('riff_favorite_artists', JSON.stringify(favs));
-    localStorage.setItem('riff_unfollowed_artists', JSON.stringify(unfollowed));
+    localStorage.setItem('vengeance_favorite_artists', JSON.stringify(favs));
+    localStorage.setItem('vengeance_unfollowed_artists', JSON.stringify(unfollowed));
 
     const followed = !isFav;
     const btnFollow = document.getElementById('btn-artist-follow');
@@ -1334,13 +1359,13 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
               }
             }
           }
-          const cache = safeJson('riff_artist_meta_cache', {});
+          const cache = safeJson('vengeance_artist_meta_cache', {});
           cache[lower] = {
             avatar: artistObj.avatar || '',
             fans: artistObj.fans || 0,
             plays: artistObj.plays || 0
           };
-          localStorage.setItem('riff_artist_meta_cache', JSON.stringify(cache));
+          localStorage.setItem('vengeance_artist_meta_cache', JSON.stringify(cache));
         }
       })
       .catch(() => {});
@@ -1355,7 +1380,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       card.className = 'fav-artist-card';
     }
 
-    const metaCache = safeJson('riff_artist_meta_cache', {});
+    const metaCache = safeJson('vengeance_artist_meta_cache', {});
     const lower = (artistObj.name || '').toLowerCase();
     const cached = metaCache[lower];
 
@@ -1536,7 +1561,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     catDetail.classList.remove('hidden');
 
     const cleanName = data.name || state.currentArtist || 'Artist';
-    const lang = localStorage.getItem('riff_ui_lang') || 'en';
+    const lang = localStorage.getItem('vengeance_ui_lang') || 'en';
 
     if (type === 'albums') {
       if (catTitle) catTitle.textContent = lang === 'ru' ? 'Альбомы' : (t('Albums') || 'Albums');
@@ -1820,7 +1845,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     if (!numListeners) numListeners = Number(fans || 0);
     if (el.artistFansLine) {
       if (numListeners > 0) {
-        const lang = localStorage.getItem('riff_ui_lang') || 'en';
+        const lang = localStorage.getItem('vengeance_ui_lang') || 'en';
         const formattedCount = formatCount(numListeners);
         const isMonthly = Boolean(artistData.monthlyListeners);
         const suffix = lang === 'ru'
@@ -1979,13 +2004,13 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
 
 
     const lower = cleanName.toLowerCase();
-    const metaCache = safeJson('riff_artist_meta_cache', {});
+    const metaCache = safeJson('vengeance_artist_meta_cache', {});
     metaCache[lower] = {
       avatar: artistData.avatar || artistData.banner || (metaCache[lower] && metaCache[lower].avatar) || '',
       fans: artistData.fans || artistData.nb_fan || (metaCache[lower] && metaCache[lower].fans) || 0,
       plays: (metaCache[lower] && metaCache[lower].plays) || 0
     };
-    localStorage.setItem('riff_artist_meta_cache', JSON.stringify(metaCache));
+    localStorage.setItem('vengeance_artist_meta_cache', JSON.stringify(metaCache));
 
     const allTracks = (artistData.tracks || []).map(tr => {
       if (tr && tr.title && typeof stripBracketTranslation === 'function') {
@@ -2051,7 +2076,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     const countBadge = document.getElementById('artist-tracks-count-badge');
 
     if (countBadge) {
-      const lang = localStorage.getItem('riff_ui_lang') || 'en';
+      const lang = localStorage.getItem('vengeance_ui_lang') || 'en';
       const trkWord = lang === 'ru' ? 'треков' : 'tracks';
       countBadge.textContent = allTracks.length ? `${allTracks.length} ${trkWord}` : '';
     }
@@ -2306,7 +2331,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     const refItem = document.getElementById('setting-track-row-height') || document.getElementById('setting-interface-font');
     if (!refItem || !refItem.parentNode) return;
 
-    const curIcon = localStorage.getItem('riff_top_moment_icon') || 'heart';
+    const curIcon = localStorage.getItem('vengeance_top_moment_icon') || 'heart';
     const item = document.createElement('div');
     item.className = 'setting-item';
     item.id = 'setting-top-moment-icon';
@@ -2330,7 +2355,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       selector.querySelectorAll('.theme-mode-btn').forEach(btn => {
         btn.onclick = () => {
           const icon = btn.dataset.icon || 'heart';
-          localStorage.setItem('riff_top_moment_icon', icon);
+          localStorage.setItem('vengeance_top_moment_icon', icon);
           selector.querySelectorAll('.theme-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
           updateTopMomentPin();
           if (typeof syncAllThemeToggleIndicators === 'function') requestAnimationFrame(syncAllThemeToggleIndicators);
@@ -2433,7 +2458,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     const bannerVid = document.getElementById('track-art-banner-vid');
     const bannerPh = document.getElementById('track-art-banner-placeholder');
     const bannerStatus = document.getElementById('track-art-banner-status');
-    const activeBanner = art.banner || localStorage.getItem('riff_banner_media') || activeCover;
+    const activeBanner = art.banner || localStorage.getItem('vengeance_banner_media') || activeCover;
     const isVideo = activeBanner && /\.(mp4|webm)($|\?)/i.test(activeBanner);
 
     if (activeBanner) {
@@ -2456,7 +2481,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
       if (bannerVid) bannerVid.style.display = 'none';
       if (bannerPh) bannerPh.style.display = 'block';
     }
-    if (bannerStatus) bannerStatus.textContent = art.banner ? 'Custom banner' : (localStorage.getItem('riff_banner_media') ? 'Global banner' : 'Default art');
+    if (bannerStatus) bannerStatus.textContent = art.banner ? 'Custom banner' : (localStorage.getItem('vengeance_banner_media') ? 'Global banner' : 'Default art');
 
     const btnCustomFx = document.getElementById('btn-track-banner-custom-fx');
     const fxControls = document.getElementById('track-banner-fx-controls');
@@ -2675,7 +2700,7 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
     });
   }
 
-  var DEFAULT_SIDEBAR_ORDER = ['discover', 'favorites', 'albums', 'local', 'history', 'queue'];
+  var DEFAULT_SIDEBAR_ORDER = ['discover', 'favorites', 'albums', 'local', 'history', 'stats', 'queue'];
 
   var SIDEBAR_ITEM_DEFS = {
     discover: { name: 'Home', icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M4,19V10Q4,9.52 4.21,9.1Q4.43,8.67 4.8,8.4l6-4.5Q11.33,3.5 12,3.5t1.2,0.4l6,4.5q0.38,0.28 0.59,0.7Q20,9.52 20,10v9q0,0.82-0.59,1.41T18,21H15q-0.42,0-0.71-0.29Q14,20.43 14,20V15q0-0.43-0.29-0.71T13,14H11q-0.42,0-0.71,0.29T10,15v5q0,0.43-0.29,0.71T9,21H6q-0.82,0-1.41-0.59T4,19Z"/></svg>' },

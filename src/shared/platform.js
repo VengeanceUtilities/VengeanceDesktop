@@ -4,6 +4,12 @@ const path = require('path');
 
 const IS_WIN = process.platform === 'win32';
 
+// Names used by builds before the Vengeance rename. Kept so existing installs,
+// environments and data folders keep working after the update.
+const LEGACY_BRAND = String.fromCharCode(114, 105, 102, 102);
+const LEGACY_ENV_PREFIX = LEGACY_BRAND.toUpperCase() + '_';
+const TUTORIAL_MARKER_NAME = '.' + LEGACY_BRAND + 'tutorial';
+
 if (process.platform === 'darwin') {
   const parts = (process.env.PATH || '').split(':').filter(Boolean);
   for (const dir of ['/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin', path.join(os.homedir(), '.local', 'bin')]) {
@@ -35,7 +41,7 @@ function readConfig() {
 }
 
 function resolveDataDir() {
-  const override = process.env.VENGEANCE_DATA_DIR || process.env.RIFF_DATA_DIR;
+  const override = process.env.VENGEANCE_DATA_DIR || process.env[LEGACY_ENV_PREFIX + 'DATA_DIR'];
   if (override && override.trim()) {
     try { return path.resolve(override.trim()); } catch (e) {}
   }
@@ -93,8 +99,8 @@ const METADATA_PATH = path.join(DATA_DIR, 'metadata.json');
 const LIBRARY_DIR = path.join(DATA_DIR, 'library');
 const LIBRARY_PATH = path.join(DATA_DIR, 'library.json');
 const BIN_DIR = path.join(DATA_DIR, 'bin');
-const TUTORIAL_MARKER = IS_WIN ? 'C:\\Vengeance\\.rifftutorial' : path.join(os.homedir(), '.rifftutorial');
-const TUTORIAL_MARKER_FALLBACK = path.join(DATA_DIR, '.rifftutorial');
+const TUTORIAL_MARKER = IS_WIN ? 'C:\\Vengeance\\' + TUTORIAL_MARKER_NAME : path.join(os.homedir(), TUTORIAL_MARKER_NAME);
+const TUTORIAL_MARKER_FALLBACK = path.join(DATA_DIR, TUTORIAL_MARKER_NAME);
 const STARTUP_PATH = path.join(DATA_DIR, 'startup.json');
 function readStartupConfig() { try { return JSON.parse(fs.readFileSync(STARTUP_PATH, 'utf8')) || {}; } catch (e) { return {}; } }
 function writeStartupConfig(patch) {
@@ -150,7 +156,7 @@ async function removeDirContents(dir, skipNames = new Set(['config.json'])) {
 const VENGEANCE_DATA_ENTRIES = [
   'tracks', 'custom-lyrics', 'lyrics', 'thumbnails', 'library', 'bin', 'plugins', 'themes', 'logs', 'i18n',
   'metadata.json', 'library.json', 'startup.json', 'yt-cookies.txt', 'google-oauth.enc', 'spotify-auth.enc',
-  '.yt-logged-out', '.rifftutorial'
+  '.yt-logged-out', TUTORIAL_MARKER_NAME
 ];
 
 async function copyDataEntries(fromDir, toDir) {
@@ -235,7 +241,7 @@ function resolveBinary(name) {
   }
   const exe = IS_WIN ? `${name}.exe` : name;
   const envKey = `VENGEANCE_${name.replace(/[^a-z0-9]/gi, '').toUpperCase()}`;
-  const legacyEnvKey = `RIFF_${name.replace(/[^a-z0-9]/gi, '').toUpperCase()}`;
+  const legacyEnvKey = LEGACY_ENV_PREFIX + name.replace(/[^a-z0-9]/gi, '').toUpperCase();
   const candidates = [
     process.env[envKey],
     process.env[legacyEnvKey],

@@ -40,6 +40,7 @@ let lastConnectedAt = 0;
 let isEnabled = true;
 let lastTrackInfo = null;
 let lastSentKey = '';
+let activityRevision = 0;
 let reconnectTimer = null;
 let isDestroying = false;
 const externalAssetCache = new Map();
@@ -321,8 +322,8 @@ function scheduleReconnect(delayMs = RECONNECT_DELAY_MS) {
   }, delayMs);
 }
 
-async function _setActivity(trackInfo, force = false) {
-  if (!isConnected || !trackInfo) return;
+async function _setActivity(trackInfo, force = false, revision = activityRevision) {
+  if (!isConnected || !trackInfo || revision !== activityRevision || trackInfo !== lastTrackInfo) return;
 
   const coverUrl = upgradeCoverUrl(trackInfo.thumbnail || trackInfo.cover || '');
   const dedupeKey = [
@@ -341,46 +342,57 @@ async function _setActivity(trackInfo, force = false) {
   ].join('|');
 
   if (!force && dedupeKey === lastSentKey) return;
-  lastSentKey = dedupeKey;
 
   if (shouldUseGateway() && gwSocket && gwSocket.readyState === 1) {
+    const socket = gwSocket;
     const resolvedImg = await resolveGatewayImage(coverUrl);
-    if (!isConnected || !gwSocket || gwSocket.readyState !== 1 || lastTrackInfo !== trackInfo) return;
+    if (!isConnected || socket !== gwSocket || socket.readyState !== 1 || revision !== activityRevision || lastTrackInfo !== trackInfo) return;
 
     const activity = buildActivityPayload(trackInfo, true, resolvedImg);
     try {
-      gwSocket.send(JSON.stringify({
+      socket.send(JSON.stringify({
         op: 3,
         d: { since: 0, activities: [activity], status: 'online', afk: false }
       }));
+      if (revision === activityRevision && lastTrackInfo === trackInfo) lastSentKey = dedupeKey;
     } catch (_) {}
     return;
   }
 
-  if (!rpcClient) return;
+  const client = rpcClient;
+  if (!client) return;
   const baseActivity = buildActivityPayload(trackInfo, false);
   const showArtistStatus = trackInfo.artistInStatus !== false && baseActivity.type === 2;
   const primaryActivity = showArtistStatus ? { ...baseActivity, status_display_type: 1 } : baseActivity;
+  const request = { pid: process.pid, activity: primaryActivity };
+  const isCurrent = () => client === rpcClient && isConnected && revision === activityRevision && lastTrackInfo === trackInfo;
 
-  rpcClient.request('SET_ACTIVITY', { pid: process.pid, activity: primaryActivity }).catch(() => {
-    if (rpcClient && isConnected) {
-      rpcClient.request('SET_ACTIVITY', { pid: process.pid, activity: baseActivity }).catch(err => {
-        console.warn('[Discord RPC] SET_ACTIVITY error:', err?.message || err);
-      });
+  try {
+    await client.request('SET_ACTIVITY', request);
+    if (isCurrent()) lastSentKey = dedupeKey;
+  } catch (primaryError) {
+    if (!isCurrent()) return;
+    try {
+      await client.request('SET_ACTIVITY', { pid: process.pid, activity: baseActivity });
+      if (isCurrent()) lastSentKey = dedupeKey;
+    } catch (err) {
+      console.warn('[Discord RPC] SET_ACTIVITY error:', err?.message || primaryError?.message || err);
     }
-  });
+  }
 }
 
 function updatePresence(trackInfo) {
   if (!trackInfo) return;
   lastTrackInfo = trackInfo;
+  const revision = ++activityRevision;
   if (!isEnabled) return;
 
-  if (isConnected) _setActivity(trackInfo);
+  if (isConnected) _setActivity(trackInfo, false, revision);
   else if (!rpcClient && !gwSocket && !isConnecting && !reconnectTimer) initRPC();
 }
 
 function clearPresence() {
+  ++activityRevision;
   lastTrackInfo = null;
   lastSentKey = '';
   if (shouldUseGateway() && gwSocket && gwSocket.readyState === 1) {

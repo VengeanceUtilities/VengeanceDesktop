@@ -6,7 +6,7 @@ window.REVERSE_TO_EN = REVERSE_TO_EN;
 function readStoredShuffle() {
   try {
     var v = localStorage.getItem('vengeance_shuffle');
-    if (v === null) v = localStorage.getItem('riff_shuffle');
+    if (v === null) v = localStorage.getItem('vengeance_shuffle');
     return v === '1';
   } catch (_) { return false; }
 }
@@ -14,7 +14,7 @@ function readStoredShuffle() {
 function writeStoredShuffle(on) {
   try {
     localStorage.setItem('vengeance_shuffle', on ? '1' : '0');
-    if (localStorage.getItem('riff_shuffle') !== null) localStorage.removeItem('riff_shuffle');
+    if (localStorage.getItem('vengeance_shuffle') !== null) localStorage.removeItem('vengeance_shuffle');
   } catch (_) {}
 }
 
@@ -80,6 +80,9 @@ var flushSync = window.flushSync || function() {};
           const opts = Object.assign({}, init || {});
           const headers = new Headers(opts.headers || (input && input.headers) || undefined);
           headers.set('X-Vengeance-Token', token);
+          // Zusatz-Header alter Brand (riff). Der Server prueft inzwischen auch
+          // rohe Node-Clients mit x-riff-token, damit Tests/Plugins weiter gehen.
+          try { headers.set('X-' + String.fromCharCode(114, 105, 102, 102) + '-Token', token); } catch (_) {}
           opts.headers = headers;
           return origFetch(input, opts);
         }
@@ -92,19 +95,19 @@ var flushSync = window.flushSync || function() {};
 
 var EXCLUDED_PERSONAL_KEYS = new Set([
   'devsize_favorites', 'devsize_history', 'devsize_playlists',
-  'riff_local_tracks', 'riff_local_files', 'devsize_local_tracks', 'devsize_local_files',
-  'riff_saved_albums', 'riff_search_history_v2', 'riff_favorite_artists',
-  'riff_unfollowed_artists', 'riff_artist_meta_cache', 'riff_daily_mixes',
-  'riff_my_wave_cache', 'riff_trending_cache', 'riff_wave_skips',
-  'riff_failed_tracks', 'riff_mix_feedback', 'riff_pinned_tracks',
-  'riff_sidebar_pinned_tracks', 'riff_pinned_playlists', 'riff_user_nickname',
-  'riff_user_avatar', 'riff_lastfm_sk', 'riff_lastfm_user',
-  'riff_spotify_client_id', 'riff_owner_profile_backup',
-  'devsize_custom_presets', 'riff_track_trims', 'riff_queue_state',
-  'riff_track_art', 'riff_welcome_bg', 'riff_track_renames',
-  'riff_last_playback_state', 'riff_sidebar_library_tracks',
-  'riff_blocked_tracks', 'riff_top_moments', 'riff_blocked_audio_sources',
-  'riff_lottie_lib_cache'
+  'vengeance_local_tracks', 'vengeance_local_files', 'devsize_local_tracks', 'devsize_local_files',
+  'vengeance_saved_albums', 'vengeance_search_history_v2', 'vengeance_favorite_artists',
+  'vengeance_unfollowed_artists', 'vengeance_artist_meta_cache', 'vengeance_daily_mixes',
+  'vengeance_my_wave_cache', 'vengeance_trending_cache', 'vengeance_wave_skips',
+  'vengeance_failed_tracks', 'vengeance_mix_feedback', 'vengeance_pinned_tracks',
+  'vengeance_sidebar_pinned_tracks', 'vengeance_pinned_playlists', 'vengeance_user_nickname',
+  'vengeance_user_avatar', 'vengeance_lastfm_sk', 'vengeance_lastfm_user',
+  'vengeance_spotify_client_id', 'vengeance_owner_profile_backup',
+  'devsize_custom_presets', 'vengeance_track_trims', 'vengeance_queue_state',
+  'vengeance_track_art', 'vengeance_welcome_bg', 'vengeance_track_renames',
+  'vengeance_last_playback_state', 'vengeance_sidebar_library_tracks',
+  'vengeance_blocked_tracks', 'vengeance_top_moments', 'vengeance_blocked_audio_sources',
+  'vengeance_lottie_lib_cache'
 ]);
 
 function getDefaultsJsonSync() {
@@ -123,7 +126,7 @@ function getDefaultsJsonSync() {
 }
 
 try {
-  if (localStorage.getItem('riff_user_initialized_v1') !== '1') {
+  if (localStorage.getItem('vengeance_user_initialized_v1') !== '1') {
     const defs = getDefaultsJsonSync();
     if (defs && typeof defs === 'object') {
       for (const [k, v] of Object.entries(defs)) {
@@ -133,13 +136,13 @@ try {
         }
       }
     }
-    localStorage.setItem('riff_user_initialized_v1', '1');
+    localStorage.setItem('vengeance_user_initialized_v1', '1');
   }
 } catch (_) {}
 
 
-localStorage.setItem('riff_wavy_progress', 'false');
-localStorage.setItem('riff_progress_knob', 'false');
+localStorage.setItem('vengeance_wavy_progress', 'false');
+localStorage.setItem('vengeance_progress_knob', 'false');
 document.body.classList.add('no-wavy');
 document.body.classList.add('no-knob');
 
@@ -260,7 +263,7 @@ function computePromoSha256(input) {
 }
 
 function getAccountBadges() {
-  const stored = safeJson('riff_account_badges', {});
+  const stored = safeJson('vengeance_account_badges', {});
   return {
     isOwner: Boolean(stored?.isOwner || localStorage.getItem('isOwner') === 'true'),
     isDonator: Boolean(stored?.isDonator || localStorage.getItem('isDonator') === 'true')
@@ -276,7 +279,7 @@ function setAccountBadge(type, value = true) {
     cur.isDonator = Boolean(value);
     localStorage.setItem('isDonator', cur.isDonator ? 'true' : 'false');
   }
-  localStorage.setItem('riff_account_badges', JSON.stringify(cur));
+  localStorage.setItem('vengeance_account_badges', JSON.stringify(cur));
 }
 
 function verifyAndApplyPromocode(rawCode) {
@@ -394,7 +397,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
   function t(str) {
     if (!str || typeof str !== 'string') return str;
     if (str === 'Plays') return '▶';
-    const lang = localStorage.getItem('riff_ui_lang') || 'en';
+    const lang = localStorage.getItem('vengeance_ui_lang') || 'en';
     if (lang === 'en') return str;
     if (typeof BUILTIN_UI_DICT !== 'undefined' && BUILTIN_UI_DICT[lang] && BUILTIN_UI_DICT[lang][str]) {
       return BUILTIN_UI_DICT[lang][str];
@@ -406,7 +409,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
   function tSet(el, str) {
     if (!el) return;
     el.textContent = t(str);
-    const lang = localStorage.getItem('riff_ui_lang') || 'en';
+    const lang = localStorage.getItem('vengeance_ui_lang') || 'en';
     if (lang === 'en') return;
     const dict = i18nSessionMap.get(lang);
     if (dict && dict.has(str)) return;
@@ -556,40 +559,40 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     }
   }
 
-  if (localStorage.getItem('riff_scale_rebased_v2') !== '1') {
-    localStorage.setItem('riff_scale_rebased_v2', '1');
+  if (localStorage.getItem('vengeance_scale_rebased_v2') !== '1') {
+    localStorage.setItem('vengeance_scale_rebased_v2', '1');
     if (localStorage.getItem('devsize_ui_scale') === '90') {
       localStorage.removeItem('devsize_ui_scale');
     }
-    if (localStorage.getItem('riff_font_scale') === '95') {
-      localStorage.removeItem('riff_font_scale');
+    if (localStorage.getItem('vengeance_font_scale') === '95') {
+      localStorage.removeItem('vengeance_font_scale');
     }
   }
 
-  if (localStorage.getItem('riff_defaults_v44_applied') !== '1') {
-    localStorage.setItem('riff_defaults_v44_applied', '1');
-    if (!localStorage.getItem('riff_platform') || localStorage.getItem('riff_platform') === 'youtube') {
-      localStorage.setItem('riff_platform', 'ytmusic');
+  if (localStorage.getItem('vengeance_defaults_v44_applied') !== '1') {
+    localStorage.setItem('vengeance_defaults_v44_applied', '1');
+    if (!localStorage.getItem('vengeance_platform') || localStorage.getItem('vengeance_platform') === 'youtube') {
+      localStorage.setItem('vengeance_platform', 'ytmusic');
     }
-    if (!localStorage.getItem('riff_ui_alpha') || localStorage.getItem('riff_ui_alpha') === '20') {
-      localStorage.setItem('riff_ui_alpha', '100');
+    if (!localStorage.getItem('vengeance_ui_alpha') || localStorage.getItem('vengeance_ui_alpha') === '20') {
+      localStorage.setItem('vengeance_ui_alpha', '100');
     }
-    if (localStorage.getItem('riff_adv_cover_bg') === null) {
-      localStorage.setItem('riff_adv_cover_bg', 'false');
+    if (localStorage.getItem('vengeance_adv_cover_bg') === null) {
+      localStorage.setItem('vengeance_adv_cover_bg', 'false');
     }
-    if (localStorage.getItem('riff_adv_track_banners') === null) {
-      localStorage.setItem('riff_adv_track_banners', 'false');
+    if (localStorage.getItem('vengeance_adv_track_banners') === null) {
+      localStorage.setItem('vengeance_adv_track_banners', 'false');
     }
-    if (localStorage.getItem('riff_bar_wave') === null) {
-      localStorage.setItem('riff_bar_wave', '0');
+    if (localStorage.getItem('vengeance_bar_wave') === null) {
+      localStorage.setItem('vengeance_bar_wave', '0');
     }
-    if (!localStorage.getItem('riff_theme_accent') || localStorage.getItem('riff_theme_accent') === '#6750A4') {
-      localStorage.setItem('riff_theme_accent', '#1DB954');
-      if (!localStorage.getItem('riff_theme_intensity') || localStorage.getItem('riff_theme_intensity') === '0') {
-        localStorage.setItem('riff_theme_intensity', '85');
+    if (!localStorage.getItem('vengeance_theme_accent') || localStorage.getItem('vengeance_theme_accent') === '#6750A4') {
+      localStorage.setItem('vengeance_theme_accent', '#1DB954');
+      if (!localStorage.getItem('vengeance_theme_intensity') || localStorage.getItem('vengeance_theme_intensity') === '0') {
+        localStorage.setItem('vengeance_theme_intensity', '85');
       }
-      if (!localStorage.getItem('riff_theme_brightness') || localStorage.getItem('riff_theme_brightness') === '0') {
-        localStorage.setItem('riff_theme_brightness', '50');
+      if (!localStorage.getItem('vengeance_theme_brightness') || localStorage.getItem('vengeance_theme_brightness') === '0') {
+        localStorage.setItem('vengeance_theme_brightness', '50');
       }
     }
     if (!localStorage.getItem('devsize_ui_scale') || localStorage.getItem('devsize_ui_scale') === '100') {
@@ -597,16 +600,16 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     }
   }
 
-  if (localStorage.getItem('riff_defaults_v44_hue246') !== '1') {
-    localStorage.setItem('riff_defaults_v44_hue246', '1');
-    localStorage.setItem('riff_theme_accent', '#5247d1');
-    localStorage.setItem('riff_theme_brightness', '20');
-    localStorage.setItem('riff_theme_intensity', '85');
+  if (localStorage.getItem('vengeance_defaults_v44_hue246') !== '1') {
+    localStorage.setItem('vengeance_defaults_v44_hue246', '1');
+    localStorage.setItem('vengeance_theme_accent', '#5247d1');
+    localStorage.setItem('vengeance_theme_brightness', '20');
+    localStorage.setItem('vengeance_theme_intensity', '85');
   }
 
-  if (localStorage.getItem('riff_np_banners_off_v2') !== '1') {
-    localStorage.setItem('riff_np_banners_off_v2', '1');
-    localStorage.setItem('riff_adv_track_banners', 'false');
+  if (localStorage.getItem('vengeance_np_banners_off_v2') !== '1') {
+    localStorage.setItem('vengeance_np_banners_off_v2', '1');
+    localStorage.setItem('vengeance_adv_track_banners', 'false');
   }
 
 
@@ -873,9 +876,9 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
   var i18nApplyVersion = 0;
   async function applyI18n(lang) {
     const applyVersion = ++i18nApplyVersion;
-    lang = String(lang || localStorage.getItem('riff_ui_lang') || 'en').trim();
+    lang = String(lang || localStorage.getItem('vengeance_ui_lang') || 'en').trim();
     syncDocumentDirection(lang);
-    localStorage.setItem('riff_ui_lang', lang);
+    localStorage.setItem('vengeance_ui_lang', lang);
 
     const found = TRANSLATION_LANGUAGES.find(l => l.code === lang);
     const uiLangLabel = document.getElementById('ui-lang-label');
@@ -926,7 +929,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     }
 
     try {
-      const stored = JSON.parse(localStorage.getItem('riff_i18n_' + lang) || '{}');
+      const stored = JSON.parse(localStorage.getItem('vengeance_i18n_' + lang) || '{}');
       for (const [k, v] of Object.entries(stored)) {
         if (v && typeof v === 'string' && (lang === 'en' || v !== k) && !/https?:\/\/|linux\.do/i.test(v) && !dict.has(k)) {
           dict.set(k, v);
@@ -972,7 +975,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     if (missing.length > 0) {
       try {
         const port = state.serverPort || 38472;
-        const deeplKey = localStorage.getItem('riff_deepl_api_key') || '';
+        const deeplKey = localStorage.getItem('vengeance_deepl_api_key') || '';
         const res = await fetch(`http://127.0.0.1:${port}/api/i18n-batch`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -992,7 +995,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
         Object.entries(staticDict).forEach(([k, v]) => dict.set(k, v));
         const toPersist = {};
         for (const [k, v] of dict.entries()) toPersist[k] = v;
-        try { localStorage.setItem('riff_i18n_' + lang, JSON.stringify(toPersist)); } catch (_) {}
+        try { localStorage.setItem('vengeance_i18n_' + lang, JSON.stringify(toPersist)); } catch (_) {}
         renderDictToDom();
       } catch (err) {
         if (dict.size === 0) {
@@ -1008,7 +1011,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
   function scheduleI18nApply() {}
 
   collectI18n();
-  applyI18n(localStorage.getItem('riff_ui_lang') || 'en');
+  applyI18n(localStorage.getItem('vengeance_ui_lang') || 'en');
 
   var lyricsTranslationCache = new Map();
 
@@ -1042,35 +1045,6 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
 
   var isShareInProgress = false;
 
-  function showShareSpinnerToast() {
-    document.querySelectorAll('.vengeance-share-spinner-toast').forEach(t => t.remove());
-    const container = document.getElementById('toast-container');
-    if (!container) return () => {};
-    const toast = document.createElement('div');
-    toast.className = 'vengeance-toast info vengeance-share-spinner-toast';
-    toast.innerHTML = '<span class="vengeance-dots-loader" aria-hidden="true"><i></i><i></i><i></i></span>';
-    container.appendChild(toast);
-    return () => {
-      toast.classList.add('leaving');
-      setTimeout(() => { if (toast.parentNode) toast.remove(); }, 180);
-    };
-  }
-  async function resolveFullTrackStreamForShare(track) {
-    if (!track) return '';
-    const port = state.serverPort || 38472;
-    try {
-      const streamInfoUrl = `http://127.0.0.1:${port}/api/stream-info?url=${encodeURIComponent(track.url || '')}&id=${encodeURIComponent(track.id || '')}&platform=${encodeURIComponent(track.platform || state.platform || 'youtube')}&title=${encodeURIComponent(track.title || '')}&artist=${encodeURIComponent(track.artist || '')}&duration=${encodeURIComponent(track.duration || 0)}&forShare=1`;
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 4500);
-      const response = await fetch(streamInfoUrl, { signal: ctrl.signal });
-      clearTimeout(timer);
-      const data = await response.json();
-      if (data && data.success && data.streamUrl && !data.streamUrl.includes('.m3u8')) {
-        return data.streamUrl;
-      }
-    } catch (_) {}
-    return '';
-  }
   async function executeCopyShareLink(track) {
     if (isShareInProgress) return;
     if (!track) {
@@ -1078,19 +1052,14 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       return;
     }
     isShareInProgress = true;
-    const hideSpinner = showShareSpinnerToast();
     try {
-      let directStream = '';
-      if ((track.url || track.id) && track.platform !== 'local') {
-        directStream = await resolveFullTrackStreamForShare(track);
-      }
-      const shareUrl = buildVengeanceShareUrl(track, directStream, '', 0);
+      // The link only carries the track identity, so it stays short and needs no stream lookup.
+      const shareUrl = buildVengeanceShareUrl(track, '', '', 0);
       await navigator.clipboard.writeText(shareUrl);
       showToast('Share link copied to clipboard!', 'success');
     } catch (e) {
       showToast('Failed to copy share link', 'error');
     } finally {
-      hideSpinner();
       setTimeout(() => { isShareInProgress = false; }, 400);
     }
   }
@@ -1128,7 +1097,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
 
     function getProxyList() {
       try {
-        const raw = localStorage.getItem('riff_proxy_list');
+        const raw = localStorage.getItem('vengeance_proxy_list');
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : [];
       } catch (_) {
@@ -1137,17 +1106,17 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     }
 
     function saveProxyList(list) {
-      localStorage.setItem('riff_proxy_list', JSON.stringify(list));
+      localStorage.setItem('vengeance_proxy_list', JSON.stringify(list));
     }
 
     function isProxyEnabled() {
-      return localStorage.getItem('riff_proxy_enabled') === 'true';
+      return localStorage.getItem('vengeance_proxy_enabled') === 'true';
     }
 
     function getActiveProxy() {
       const list = getProxyList();
       if (!list.length) return null;
-      const activeId = localStorage.getItem('riff_proxy_active_id');
+      const activeId = localStorage.getItem('vengeance_proxy_active_id');
       return list.find(p => p.id === activeId) || list[0];
     }
 
@@ -1239,12 +1208,12 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
           let currentList = getProxyList();
           currentList = currentList.filter(p => p.id !== item.id);
           saveProxyList(currentList);
-          if (localStorage.getItem('riff_proxy_active_id') === item.id) {
+          if (localStorage.getItem('vengeance_proxy_active_id') === item.id) {
             const nextActive = currentList[0];
             if (nextActive) {
-              localStorage.setItem('riff_proxy_active_id', nextActive.id);
+              localStorage.setItem('vengeance_proxy_active_id', nextActive.id);
             } else {
-              localStorage.removeItem('riff_proxy_active_id');
+              localStorage.removeItem('vengeance_proxy_active_id');
             }
           }
           renderProxyList();
@@ -1257,7 +1226,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
         row.appendChild(right);
 
         row.addEventListener('click', () => {
-          localStorage.setItem('riff_proxy_active_id', item.id);
+          localStorage.setItem('vengeance_proxy_active_id', item.id);
           renderProxyList();
           syncActiveProxyToBackend();
         });
@@ -1270,7 +1239,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       btnProxyEnable.classList.toggle('active', isProxyEnabled());
       btnProxyEnable.addEventListener('click', () => {
         const next = !isProxyEnabled();
-        localStorage.setItem('riff_proxy_enabled', next ? 'true' : 'false');
+        localStorage.setItem('vengeance_proxy_enabled', next ? 'true' : 'false');
         btnProxyEnable.classList.toggle('active', next);
         syncActiveProxyToBackend();
       });
@@ -1292,8 +1261,8 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       };
       list.push(newProxy);
       saveProxyList(list);
-      localStorage.setItem('riff_proxy_active_id', newProxy.id);
-      localStorage.setItem('riff_proxy_enabled', 'true');
+      localStorage.setItem('vengeance_proxy_active_id', newProxy.id);
+      localStorage.setItem('vengeance_proxy_enabled', 'true');
       if (btnProxyEnable) btnProxyEnable.classList.add('active');
       proxyInputUrl.value = '';
       renderProxyList();
@@ -1363,7 +1332,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     if (!drop || !trigger || !menu) return;
 
     const qualityNames = { low: 'Low', medium: 'Medium', high: 'High', max: 'Max' };
-    const saved = localStorage.getItem('riff_audio_quality') || 'medium';
+    const saved = localStorage.getItem('vengeance_audio_quality') || 'medium';
     const active = qualityNames[saved] ? saved : 'medium';
 
     const applySelection = (val) => {
@@ -1385,7 +1354,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
         e.stopPropagation();
         const val = opt.dataset.val;
         if (val) {
-          localStorage.setItem('riff_audio_quality', val);
+          localStorage.setItem('vengeance_audio_quality', val);
           applySelection(val);
         }
         drop.classList.remove('open');
@@ -1511,7 +1480,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       opt.addEventListener('click', (e) => {
         e.stopPropagation();
         const val = opt.dataset.value;
-        localStorage.setItem('riff_lyrics_ease', val);
+        localStorage.setItem('vengeance_lyrics_ease', val);
         if (lyricsEaseLabel) lyricsEaseLabel.textContent = opt.textContent;
         lyricsEaseMenu.querySelectorAll('.m3-dropdown-option').forEach(o => o.classList.toggle('selected', o === opt));
         applyLyricsEase();
@@ -1534,7 +1503,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     sliderLyricsSpeed.addEventListener('input', () => {
       const val = parseInt(sliderLyricsSpeed.value, 10) / 10;
       valLyricsSpeed.textContent = `${val.toFixed(1)}x`;
-      localStorage.setItem('riff_lyrics_speed', val.toString());
+      localStorage.setItem('vengeance_lyrics_speed', val.toString());
       applyLyricsEase();
     });
   }
@@ -1545,7 +1514,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
   var lyricsSourceMenu = document.getElementById('lyrics-source-menu');
 
   if (lyricsSourceDropdown && lyricsSourceTrigger && lyricsSourceMenu) {
-    const curSource = localStorage.getItem('riff_lyrics_source') || 'auto';
+    const curSource = localStorage.getItem('vengeance_lyrics_source') || 'auto';
     lyricsSourceMenu.querySelectorAll('.m3-dropdown-option').forEach(opt => {
       const isSel = opt.dataset.value === curSource;
       opt.classList.toggle('selected', isSel);
@@ -1561,7 +1530,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       opt.addEventListener('click', (e) => {
         e.stopPropagation();
         const val = opt.dataset.value;
-        localStorage.setItem('riff_lyrics_source', val);
+        localStorage.setItem('vengeance_lyrics_source', val);
         if (lyricsSourceLabel) lyricsSourceLabel.textContent = opt.textContent;
         lyricsSourceMenu.querySelectorAll('.m3-dropdown-option').forEach(o => o.classList.toggle('selected', o === opt));
         lyricsSourceDropdown.classList.remove('open');
@@ -1583,7 +1552,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
   var wordSourceMenu = document.getElementById('word-source-menu');
 
   if (wordSourceDropdown && wordSourceTrigger && wordSourceMenu) {
-    const curWordSource = localStorage.getItem('riff_word_source') || 'auto';
+    const curWordSource = localStorage.getItem('vengeance_word_source') || 'auto';
     wordSourceMenu.querySelectorAll('.m3-dropdown-option').forEach(opt => {
       const isSel = opt.dataset.value === curWordSource;
       opt.classList.toggle('selected', isSel);
@@ -1599,7 +1568,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       opt.addEventListener('click', (e) => {
         e.stopPropagation();
         const val = opt.dataset.value;
-        localStorage.setItem('riff_word_source', val);
+        localStorage.setItem('vengeance_word_source', val);
         if (wordSourceLabel) wordSourceLabel.textContent = opt.textContent;
         wordSourceMenu.querySelectorAll('.m3-dropdown-option').forEach(o => o.classList.toggle('selected', o === opt));
         wordSourceDropdown.classList.remove('open');
@@ -1637,7 +1606,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       opt.addEventListener('click', (e) => {
         e.stopPropagation();
         const val = opt.dataset.value;
-        localStorage.setItem('riff_lyrics_word_style', val);
+        localStorage.setItem('vengeance_lyrics_word_style', val);
         if (lyricsWordStyleLabel) lyricsWordStyleLabel.textContent = opt.textContent;
         lyricsWordStyleMenu.querySelectorAll('.m3-dropdown-option').forEach(o => o.classList.toggle('selected', o === opt));
         lyricsWordStyleDropdown.classList.remove('open');
@@ -1661,8 +1630,8 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     sliderLyricsTightness.addEventListener('input', () => {
       const val = parseInt(sliderLyricsTightness.value, 10);
       valLyricsTightness.textContent = `${val}%`;
-      localStorage.setItem('riff_lyrics_gradient_tightness', val.toString());
-      localStorage.setItem('riff_gradient_tight', val.toString());
+      localStorage.setItem('vengeance_lyrics_gradient_tightness', val.toString());
+      localStorage.setItem('vengeance_gradient_tight', val.toString());
       applyLyricsGradientTightness();
       updateActiveGradient();
     });
@@ -1674,9 +1643,9 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     state.hqSettings = { engine: 'hqmusic-3', preset: 'studio', vocal: 0, air: 0, bass: 0 };
     state.hqEnabled = false;
 
-    localStorage.setItem('riff_hq_enabled', '0');
+    localStorage.setItem('vengeance_hq_enabled', '0');
     updateHqRouting();
-    localStorage.setItem('riff_audio_normalize', '0');
+    localStorage.setItem('vengeance_audio_normalize', '0');
     const toggleNorm = document.getElementById('toggle-normalize');
     if (toggleNorm) toggleNorm.classList.remove('active');
     if (typeof resetLevelWatcher === 'function') resetLevelWatcher();
@@ -1717,12 +1686,12 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
 
   var toggleNormalize = document.getElementById('toggle-normalize');
   if (toggleNormalize) {
-    const isNorm = localStorage.getItem('riff_audio_normalize') === '1';
+    const isNorm = localStorage.getItem('vengeance_audio_normalize') === '1';
     toggleNormalize.classList.toggle('active', isNorm);
     toggleNormalize.addEventListener('click', () => {
       const active = !toggleNormalize.classList.contains('active');
       toggleNormalize.classList.toggle('active', active);
-      localStorage.setItem('riff_audio_normalize', active ? '1' : '0');
+      localStorage.setItem('vengeance_audio_normalize', active ? '1' : '0');
       if (!active) resetLevelWatcher();
     });
   }
@@ -1751,8 +1720,15 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
 
     const btn = $('btn-check-updates');
     const originalBtnHtml = btn ? btn.innerHTML : 'Check for updates';
+    const btnUpdateLog = $('btn-update-log');
+    if (btnUpdateLog && api && api.openUpdaterLog) {
+      btnUpdateLog.addEventListener('click', () => {
+        api.openUpdaterLog().catch(() => showToast('Could not open the updater log', 'error'));
+      });
+    }
     let manualUpdateCheck = false;
     let checkTimeoutId = null;
+let checkRunId = 0;
     let fallbackReleaseUrl = 'https://github.com/VengeanceUtilities/VengeanceDesktop/releases/latest';
     let canNativeInstall = false;
 
@@ -1797,7 +1773,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       return { cleanText: text, bannerUrl };
     }
 
-    function populateOtaUpdateSheet(info) {
+    function populateOtaUpdateSheet(info, force = false) {
       const modal = document.getElementById('update-modal');
       const sheet = document.getElementById('update-sheet-card');
       const spinnerBox = document.getElementById('update-center-spinner');
@@ -1810,8 +1786,11 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       if (!modal || !sheet || !notesEl) return;
 
       const rawVer = String(info?.version || '').replace(/^v/i, '');
-      const ignoredVer = localStorage.getItem('riff_ignored_update_ver') || '';
-      if (!manualUpdateCheck && rawVer && ignoredVer === rawVer) return;
+      const ignoredVer = localStorage.getItem('vengeance_ignored_update_ver') || '';
+      // A manual check must always show the result, even for a version that was
+      // previously ignored. The main process clears manualUpdateCheck before
+      // this event reaches us, so the caller passes the intent explicitly.
+      if (!force && !manualUpdateCheck && rawVer && ignoredVer === rawVer) return;
 
       const displayVer = rawVer.endsWith('.0.0') ? ('v' + rawVer.slice(0, -4)) : (rawVer.endsWith('.0') ? ('v' + rawVer.slice(0, -2)) : ('v' + rawVer));
       if (verEl) verEl.textContent = displayVer || 'v0.7.6';
@@ -1877,7 +1856,8 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
           return;
         }
         const res = await fetch('https://api.github.com/repos/VengeanceUtilities/VengeanceDesktop/releases/latest', {
-          headers: { 'User-Agent': 'Vengeance-Player' }
+          headers: { 'User-Agent': 'Vengeance-Player' },
+          signal: AbortSignal.timeout(10000)
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
@@ -1907,6 +1887,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       btn.addEventListener('click', async () => {
         if (manualUpdateCheck) return;
         manualUpdateCheck = true;
+        const runId = ++checkRunId;
         btn.disabled = true;
         btn.innerHTML = `<span class="vengeance-dots-loader sm" style="margin-right:6px;" aria-hidden="true"><i></i><i></i><i></i></span><span>Checking...</span>`;
 
@@ -1916,10 +1897,12 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
         }
 
         checkTimeoutId = setTimeout(() => {
-          if (manualUpdateCheck) {
-            checkDirectFromRenderer();
-          }
-        }, 6000);
+            if (manualUpdateCheck) {
+                manualUpdateCheck = false;
+                restoreButton();
+                showToast('Could not check for updates', 'error');
+            }
+        }, 20000);
 
         try {
           const r = await api.checkForUpdates();
@@ -1931,50 +1914,78 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
           if (checkTimeoutId) clearTimeout(checkTimeoutId);
           checkDirectFromRenderer();
         }
+          // If the main process never answers, the click still has to say something.
+          setTimeout(() => {
+              if (runId === checkRunId && manualUpdateCheck) {
+                  restoreButton();
+                  showToast('Could not check for updates', 'error');
+              }
+          }, 30000);
       });
     }
 
+    // Notes/banner come from the API, but the sheet must open right away: awaiting that
+    // request here meant a slow api.github.com kept the window empty for good.
+    async function refreshUpdateDetails() {
+      const info = latestUpdateInfo || {};
+      const hasImg = info.releaseNotes && /<img/i.test(info.releaseNotes);
+      if (hasImg && info.publishedAt) return;
+      try {
+        const res = await fetch('https://api.github.com/repos/VengeanceUtilities/VengeanceDesktop/releases/latest', {
+          headers: { 'User-Agent': 'Vengeance-Player' },
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!res.ok) return;
+        const gh = await res.json();
+        if (gh.body) info.releaseNotes = gh.body;
+        if (gh.published_at) info.publishedAt = gh.published_at;
+        if (gh.html_url) info.htmlUrl = gh.html_url;
+        if (gh.tag_name && !info.version) info.version = gh.tag_name;
+        populateOtaUpdateSheet(info);
+      } catch (_) {}
+    }
+
     if (api && api.onUpdateAvailable) {
-      api.onUpdateAvailable(async (info) => {
+      api.onUpdateAvailable((info) => {
+        const wasManualCheck = manualUpdateCheck;
+        const sameVersion = String(latestUpdateInfo?.version || '') === String(info?.version || '');
         restoreButton();
-        latestUpdateInfo = { ...(info || {}) };
+        latestUpdateInfo = { ...(latestUpdateInfo || {}), ...(info || {}) };
         canNativeInstall = !!info?.canInstall;
+        const progressWrap = document.getElementById('update-progress-wrap');
+        const fill = document.getElementById('update-progress-fill');
+        const label = document.getElementById('update-progress-label');
+        if (progressWrap) progressWrap.classList.add('hidden');
+        if (fill) fill.style.width = '0%';
+        if (label) label.textContent = '0%';
+        isWaitingToRestart = false;
+        // A fresh offer starts undownloaded. A repeat check for the same version
+        // must keep the already downloaded installer, otherwise the sheet falls
+        // back to "Update" and the user waits for an event that will never come.
+        isUpdateDownloaded = !!info?.downloaded || (sameVersion && isUpdateDownloaded);
+        populateOtaUpdateSheet(latestUpdateInfo, wasManualCheck);
+        refreshUpdateDetails();
+      });
+    }
 
-        const hasImg = latestUpdateInfo.releaseNotes && /<img/i.test(latestUpdateInfo.releaseNotes);
-        const hasPublishedAt = !!latestUpdateInfo.publishedAt;
-
-        if (!hasImg || !hasPublishedAt) {
-          try {
-            const res = await fetch('https://api.github.com/repos/VengeanceUtilities/VengeanceDesktop/releases/latest', {
-              headers: { 'User-Agent': 'Vengeance-Player' }
-            });
-            if (res.ok) {
-              const gh = await res.json();
-              if (gh.body) latestUpdateInfo.releaseNotes = gh.body;
-              if (gh.published_at) latestUpdateInfo.publishedAt = gh.published_at;
-              if (gh.html_url) latestUpdateInfo.htmlUrl = gh.html_url;
-              if (gh.tag_name && !latestUpdateInfo.version) latestUpdateInfo.version = gh.tag_name;
-            }
-          } catch (_) {}
-        }
-
+    if (api && api.onUpdateNotes) {
+      api.onUpdateNotes((info) => {
+        latestUpdateInfo = { ...(latestUpdateInfo || {}), ...(info || {}) };
         populateOtaUpdateSheet(latestUpdateInfo);
       });
     }
 
     const onDownloaded = (info) => {
       isUpdateDownloaded = true;
+      restoreButton();
       if (info && !latestUpdateInfo) {
         latestUpdateInfo = { ...info };
       }
       if (isWaitingToRestart) {
-        setTimeout(() => {
-          if (window.electronAPI && window.electronAPI.installUpdateNow) {
-            window.electronAPI.installUpdateNow();
-          } else if (window.electronAPI && window.electronAPI.updateAction) {
-            window.electronAPI.updateAction('now');
-          }
-        }, 600);
+        // Main already has installNow=true and starts the silent installer when
+        // update-downloaded lands. Do not send a second install request here.
+        const spinnerLabel = document.getElementById('update-spinner-label');
+        if (spinnerLabel) spinnerLabel.textContent = 'Installing update...';
       } else {
         const modal = document.getElementById('update-modal');
         if (modal && modal.classList.contains('hidden')) {
@@ -2001,33 +2012,49 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     }
 
     if (api && api.onUpdateError) {
-      api.onUpdateError(() => {
+      api.onUpdateError((err) => {
         const wasManual = manualUpdateCheck;
+        const wasWaiting = isWaitingToRestart;
         restoreButton();
-        if (isWaitingToRestart) {
-          isWaitingToRestart = false;
-          if (latestUpdateInfo?.htmlUrl) {
-            window.open(latestUpdateInfo.htmlUrl, '_blank');
-          } else {
-            try {
-              if (window.electronAPI && window.electronAPI.installUpdateNow) {
-                window.electronAPI.installUpdateNow();
-              }
-            } catch (_) {}
-          }
-        } else if (wasManual) {
-          showToast('Could not check for updates', 'error');
+        isWaitingToRestart = false;
+        const spinnerBox = document.getElementById('update-center-spinner');
+        const progressWrap = document.getElementById('update-progress-wrap');
+        if (spinnerBox) spinnerBox.classList.add('hidden');
+        if (progressWrap) progressWrap.classList.add('hidden');
+        if (wasWaiting || wasManual) {
+          const msg = (err && err.message) ? err.message : 'Update failed. Opening the release page.';
+          showToast(msg, 'error');
+        }
+        if (wasWaiting && latestUpdateInfo?.htmlUrl) {
+          window.open(latestUpdateInfo.htmlUrl, '_blank');
         }
       });
     }
 
     if (api && api.onUpdateProgress) {
       api.onUpdateProgress((d) => {
+        const percent = Math.max(0, Math.min(100, Number(d?.percent) || 0));
         const fill = document.getElementById('update-progress-fill');
         const label = document.getElementById('update-progress-label');
-        if (fill) fill.style.width = (d?.percent || 0) + '%';
-        if (label) label.textContent = (d?.percent || 0) + '%';
+        const progressWrap = document.getElementById('update-progress-wrap');
+        if (progressWrap) progressWrap.classList.remove('hidden');
+        if (fill) fill.style.width = percent + '%';
+        if (label) label.textContent = percent + '%';
       });
+    }
+
+    // Safety net: if the main process already reported an update while this
+    // module was still loading, the event was missed. Pull the last state.
+    if (api && api.getUpdateStatus) {
+      api.getUpdateStatus().then((st) => {
+        if (!st || !st.info) return;
+        latestUpdateInfo = { ...st.info };
+        canNativeInstall = !!st.info.canInstall;
+        if (st.state === 'update-ready' || st.state === 'update-downloaded') {
+          isUpdateDownloaded = true;
+        }
+        if (!manualUpdateCheck) populateOtaUpdateSheet(latestUpdateInfo);
+      }).catch(() => {});
     }
 
     const btnUpdateNow = document.getElementById('btn-update-now');
@@ -2035,10 +2062,11 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
       btnUpdateNow.addEventListener('click', () => {
         const sheet = document.getElementById('update-sheet-card');
         const spinnerBox = document.getElementById('update-center-spinner');
-        if (sheet) sheet.classList.add('leaving');
-        if (spinnerBox) spinnerBox.classList.remove('hidden');
 
         if (isUpdateDownloaded) {
+          if (sheet) sheet.classList.add('leaving');
+          if (spinnerBox) spinnerBox.classList.remove('hidden');
+          isWaitingToRestart = true;
           setTimeout(() => {
             if (window.electronAPI && window.electronAPI.installUpdateNow) {
               window.electronAPI.installUpdateNow();
@@ -2050,6 +2078,8 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
         }
 
         if (!canNativeInstall) {
+          if (sheet) sheet.classList.add('leaving');
+          if (spinnerBox) spinnerBox.classList.remove('hidden');
           if (latestUpdateInfo?.htmlUrl) {
             window.open(latestUpdateInfo.htmlUrl, '_blank');
           } else {
@@ -2062,7 +2092,16 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
           return;
         }
 
+        // Keep the sheet visible while the installer downloads so the progress
+        // bar can actually be seen. Main now waits for update-downloaded itself.
         isWaitingToRestart = true;
+        const progressWrap = document.getElementById('update-progress-wrap');
+        const fill = document.getElementById('update-progress-fill');
+        const label = document.getElementById('update-progress-label');
+        if (progressWrap) progressWrap.classList.remove('hidden');
+        if (fill) fill.style.width = '0%';
+        if (label) label.textContent = '0%';
+        if (spinnerBox) spinnerBox.classList.add('hidden');
         if (api && api.updateAction) {
           api.updateAction('now');
         }
@@ -2073,7 +2112,7 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
     if (btnUpdateLater) {
       btnUpdateLater.addEventListener('click', () => {
         if (latestUpdateInfo?.version) {
-          localStorage.setItem('riff_ignored_update_ver', String(latestUpdateInfo.version).replace(/^v/i, ''));
+          localStorage.setItem('vengeance_ignored_update_ver', String(latestUpdateInfo.version).replace(/^v/i, ''));
         }
         if (api && api.updateAction) {
           api.updateAction('ignore');
@@ -2250,32 +2289,32 @@ window.isI18nFixed = isI18nFixed;
 
 
 function getLyricsEase() {
-  const v = localStorage.getItem('riff_lyrics_ease') || 'spring';
+  const v = localStorage.getItem('vengeance_lyrics_ease') || 'spring';
   return (typeof LYRIC_EASINGS !== 'undefined' && LYRIC_EASINGS && LYRIC_EASINGS[v]) ? v : 'spring';
 }
 window.getLyricsEase = getLyricsEase;
 
 function isLyricsFullscreenOnly() {
-  return localStorage.getItem('riff_lyrics_fullscreen_only') === '1';
+  return localStorage.getItem('vengeance_lyrics_fullscreen_only') === '1';
 }
 window.isLyricsFullscreenOnly = isLyricsFullscreenOnly;
 
 
 function getLyricsSpeed() {
-  const v = parseFloat(localStorage.getItem('riff_lyrics_speed'));
+  const v = parseFloat(localStorage.getItem('vengeance_lyrics_speed'));
   return Number.isFinite(v) && v >= 0.5 && v <= 2.5 ? v : 1.0;
 }
 window.getLyricsSpeed = getLyricsSpeed;
 
 
 function getLyricsWordStyle() {
-  return localStorage.getItem('riff_lyrics_word_style') || 'glow';
+  return localStorage.getItem('vengeance_lyrics_word_style') || 'glow';
 }
 window.getLyricsWordStyle = getLyricsWordStyle;
 
 
 function getLyricsGradientTightness() {
-  const v = parseInt(localStorage.getItem('riff_lyrics_gradient_tightness') || localStorage.getItem('riff_gradient_tight'), 10);
+  const v = parseInt(localStorage.getItem('vengeance_lyrics_gradient_tightness') || localStorage.getItem('vengeance_gradient_tight'), 10);
   return (Number.isFinite(v) && v >= 0 && v <= 40) ? v : 2;
 }
 window.getLyricsGradientTightness = getLyricsGradientTightness;

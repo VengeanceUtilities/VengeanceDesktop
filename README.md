@@ -26,7 +26,7 @@
 
 ## Overview
 
-**Vengeance Desktop** brings **YouTube Music**, **SoundCloud**, **Spotify playlists**, and your **local audio library** together in a single, ad-free desktop client. Built with Electron and a custom Web-Audio DSP pipeline, version **1.0.0** features a GPU-composited Liquid Glass UI with an animated moonlit sky backdrop, live BPM & musical key detection, a click-through Gaming HUD overlay, and built-in offline downloads with waveform trimming.
+**Vengeance Desktop** brings **YouTube Music**, **SoundCloud**, **Spotify playlists**, and your **local audio library** together in a single, ad-free desktop client. Built with Electron and a custom Web-Audio DSP pipeline, version **1.2.2** features a GPU-composited Liquid Glass UI with an animated moonlit sky backdrop, live BPM & musical key detection, a click-through Gaming HUD overlay, and built-in offline downloads with waveform trimming.
 
 No account or subscription required. No tracking or telemetry. Never.
 
@@ -101,7 +101,7 @@ No account or subscription required. No tracking or telemetry. Never.
 ## Installation
 
 1. Open the [Latest Release](https://github.com/VengeanceUtilities/VengeanceDesktop/releases/latest) page.
-2. Download `vengeance-<version>-win-x64.exe` (≈ 104 MB).
+2. Download `vengeance-<version>-win-x64.exe` (about 113 MB for version 1.2.2).
    Ignore `latest.yml` and the `.blockmap` — those are auto-updater metadata, not installers.
 3. Run it. Windows SmartScreen warns about an unknown publisher because the build is not
    code-signed yet; [docs/install-windows.md](docs/install-windows.md) explains the
@@ -125,7 +125,7 @@ The app stores everything locally and sends no telemetry. What goes where is des
 [PRIVACY.md](PRIVACY.md).
 ## Build from source
 
-Requirements: Node.js 20+, npm, Windows 10/11.
+Requirements: Node.js 22.12.0+, npm, Windows 10/11.
 
 ```bash
 git clone https://github.com/VengeanceUtilities/VengeanceDesktop.git

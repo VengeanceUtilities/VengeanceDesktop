@@ -279,7 +279,7 @@ window.HomeCache = HomeCache;
     return getTrackCanonicalId(a) === getTrackCanonicalId(b);
   }
 
-  function getTrackTrims() { return safeJson('riff_track_trims', {}); }
+  function getTrackTrims() { return safeJson('vengeance_track_trims', {}); }
   function getTrackTrim(track) {
     if (!track) return null;
     const cid = getTrackCanonicalId(track);
@@ -295,12 +295,12 @@ window.HomeCache = HomeCache;
     } else {
       all[cid] = { start: Math.round(startSec * 10) / 10, end: Math.round(endSec * 10) / 10, updatedAt: Date.now() };
     }
-    try { localStorage.setItem('riff_track_trims', JSON.stringify(all)); } catch (_) {}
+    try { localStorage.setItem('vengeance_track_trims', JSON.stringify(all)); } catch (_) {}
   }
 
   function getTrackArt(t) {
     try {
-      return JSON.parse(localStorage.getItem('riff_track_art') || '{}')[getTrackCanonicalId(t)] || {};
+      return JSON.parse(localStorage.getItem('vengeance_track_art') || '{}')[getTrackCanonicalId(t)] || {};
     } catch (e) {
       return {};
     }
@@ -309,17 +309,17 @@ window.HomeCache = HomeCache;
   function setTrackArt(t, patch) {
     let all = {};
     try {
-      all = JSON.parse(localStorage.getItem('riff_track_art') || '{}');
+      all = JSON.parse(localStorage.getItem('vengeance_track_art') || '{}');
     } catch (e) {}
     const id = getTrackCanonicalId(t);
     if (!id) return;
     const cur = { ...(all[id] || {}), ...patch };
     for (const k in cur) if (cur[k] === undefined || cur[k] === null || cur[k] === '') delete cur[k];
     if (Object.keys(cur).length) all[id] = cur; else delete all[id];
-    localStorage.setItem('riff_track_art', JSON.stringify(all));
+    localStorage.setItem('vengeance_track_art', JSON.stringify(all));
   }
 
-  function getTrackRenames() { return safeJson('riff_track_renames', {}); }
+  function getTrackRenames() { return safeJson('vengeance_track_renames', {}); }
   function saveTrackRename(canonicalId, title, artist, album, url) {
     if (!canonicalId) return;
     const all = getTrackRenames();
@@ -330,7 +330,7 @@ window.HomeCache = HomeCache;
     if (album !== undefined) entry.album = album;
     if (url !== undefined) entry.url = url;
     all[canonicalId] = entry;
-    try { localStorage.setItem('riff_track_renames', JSON.stringify(all)); } catch (_) {}
+    try { localStorage.setItem('vengeance_track_renames', JSON.stringify(all)); } catch (_) {}
   }
   function applyTrackRenames(t) {
     if (!t) return t;
@@ -344,34 +344,33 @@ window.HomeCache = HomeCache;
     }
     return t;
   }
+  var VENGEANCE_SHARE_BASE = 'https://vengeanceutilities.de/share/';
+  // The link only carries what the share page needs: title, artist, the video id and a duration.
+  // The old form embedded the whole signed googlevideo stream URL, which turned a one-line
+  // track link into ~1400 characters and pointed at a foreign player.
   function buildVengeanceShareUrl(track, directStream = '', resolvedUrl = '', maxLen = 0) {
-    if (!track) return 'https://riff.hs.vc/share/';
+    if (!track) return VENGEANCE_SHARE_BASE;
     applyTrackRenames(track);
     const isHttpUrl = (u) => typeof u === 'string' && (u.startsWith('http://') || u.startsWith('https://')) && !u.includes('127.0.0.1');
-    const title = track.title || 'Untitled';
-    const artist = track.artist || '';
-    const fallbackYt = (track.id && track.platform !== 'soundcloud' && track.platform !== 'local') ? ('https://www.youtube.com/watch?v=' + track.id) : '';
-    const trackUrl = resolvedUrl || (isHttpUrl(track.url) ? track.url : fallbackYt);
-    const customArt = typeof getTrackArt === 'function' ? getTrackArt(track) : null;
-    const rawThumb = (customArt && isHttpUrl(customArt.cover))
-      ? customArt.cover
-      : (track.thumbnail || track.cover || (typeof getTrackThumbUrl === 'function' ? getTrackThumbUrl(track) : '') || '');
     const params = new URLSearchParams();
-    params.set('t', 'music');
-    if (title) params.set('n', title);
-    if (artist) params.set('a', artist);
-    if (isHttpUrl(trackUrl)) params.set('url', trackUrl);
-    if (directStream && isHttpUrl(directStream) && !directStream.includes('.m3u8')) params.set('stream', directStream);
-    if (isHttpUrl(rawThumb)) params.set('img', rawThumb);
-    if (track.duration) params.set('dur', String(Math.round(Number(track.duration))));
-    let full = 'https://riff.hs.vc/share/?' + params.toString();
-    if (maxLen > 0 && full.length > maxLen) {
-      params.delete('stream');
-      full = 'https://riff.hs.vc/share/?' + params.toString();
+    params.set('n', track.title || 'Untitled');
+    if (track.artist) params.set('a', track.artist);
+    const trackId = String(track.id || '');
+    const isYouTube = track.platform !== 'soundcloud' && track.platform !== 'local' && /^[A-Za-z0-9_-]{11}$/.test(trackId);
+    if (isYouTube) {
+      params.set('y', trackId);
+    } else {
+      const trackUrl = resolvedUrl || (isHttpUrl(track.url) ? track.url : '');
+      if (isHttpUrl(trackUrl)) params.set('u', trackUrl);
     }
+    // A custom cover is worth the extra characters; everything else is derived from the video id.
+    const customArt = typeof getTrackArt === 'function' ? getTrackArt(track) : null;
+    if (customArt && isHttpUrl(customArt.cover)) params.set('i', customArt.cover);
+    if (track.duration) params.set('d', String(Math.round(Number(track.duration))));
+    let full = VENGEANCE_SHARE_BASE + '?' + params.toString();
     if (maxLen > 0 && full.length > maxLen) {
-      params.delete('img');
-      full = 'https://riff.hs.vc/share/?' + params.toString();
+      params.delete('i');
+      full = VENGEANCE_SHARE_BASE + '?' + params.toString();
     }
     return maxLen > 0 ? full.slice(0, maxLen) : full;
   }
@@ -393,7 +392,7 @@ window.HomeCache = HomeCache;
   function getMixFeedback() {
     const defaultVal = { likedArtists: [], dislikedArtists: [], likedTracks: [], dislikedTracks: [], ratingsByMix: {} };
     try {
-      const raw = localStorage.getItem('riff_mix_feedback');
+      const raw = localStorage.getItem('vengeance_mix_feedback');
       const val = raw ? JSON.parse(raw) : defaultVal;
       if (!val || typeof val !== 'object') return defaultVal;
       if (!Array.isArray(val.likedArtists)) val.likedArtists = [];
@@ -410,7 +409,7 @@ window.HomeCache = HomeCache;
 
   function saveMixFeedback(data) {
     try {
-      localStorage.setItem('riff_mix_feedback', JSON.stringify(data || {}));
+      localStorage.setItem('vengeance_mix_feedback', JSON.stringify(data || {}));
     } catch (_) {}
   }
   window.saveMixFeedback = saveMixFeedback;
@@ -530,7 +529,7 @@ window.HomeCache = HomeCache;
   window.handleDailyMixRating = handleDailyMixRating;
 
 
-  var SEARCH_HISTORY_KEY = 'riff_search_history_v2';
+  var SEARCH_HISTORY_KEY = 'vengeance_search_history_v2';
   var VERIFIED_CHECK_SVG = '<svg class="verified-check" width="14" height="14" viewBox="0 0 24 24" aria-label="Verified artist"><circle cx="12" cy="12" r="11" fill="currentColor"></circle><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="var(--md-sys-color-on-primary, #000)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
 
   function stripFeaturing(title) {
@@ -641,11 +640,57 @@ window.HomeCache = HomeCache;
     };
 
     const openEntry = (entry) => {
-      hide();
-      if (entry.kind === 'track' && entry.track) {
-        playTrack(entry.track, [entry.track], 0, 'search');
-        recordSearchTrack(entry.track);
-      } else if (entry.kind === 'artist') {
+ hide();
+ if (entry.kind === 'track' && entry.track) {
+ const track = entry.track;
+ const playFromList = (list) => {
+ const isMatch = (t) => {
+ if (!t) return false;
+ if (typeof isSameTrack === 'function' && isSameTrack(t, track)) return true;
+ if (typeof getTrackNormalizedKey === 'function') {
+ return getTrackNormalizedKey(t.artist, t.title) === getTrackNormalizedKey(track.artist, track.title);
+ }
+ return false;
+ };
+ const clean = (Array.isArray(list) ? list : []).filter((t) => t && t.title);
+ const hit = clean.find(isMatch) || track;
+ let idx = clean.indexOf(hit);
+ if (idx < 0) {
+ clean.unshift(hit);
+ idx = 0;
+ }
+ if (clean.length === 0) {
+ playTrack(track, [track], 0, 'search');
+ } else {
+ state.isRadioQueue = false;
+ state.queue = [...clean];
+ playTrack(clean[idx], state.queue, idx, 'search');
+ }
+ recordSearchTrack(track);
+ };
+ const existing = Array.isArray(state.searchResults) ? state.searchResults : [];
+ const inList = (t) => Boolean(t && t.title) && ((typeof isSameTrack === 'function' && isSameTrack(t, track)) || (typeof getTrackNormalizedKey === 'function' && getTrackNormalizedKey(t.artist, t.title) === getTrackNormalizedKey(track.artist, track.title)));
+ if (existing.some(inList)) {
+ playFromList(existing);
+ return;
+ }
+ const query = ((track.artist ? track.artist + ' ' : '') + (track.title || '')).trim() || entry.title || '';
+ if (!query || typeof performSearch !== 'function') {
+ playTrack(track, [track], 0, 'search');
+ recordSearchTrack(track);
+ return;
+ }
+ if (input) {
+ input.value = query;
+ if (el.searchClearBtn) el.searchClearBtn.classList.remove('hidden');
+ }
+ Promise.resolve(performSearch(query))
+ .then(() => playFromList(Array.isArray(state.searchResults) ? state.searchResults : []))
+ .catch(() => {
+ playTrack(track, [track], 0, 'search');
+ recordSearchTrack(track);
+ });
+ } else if (entry.kind === 'artist') {
         input.value = '';
         if (el.searchClearBtn) el.searchClearBtn.classList.add('hidden');
         recordSearchArtist(entry.title, entry.thumb, entry.verified);
@@ -814,7 +859,7 @@ window.HomeCache = HomeCache;
 
 
   function getPinnedPlaylists() {
-    return safeJson('riff_pinned_playlists', []);
+    return safeJson('vengeance_pinned_playlists', []);
   }
 
   function isPlaylistPinned(plId) {
@@ -837,7 +882,7 @@ window.HomeCache = HomeCache;
       list.unshift(sId);
       pinned = true;
     }
-    localStorage.setItem('riff_pinned_playlists', JSON.stringify(list));
+    localStorage.setItem('vengeance_pinned_playlists', JSON.stringify(list));
     if (typeof renderPlaylistsList === 'function') renderPlaylistsList();
     if (typeof renderSidebarLibraryFeed === 'function') renderSidebarLibraryFeed();
     showToast(pinned ? 'Playlist pinned' : 'Playlist unpinned');
@@ -968,9 +1013,9 @@ window.HomeCache = HomeCache;
       const updated = state.localTracks || state.localFiles || [];
       const serialized = JSON.stringify(updated);
       localStorage.setItem('devsize_local_tracks', serialized);
-      localStorage.setItem('riff_local_tracks', serialized);
+      localStorage.setItem('vengeance_local_tracks', serialized);
       localStorage.setItem('devsize_local_files', serialized);
-      localStorage.setItem('riff_local_files', serialized);
+      localStorage.setItem('vengeance_local_files', serialized);
     } catch (_) {}
   }
   window.saveLocalTracks = saveLocalTracks;
@@ -1001,14 +1046,14 @@ window.HomeCache = HomeCache;
     fetch('http://127.0.0.1:' + state.serverPort + '/api/library-remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: tracksToRemove.map(t => t?.id).filter(Boolean), clearAll: (state.localFiles || []).length === 0 }) }).catch(() => {});
 
     try {
-      const removedBlacklist = safeJson('riff_removed_local_paths', []);
+      const removedBlacklist = safeJson('vengeance_removed_local_paths', []);
       const mergedBlacklist = Array.from(new Set([...removedBlacklist, ...pathsToRemove, ...idsToRemove]));
-      localStorage.setItem('riff_removed_local_paths', JSON.stringify(mergedBlacklist));
+      localStorage.setItem('vengeance_removed_local_paths', JSON.stringify(mergedBlacklist));
       const serialized = JSON.stringify(updated);
       localStorage.setItem('devsize_local_tracks', serialized);
-      localStorage.setItem('riff_local_tracks', serialized);
+      localStorage.setItem('vengeance_local_tracks', serialized);
       localStorage.setItem('devsize_local_files', serialized);
-      localStorage.setItem('riff_local_files', serialized);
+      localStorage.setItem('vengeance_local_files', serialized);
       if (typeof saveLocalTracks === 'function') saveLocalTracks();
     } catch (_) {}
 
@@ -1033,7 +1078,7 @@ window.HomeCache = HomeCache;
     }
 
     const query = el.favoritesSearchInput ? el.favoritesSearchInput.value.trim().toLowerCase() : '';
-    const userNick = localStorage.getItem('riff_user_nickname') || 'User';
+    const userNick = localStorage.getItem('vengeance_user_nickname') || 'User';
     const totalSec = (state.favorites || []).reduce((acc, t) => acc + (t.duration || 0), 0);
     const totalMin = Math.round(totalSec / 60);
     const hrs = Math.floor(totalSec / 3600);
@@ -1068,7 +1113,7 @@ window.HomeCache = HomeCache;
     if (emptyHint) emptyHint.remove();
 
     const query = el.favoritesSearchInput ? el.favoritesSearchInput.value.trim().toLowerCase() : '';
-    const userNick = localStorage.getItem('riff_user_nickname') || 'User';
+    const userNick = localStorage.getItem('vengeance_user_nickname') || 'User';
     const totalSec = (state.favorites || []).reduce((acc, t) => acc + (t.duration || 0), 0);
     const totalMin = Math.round(totalSec / 60);
     const hrs = Math.floor(totalSec / 3600);
@@ -1173,10 +1218,10 @@ window.HomeCache = HomeCache;
     if (typeof renderSidebarLibraryFeed === 'function') renderSidebarLibraryFeed();
   }
 
-  var TRACK_SORT_KEYS = { favorites: 'riff_favorites_sort', playlist: 'riff_playlist_sort' };
+  var TRACK_SORT_KEYS = { favorites: 'vengeance_favorites_sort', playlist: 'vengeance_playlist_sort' };
 
   function getTrackSortMode(kind) {
-    const key = (typeof TRACK_SORT_KEYS !== 'undefined' && TRACK_SORT_KEYS && TRACK_SORT_KEYS[kind]) || (kind ? `riff_${kind}_sort` : null);
+    const key = (typeof TRACK_SORT_KEYS !== 'undefined' && TRACK_SORT_KEYS && TRACK_SORT_KEYS[kind]) || (kind ? `vengeance_${kind}_sort` : null);
     const stored = key ? localStorage.getItem(key) : null;
     const modes = (typeof TRACK_SORT_MODES !== 'undefined' && Array.isArray(TRACK_SORT_MODES)) ? TRACK_SORT_MODES : ['manual', 'title', 'artist', 'album', 'duration', 'date'];
     return modes.includes(stored) ? stored : 'manual';
@@ -1186,7 +1231,7 @@ window.HomeCache = HomeCache;
     localStorage.setItem(TRACK_SORT_KEYS[kind], TRACK_SORT_MODES.includes(mode) ? mode : 'manual');
   }
 
-  var PINNED_TRACKS_KEY = 'riff_pinned_tracks';
+  var PINNED_TRACKS_KEY = 'vengeance_pinned_tracks';
 
   function pinScopeFor(kind, playlistId) {
     if (kind === 'favorites') return 'favorites';
@@ -1280,7 +1325,7 @@ window.HomeCache = HomeCache;
     const hrs = Math.floor(totalSec / 3600);
     const mins = Math.floor((totalSec % 3600) / 60);
     const totalDurStr = totalSec > 0 ? (hrs > 0 ? `, ${hrs} hr ${mins} min` : `, ${totalMin || 1} min`) : '';
-    const userNick = localStorage.getItem('riff_user_nickname') || 'User';
+    const userNick = localStorage.getItem('vengeance_user_nickname') || 'User';
     if (el.favoritesSubtitle) {
       el.favoritesSubtitle.textContent = query
         ? `${userNick} • ${filtered.length} of ${state.favorites.length} songs${totalDurStr}`
@@ -1424,7 +1469,7 @@ window.HomeCache = HomeCache;
     if (!sec || !listEl) return;
     if (isAddingFavRec) return;
 
-    if (localStorage.getItem('riff_show_fav_recs') === '0' || !state.favorites || !state.favorites.length) {
+    if (localStorage.getItem('vengeance_show_fav_recs') === '0' || !state.favorites || !state.favorites.length) {
       sec.classList.add('hidden');
       return;
     }
@@ -1618,7 +1663,7 @@ window.HomeCache = HomeCache;
 
 
     try {
-      const removedBlacklist = safeJson('riff_removed_local_paths', []);
+      const removedBlacklist = safeJson('vengeance_removed_local_paths', []);
       if (Array.isArray(removedBlacklist) && removedBlacklist.length > 0) {
         const addedSet = new Set();
         for (const t of newTracks) {
@@ -1629,7 +1674,7 @@ window.HomeCache = HomeCache;
           if (t.id) addedSet.add(String(t.id));
         }
         const updatedBlacklist = removedBlacklist.filter(p => !addedSet.has(String(p)));
-        localStorage.setItem('riff_removed_local_paths', JSON.stringify(updatedBlacklist));
+        localStorage.setItem('vengeance_removed_local_paths', JSON.stringify(updatedBlacklist));
       }
     } catch (_) {}
 
@@ -1650,9 +1695,9 @@ window.HomeCache = HomeCache;
     state.localTracks = state.localFiles;
     const serialized = JSON.stringify(state.localFiles);
     try {
-      localStorage.setItem('riff_local_files', serialized);
+      localStorage.setItem('vengeance_local_files', serialized);
       localStorage.setItem('devsize_local_files', serialized);
-      localStorage.setItem('riff_local_tracks', serialized);
+      localStorage.setItem('vengeance_local_tracks', serialized);
       localStorage.setItem('devsize_local_tracks', serialized);
       if (typeof saveLocalTracks === 'function') saveLocalTracks();
     } catch (_) {}
@@ -1691,10 +1736,10 @@ window.HomeCache = HomeCache;
 
   async function renderLocalFiles(forceFetch = false) {
     if (!Array.isArray(state.localFiles)) {
-      state.localFiles = safeArray('riff_local_files');
+      state.localFiles = safeArray('vengeance_local_files');
     }
 
-    const removedBlacklist = new Set(safeJson('riff_removed_local_paths', []).map(String));
+    const removedBlacklist = new Set(safeJson('vengeance_removed_local_paths', []).map(String));
     const shouldKeepLocal = (t) => {
       if (!t) return false;
       const p = String(t.path || t.filePath || t.url || '');
@@ -1731,9 +1776,9 @@ window.HomeCache = HomeCache;
             });
             if (updated) {
               const serialized = JSON.stringify(state.localFiles);
-              localStorage.setItem('riff_local_files', serialized);
+              localStorage.setItem('vengeance_local_files', serialized);
               localStorage.setItem('devsize_local_files', serialized);
-              localStorage.setItem('riff_local_tracks', serialized);
+              localStorage.setItem('vengeance_local_tracks', serialized);
               localStorage.setItem('devsize_local_tracks', serialized);
               state.localTracks = state.localFiles;
               if (state.currentView === 'local') {
@@ -1838,7 +1883,7 @@ window.HomeCache = HomeCache;
         (t.album && t.album.toLowerCase().includes(query))
       );
     }
-    const localSortMode = localStorage.getItem('riff_local_sort') || 'manual';
+    const localSortMode = localStorage.getItem('vengeance_local_sort') || 'manual';
     if (localSortMode === 'title-asc') {
       filtered = [...filtered].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
     } else if (localSortMode === 'added-desc') {
@@ -1923,10 +1968,10 @@ window.HomeCache = HomeCache;
 
   var localSortSelect = document.getElementById('local-sort');
   if (localSortSelect) {
-    localSortSelect.value = localStorage.getItem('riff_local_sort') || 'manual';
+    localSortSelect.value = localStorage.getItem('vengeance_local_sort') || 'manual';
     localSortSelect.addEventListener('change', () => {
       const val = localSortSelect.value;
-      localStorage.setItem('riff_local_sort', val);
+      localStorage.setItem('vengeance_local_sort', val);
       renderLocalFiles(false);
     });
     setupSortDropdown('local-sort-dropdown', 'local-sort-trigger', 'local-sort-menu', 'local-sort-label', localSortSelect);
@@ -2472,7 +2517,7 @@ function proxiedThumb(src) {
         const hrs = Math.floor(totalSec / 3600);
         const mins = Math.floor((totalSec % 3600) / 60);
         const totalDurStr = totalSec > 0 ? (hrs > 0 ? `, ${hrs} hr ${mins} min` : `, ${totalMin || 1} min`) : '';
-        const userNick = localStorage.getItem('riff_user_nickname') || 'User';
+        const userNick = localStorage.getItem('vengeance_user_nickname') || 'User';
         el.favoritesSubtitle.textContent = `${userNick} • ${state.favorites.length} songs${totalDurStr}`;
       }
       if (el.mainContent) el.mainContent.scrollTop = savedScroll;
@@ -2539,7 +2584,7 @@ function proxiedThumb(src) {
   }
 
   function formatRelativeTime(ts) {
-    const lang = (localStorage.getItem('riff_ui_lang') || localStorage.getItem('riff_lang') || 'en').toLowerCase();
+    const lang = (localStorage.getItem('vengeance_ui_lang') || localStorage.getItem('vengeance_lang') || 'en').toLowerCase();
     if (!ts || typeof ts !== 'number' || isNaN(ts)) {
       if (lang === 'ru') return 'только что';
       if (lang === 'uk') return 'щойно';
@@ -2826,7 +2871,7 @@ function proxiedThumb(src) {
     const listEl = document.getElementById('playlist-recs-list');
     if (!sec || !listEl) return;
 
-    if (localStorage.getItem('riff_show_playlist_recs') === '0') {
+    if (localStorage.getItem('vengeance_show_playlist_recs') === '0') {
       sec.classList.add('hidden');
       return;
     }
@@ -3688,8 +3733,8 @@ function proxiedThumb(src) {
   window.renderAccountBadgesUI = renderAccountBadgesUI;
 
   function syncLocalAccountUI() {
-    const nick = (localStorage.getItem('riff_user_nickname') || '').trim() || 'User';
-    const avatar = (localStorage.getItem('riff_user_avatar') || '').trim() || DEFAULT_USER_AVATAR;
+    const nick = (localStorage.getItem('vengeance_user_nickname') || '').trim() || 'User';
+    const avatar = (localStorage.getItem('vengeance_user_avatar') || '').trim() || DEFAULT_USER_AVATAR;
     const navName = document.getElementById('settings-nav-account-name');
     const nickInput = document.getElementById('account-nickname-input');
     const navAvatar = document.getElementById('settings-nav-avatar');
@@ -3747,14 +3792,14 @@ function proxiedThumb(src) {
   if (accountNicknameInput) {
     accountNicknameInput.addEventListener('input', (e) => {
       const val = e.target.value;
-      localStorage.setItem('riff_user_nickname', val);
+      localStorage.setItem('vengeance_user_nickname', val);
       const navName = document.getElementById('settings-nav-account-name');
       if (navName) navName.textContent = val.trim() || 'User';
     });
     accountNicknameInput.addEventListener('blur', () => {
       if (!accountNicknameInput.value.trim()) {
         accountNicknameInput.value = 'User';
-        localStorage.setItem('riff_user_nickname', 'User');
+        localStorage.setItem('vengeance_user_nickname', 'User');
         syncLocalAccountUI();
       }
     });
@@ -3766,7 +3811,7 @@ function proxiedThumb(src) {
       if (window.electronAPI && window.electronAPI.pickMedia) {
         const url = await window.electronAPI.pickMedia();
         if (url) {
-          localStorage.setItem('riff_user_avatar', url);
+          localStorage.setItem('vengeance_user_avatar', url);
           syncLocalAccountUI();
         }
       }
@@ -3776,7 +3821,7 @@ function proxiedThumb(src) {
   var btnResetAccountAvatar = document.getElementById('btn-reset-account-avatar');
   if (btnResetAccountAvatar) {
     btnResetAccountAvatar.addEventListener('click', () => {
-      localStorage.removeItem('riff_user_avatar');
+      localStorage.removeItem('vengeance_user_avatar');
       syncLocalAccountUI();
     });
   }
@@ -3971,7 +4016,11 @@ function proxiedThumb(src) {
             ab = await resp.arrayBuffer().catch(() => null);
           }
         } else {
-          const resp = await fetch(targetUrl, { headers: { Range: 'bytes=0-15000000' } }).catch(() => null);
+          // Nur ein kleines Fenster ziehen: fuer eine Wellenform reichen ~2 MB Audio
+          // (das sind bei 128 kbps rund 2 Minuten). Vorher hat der Trimmer bis zu 15 MB
+          // pro Song geladen und rein lokal gegen 127.0.0.1 gestreamt, was die Leitung
+          // und den Server-Mainthread belastet hat.
+          const resp = await fetch(targetUrl, { headers: { Range: 'bytes=0-2097152' } }).catch(() => null);
           if (resp && resp.ok) {
             ab = await resp.arrayBuffer().catch(() => null);
           }
@@ -3983,13 +4032,16 @@ function proxiedThumb(src) {
         if (!audioBuffer) return;
 
         const channelData = audioBuffer.getChannelData(0);
-        const blockSize = Math.floor(channelData.length / barCount);
+        const blockSize = Math.max(1, Math.floor(channelData.length / barCount));
         const upgraded = new Float32Array(barCount);
         let maxPeak = 0.001;
         for (let b = 0; b < barCount; b++) {
           let sum = 0;
           const startIdx = b * blockSize;
-          for (let j = 0; j < blockSize; j += 4) {
+          // Schrittweite an die Blockgroesse koppeln, sonst wird bei kurzen
+          // Ausschnitten jeder Block nur aus 1-2 Samples geschaetzt.
+          const stride = Math.max(1, Math.min(4, Math.floor(blockSize / 32)));
+          for (let j = 0; j < blockSize; j += stride) {
             const v = Math.abs(channelData[startIdx + j]);
             if (v > sum) sum = v;
           }
@@ -4326,7 +4378,7 @@ function proxiedThumb(src) {
       if (cid) {
         const all = getTrackTrims();
         delete all[cid];
-        try { localStorage.setItem('riff_track_trims', JSON.stringify(all)); } catch (_) {}
+        try { localStorage.setItem('vengeance_track_trims', JSON.stringify(all)); } catch (_) {}
       }
       trimDraft.start = 0;
       trimDraft.end = trimDraft.dur;
@@ -4338,7 +4390,7 @@ function proxiedThumb(src) {
 
   function setDownloadFormat(fmt) {
     selectedFormat = fmt || 'mp3';
-    localStorage.setItem('riff_download_format', selectedFormat);
+    localStorage.setItem('vengeance_download_format', selectedFormat);
     document.querySelectorAll('.format-chip').forEach(c => {
       c.classList.toggle('active', c.dataset.format === selectedFormat);
     });
@@ -4355,7 +4407,7 @@ function proxiedThumb(src) {
       badge.className = 'lossless-warn-badge hidden';
       document.body.appendChild(badge);
     }
-    const isRu = (localStorage.getItem('riff_ui_lang') || localStorage.getItem('riff_lang') || 'en').startsWith('ru');
+    const isRu = (localStorage.getItem('vengeance_ui_lang') || localStorage.getItem('vengeance_lang') || 'en').startsWith('ru');
     const fmtName = (fmt || 'flac').toUpperCase();
     badge.textContent = isRu
       ? `${fmtName} — не магия: стриминговый звук не станет студийным lossless`
@@ -4558,7 +4610,7 @@ function proxiedThumb(src) {
           if (el.downloadBtnText) el.downloadBtnText.textContent = `Downloading ${i + 1}/${tracks.length}`;
           if (el.btnConfirmDownload) el.btnConfirmDownload.title = `Downloading ${i + 1}/${tracks.length}`;
           try {
-            const customDir = state.downloadDir || localStorage.getItem('riff_download_dir') || '';
+            const customDir = state.downloadDir || localStorage.getItem('vengeance_download_dir') || '';
             const thumbUrl = getTrackThumbUrl(t) || t.thumbnail || t.cover || '';
             const downloadUrl = `http://127.0.0.1:${state.serverPort}/api/download?url=${encodeURIComponent(t.url || '')}&id=${encodeURIComponent(t.id || '')}&title=${encodeURIComponent(t.title || '')}&artist=${encodeURIComponent(t.artist || '')}&format=${selectedFormat}&quality=${selectedQuality}&thumbnail=${encodeURIComponent(thumbUrl)}&customDir=${encodeURIComponent(customDir)}`;
             const res = await fetch(downloadUrl);
@@ -4778,7 +4830,7 @@ function proxiedThumb(src) {
             thumbUrl = decodeURIComponent(String(thumbUrl).replace(/^file:\/\//, ''));
           }
         }
-        const customDir = state.downloadDir || localStorage.getItem('riff_download_dir') || '';
+        const customDir = state.downloadDir || localStorage.getItem('vengeance_download_dir') || '';
         const encodeUrl = `http://127.0.0.1:${state.serverPort}/api/encode?title=${encodeURIComponent(t.title || 'untitled')}&artist=${encodeURIComponent(t.artist || 'unknown artist')}&format=${selectedFormat}&quality=${selectedQuality}&thumbnail=${encodeURIComponent(thumbUrl)}&customDir=${encodeURIComponent(customDir)}`;
         const resEncode = await fetch(encodeUrl, {
           method: 'POST',
@@ -4883,7 +4935,7 @@ function proxiedThumb(src) {
   var analysisCache = new Map();
   myWaveCurrentTracks = (Array.isArray(myWaveCurrentTracks) && myWaveCurrentTracks.length > 0) ? myWaveCurrentTracks : [];
   var jumpBackCurrentTracks = [];
-  var homeMode = localStorage.getItem('riff_home_pane') === 'recent' ? 'recent' : 'wave';
+  var homeMode = localStorage.getItem('vengeance_home_pane') === 'recent' ? 'recent' : 'wave';
   var isExtendingMyWave = false;
 
 
@@ -4892,7 +4944,7 @@ function proxiedThumb(src) {
     const cleanId = String(trackId).replace(/[^a-zA-Z0-9_-]/g, '_');
     if (analysisCache.has(cleanId)) return analysisCache.get(cleanId);
     try {
-      const stored = localStorage.getItem(`riff_audio_analysis_${cleanId}`);
+      const stored = localStorage.getItem(`vengeance_audio_analysis_${cleanId}`);
       if (stored) {
         const parsed = JSON.parse(stored);
         analysisCache.set(cleanId, parsed);
@@ -4907,7 +4959,7 @@ function proxiedThumb(src) {
     const cleanId = String(trackId).replace(/[^a-zA-Z0-9_-]/g, '_');
     analysisCache.set(cleanId, analysis);
     try {
-      localStorage.setItem(`riff_audio_analysis_${cleanId}`, JSON.stringify(analysis));
+      localStorage.setItem(`vengeance_audio_analysis_${cleanId}`, JSON.stringify(analysis));
       fetch(`http://127.0.0.1:${state.serverPort}/api/track-analysis`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -5008,8 +5060,8 @@ function proxiedThumb(src) {
     return false;
   }
 
-  var WAVE_SKIPS_KEY = 'riff_wave_skips';
-  var FAILED_TRACKS_KEY = 'riff_failed_tracks';
+  var WAVE_SKIPS_KEY = 'vengeance_wave_skips';
+  var FAILED_TRACKS_KEY = 'vengeance_failed_tracks';
 
 
   function normalizeArtistName(name) {
@@ -5047,7 +5099,7 @@ function proxiedThumb(src) {
 
   function getBlockedArtists() {
     try {
-      const raw = localStorage.getItem('riff_blocked_artists');
+      const raw = localStorage.getItem('vengeance_blocked_artists');
       return Array.isArray(JSON.parse(raw)) ? JSON.parse(raw) : [];
     } catch (_) {
       return [];
@@ -5056,7 +5108,7 @@ function proxiedThumb(src) {
 
   function getBlockedTracks() {
     try {
-      const raw = localStorage.getItem('riff_blocked_tracks');
+      const raw = localStorage.getItem('vengeance_blocked_tracks');
       return Array.isArray(JSON.parse(raw)) ? JSON.parse(raw) : [];
     } catch (_) {
       return [];
@@ -5113,7 +5165,7 @@ function proxiedThumb(src) {
       list.push(clean);
       blocked = true;
     }
-    localStorage.setItem('riff_blocked_artists', JSON.stringify(list));
+    localStorage.setItem('vengeance_blocked_artists', JSON.stringify(list));
     showToast(blocked ? `Blocked artist "${clean}"` : `Unblocked artist "${clean}"`, 'info');
     renderBlockedItemsSettings();
     syncArtistBlockButtonUI();
@@ -5148,7 +5200,7 @@ function proxiedThumb(src) {
       list.push({ key: trackKey, id: trackId, title, artist });
       blocked = true;
     }
-    localStorage.setItem('riff_blocked_tracks', JSON.stringify(list));
+    localStorage.setItem('vengeance_blocked_tracks', JSON.stringify(list));
     showToast(blocked ? `Blocked track "${title || 'Track'}"` : `Unblocked track "${title || 'Track'}"`, 'info');
     renderBlockedItemsSettings();
     return blocked;
@@ -5631,7 +5683,7 @@ function proxiedThumb(src) {
 
   async function generateDailyMixes(force = false) {
     if (!getAdv('my_wave', true)) return null;
-    const sp = (localStorage.getItem('riff_home_layout') || 'spotify') === 'spotify';
+    const sp = (localStorage.getItem('vengeance_home_layout') || 'spotify') === 'spotify';
     if (!sp) return null;
 
     const today = getLocalDateString();
@@ -5962,6 +6014,7 @@ function proxiedThumb(src) {
     }
 
     bindHorizontalWheel(row);
+    if (typeof initHomeRowDrag === 'function') initHomeRowDrag(row);
     requestAnimationFrame(() => updateRowFade(row));
     if (typeof updateSidebarSplitCovers === 'function') updateSidebarSplitCovers();
     refreshOverflowFades(row);
@@ -5990,11 +6043,11 @@ function proxiedThumb(src) {
       btnResetRecommendations.disabled = true;
       try {
         const recKeys = [
-          'riff_daily_mixes',
-          'riff_my_wave_cache',
-          'riff_wave_skips',
-          'riff_failed_tracks',
-          'riff_mix_feedback'
+          'vengeance_daily_mixes',
+          'vengeance_my_wave_cache',
+          'vengeance_wave_skips',
+          'vengeance_failed_tracks',
+          'vengeance_mix_feedback'
         ];
         recKeys.forEach(k => {
           try { localStorage.removeItem(k); } catch (_) {}
@@ -6385,7 +6438,7 @@ function proxiedThumb(src) {
     return pinned;
   }
 
-  var SIDEBAR_LIBRARY_TRACKS_KEY = 'riff_sidebar_library_tracks';
+  var SIDEBAR_LIBRARY_TRACKS_KEY = 'vengeance_sidebar_library_tracks';
   function getSidebarLibraryTracks() {
     const arr = safeJson(SIDEBAR_LIBRARY_TRACKS_KEY, []);
     return Array.isArray(arr) ? arr : [];
@@ -6437,11 +6490,11 @@ function proxiedThumb(src) {
     if (!feed) return;
     feed.dataset.tab = currentSidebarLibFilter;
 
-    const sbSortMode = localStorage.getItem('riff_sb_lib_sort') || 'Recents';
+    const sbSortMode = localStorage.getItem('vengeance_sb_lib_sort') || 'Recents';
     const structureSig = [
       currentSidebarLibFilter,
       sbSortMode,
-      localStorage.getItem('riff_sidebar_custom_order') || '',
+      localStorage.getItem('vengeance_sidebar_custom_order') || '',
       getSidebarPinnedTracks().map(t => t.id || t.title).join(','),
       getSidebarLibraryTracks().map(t => t.id || t.title).join(','),
       (state.playlists || []).map(p => `${p.id}:${p.name}:${p.cover || ''}:${isPlaylistPinned(p.id)}:${p.tracks && p.tracks.length > 0 ? (p.tracks[0]?.id || '1') : '0'}`).join('|'),
@@ -6576,7 +6629,7 @@ function proxiedThumb(src) {
 
       let customOrderMap = null;
       try {
-        const rawCustom = localStorage.getItem('riff_sidebar_custom_order');
+        const rawCustom = localStorage.getItem('vengeance_sidebar_custom_order');
         if (rawCustom) {
           const parsed = JSON.parse(rawCustom);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -6664,7 +6717,7 @@ function proxiedThumb(src) {
         frag.appendChild(row);
       });
     } else if (currentSidebarLibFilter === 'albums') {
-      if (localStorage.getItem('riff_show_local') !== 'false') {
+      if (localStorage.getItem('vengeance_show_local') !== 'false') {
         const localRow = document.createElement('div');
         localRow.className = 'sb-lib-row' + (state.currentView === 'local' ? ' active' : '');
         localRow.title = t('My files');
@@ -6755,8 +6808,7 @@ function proxiedThumb(src) {
             feed._lastSig = '';
             renderSidebarLibraryFeed(false);
           } else {
-            const head = (state.queue || []).slice(0, state.queueIndex + 1);
-            state.queue = [...head];
+
             state._autoplayPool = [];
             state._autoplayAnchorSeeds = null;
             if (typeof ensureAutoplayBuffer === 'function') ensureAutoplayBuffer();

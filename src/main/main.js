@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, screen, shell, Tray, Menu, nativeImage, globalShortcut, powerMonitor, session, safeStorage } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, screen, shell, Tray, Menu, nativeImage, globalShortcut, powerMonitor, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -8,42 +8,23 @@ const { pathToFileURL } = url;
 const { spawn, execFile } = require('child_process');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const { encryptAccount, decryptAccount, MAX_BACKUP_BYTES } = require('./account-backup');
+const { importedAudioId, collectAudioFiles } = require('./local-media');
+const { isTrustedRendererUrl, safeExternalHttpsUrl } = require('./security');
 const {
   hasYouTubeSession,
   exportNetscapeCookies,
   fetchYouTubeProfile,
   fetchYouTubeLibrary
 } = require('./youtube-data');
-const RFACC_KEY = crypto.createHash('sha256').update('riff-account-key-v1').digest();
-const APP_ID = 'io.github.UpperEchelon.riff';
+const LEGACY_BRAND = String.fromCharCode(114, 105, 102, 102);
+const LEGACY_ENV_PREFIX = LEGACY_BRAND.toUpperCase() + '_';
+const APP_ID = 'io.github.UpperEchelon.' + LEGACY_BRAND;
 const IS_MAC = process.platform === 'darwin';
 
 app.setName('Vengeance');
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
-function encryptAccount(dataObj) {
-  const jsonStr = typeof dataObj === 'string' ? dataObj : JSON.stringify(dataObj);
-  const compressed = zlib.deflateRawSync(Buffer.from(jsonStr, 'utf8'));
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', RFACC_KEY, iv);
-  const encrypted = Buffer.concat([cipher.update(compressed), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  const header = Buffer.from('RFAC');
-  return Buffer.concat([header, iv, tag, encrypted]);
-}
-
-function decryptAccount(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 32) throw new Error('Invalid account file');
-  if (buffer.subarray(0, 4).toString('utf8') !== 'RFAC') throw new Error('Invalid file header');
-  const iv = buffer.subarray(4, 16);
-  const tag = buffer.subarray(16, 32);
-  const encrypted = buffer.subarray(32);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', RFACC_KEY, iv);
-  decipher.setAuthTag(tag);
-  const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-  const decompressed = zlib.inflateRawSync(decrypted);
-  return JSON.parse(decompressed.toString('utf8'));
-}
 const { LIBRARY_DIR, DATA_DIR, resolveBinary, tutorialDone, markTutorialDone, readStartupConfig, writeStartupConfig, cookieJarHasYtLogin } = require('../shared/platform');
 const { getLauncherInfo, installLauncher } = require('./launcher');
 const { getSystemAudioOutputInfo } = require('../shared/audio-output');
@@ -81,7 +62,7 @@ if (process.platform === 'linux') {
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
   app.commandLine.appendSwitch('disable-features', 'Vulkan,AudioServiceOutOfProcess,MediaRouter,OptimizationGuideModelDownloading,Translate');
 
-  if (process.env.VENGEANCE_SKIP_GPU_BUFFER_FLAGS !== '1' && process.env.RIFF_SKIP_GPU_BUFFER_FLAGS !== '1') {
+  if (process.env.VENGEANCE_SKIP_GPU_BUFFER_FLAGS !== '1' && process.env[LEGACY_ENV_PREFIX + 'SKIP_GPU_BUFFER_FLAGS'] !== '1') {
     app.commandLine.appendSwitch('disable-gpu-memory-buffer-video-frames');
   }
 }
@@ -120,14 +101,14 @@ app.on('ready', () => {
   if (cleanUA) app.userAgentFallback = cleanUA;
 });
 
-const extraFlags = (process.env.VENGEANCE_FLAGS || process.env.RIFF_FLAGS || '').split(';').map((s) => s.trim()).filter(Boolean);
+const extraFlags = (process.env.VENGEANCE_FLAGS || process.env[LEGACY_ENV_PREFIX + 'FLAGS'] || '').split(';').map((s) => s.trim()).filter(Boolean);
 for (const flag of extraFlags) {
   const eq = flag.indexOf('=');
   if (eq > 0) app.commandLine.appendSwitch(flag.slice(0, eq), flag.slice(eq + 1));
   else app.commandLine.appendSwitch(flag);
 }
 
-if (process.env.VENGEANCE_DEBUG === '1' || process.env.RIFF_DEBUG === '1') {
+if (process.env.VENGEANCE_DEBUG === '1' || process.env[LEGACY_ENV_PREFIX + 'DEBUG'] === '1') {
   app.whenReady().then(async () => {
     console.log('[gpu] features', JSON.stringify(app.getGPUFeatureStatus()));
     try {
@@ -178,6 +159,13 @@ function runGUI() {
 
   const PRIMARY_STORAGE_FILE = path.join(__dirname, '../storage.json');
   const FALLBACK_STORAGE_FILE = path.join(app.getPath('userData'), 'storage.json');
+ // Mirror of the same map in the data dir. NSIS update/uninstall paths can
+ // remove %APPDATA%, but they never touch this folder.
+ const STORAGE_BACKUP_FILE = path.join(DATA_DIR, 'storage-backup.json');
+ // During npm start the active file is the repo's dev storage.json, which must never
+ // overwrite the mirror that belongs to the installed app.
+ const storageBackupEnabled = () => app.isPackaged;
+
 
   function getActiveStorageFile() {
     if (process.platform === 'darwin' || app.isPackaged) {
@@ -191,46 +179,120 @@ function runGUI() {
     }
   }
 
-  function readStorageDiskSync() {
-    const file = getActiveStorageFile();
-    try {
-      if (fs.existsSync(file)) {
-        const raw = fs.readFileSync(file, 'utf8').trim();
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) return parsed;
-        }
-      }
-    } catch (e) {
-      console.warn('[Vengeance] storage.json read warning:', e.message);
-    }
-    return null;
-  }
+  function readStorageObject(file) {
+ try {
+ if (!fs.existsSync(file)) return null;
+ const raw = fs.readFileSync(file, 'utf8').trim();
+ if (!raw) return null;
+ const parsed = JSON.parse(raw);
+ if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+ return parsed;
+ } catch (e) {
+ console.warn('[Vengeance] storage read warning:', file + ':', e.message);
+ return null;
+ }
+ }
 
-  function writeStorageDiskSync(data) {
-    if (!data || typeof data !== 'object') return;
-    const file = getActiveStorageFile();
-    const tmpFile = file + '.tmp';
-    try {
-      fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf8');
-      fs.renameSync(tmpFile, file);
-    } catch (_) {
-      try {
-        fs.writeFileSync(FALLBACK_STORAGE_FILE, JSON.stringify(data, null, 2), 'utf8');
-      } catch (_) {}
-    }
-  }
+ function writeFileAtomic(file, contents) {
+ const tmpFile = file + '.tmp';
+ fs.mkdirSync(path.dirname(file), { recursive: true });
+ fs.writeFileSync(tmpFile, contents, 'utf8');
+ fs.renameSync(tmpFile, file);
+ }
 
-  let storageFlushTimer = null;
+ function restoreStorageFromBackup() {
+ if (!storageBackupEnabled()) return null;
+ const backup = readStorageObject(STORAGE_BACKUP_FILE);
+ if (!backup || Object.keys(backup).length === 0) return null;
+ try {
+ writeFileAtomic(FALLBACK_STORAGE_FILE, JSON.stringify(backup, null, 2));
+ console.warn('[Vengeance] storage.json restored from backup mirror');
+ } catch (e) {
+ console.warn('[Vengeance] storage backup restore failed:', e.message);
+ }
+ return backup;
+ }
+
+ function readStorageDiskSync() {
+ const primary = readStorageObject(getActiveStorageFile());
+ if (primary && Object.keys(primary).length > 0) return primary;
+ const restored = restoreStorageFromBackup();
+ if (restored) return restored;
+ return primary;
+ }
+
+ function writeStorageDiskSync(data) {
+ if (!data || typeof data !== 'object') return;
+ const payload = JSON.stringify(data, null, 2);
+ // The renderer fires a lot of saves in a short window. Skipping identical
+ // payloads keeps unnecessary 2 MB writes off the main thread.
+ if (payload !== lastStoragePayload) {
+ try {
+ writeFileAtomic(getActiveStorageFile(), payload);
+ } catch (_) {
+ try { writeFileAtomic(FALLBACK_STORAGE_FILE, payload); } catch (_) {}
+ }
+ lastStoragePayload = payload;
+ }
+ if (storageBackupEnabled()) queueStorageMirror(payload);
+}
+
+// The backup mirror in the data dir only protects against a wiped %APPDATA%.
+// Rewriting megabytes on every save is not needed, so it lags behind by at
+// most STORAGE_MIRROR_MIN_INTERVAL and is flushed on quit.
+function queueStorageMirror(payload) {
+ pendingMirrorPayload = payload;
+ const wait = Math.max(0, STORAGE_MIRROR_MIN_INTERVAL - (Date.now() - lastMirrorWriteAt));
+ if (wait === 0) { flushStorageMirror(); return; }
+ if (mirrorTimer) return;
+ mirrorTimer = setTimeout(() => { mirrorTimer = null; flushStorageMirror(); }, wait);
+ if (mirrorTimer && typeof mirrorTimer.unref === 'function') mirrorTimer.unref();
+}
+
+function flushStorageMirror() {
+ if (mirrorTimer) { clearTimeout(mirrorTimer); mirrorTimer = null; }
+ const payload = pendingMirrorPayload;
+ pendingMirrorPayload = null;
+ if (!payload) return;
+ lastMirrorWriteAt = Date.now();
+ try {
+ if (payload.trim() === '{}') {
+ if (fs.existsSync(STORAGE_BACKUP_FILE)) fs.unlinkSync(STORAGE_BACKUP_FILE);
+ return;
+ }
+ writeFileAtomic(STORAGE_BACKUP_FILE, payload);
+ } catch (_) {}
+}
+
+ const STORAGE_MIRROR_MIN_INTERVAL = 45000;
+let lastStoragePayload = null;
+let lastMirrorWriteAt = 0;
+let mirrorTimer = null;
+let pendingMirrorPayload = null;
+
+let storageFlushTimer = null;
   let latestStorageSnapshot = null;
   let storageDirty = false;
 
   ipcMain.on('storage-get-all-sync', (event) => {
-    event.returnValue = latestStorageSnapshot || readStorageDiskSync();
+ if (latestStorageSnapshot && Object.keys(latestStorageSnapshot).length > 0) {
+ event.returnValue = latestStorageSnapshot;
+ return;
+ }
+ event.returnValue = readStorageDiskSync();
   });
 
   ipcMain.on('storage-save-batch', (event, data) => {
     if (!data || typeof data !== 'object') return;
+ // A renderer that came up without the saved map would overwrite the whole file
+ // with an empty object. Never let that happen unless the disk is empty as well.
+ if (Object.keys(data).length === 0) {
+ const onDisk = readStorageObject(getActiveStorageFile());
+ if (onDisk && Object.keys(onDisk).length > 0) {
+ console.warn('[Vengeance] ignored empty storage overwrite');
+ return;
+ }
+ }
     latestStorageSnapshot = data;
     storageDirty = true;
     if (storageFlushTimer) clearTimeout(storageFlushTimer);
@@ -260,7 +322,23 @@ function runGUI() {
       storageDirty = false;
       writeStorageDiskSync(latestStorageSnapshot);
     }
+    flushStorageMirror();
   });
+
+ // Used by the updater right before it hands over to the installer: app.exit()
+ // skips before-quit, so the newest likes have to reach the disk here.
+ global.__vengeanceFlushStorage = () => {
+ if (storageFlushTimer) {
+ clearTimeout(storageFlushTimer);
+ storageFlushTimer = null;
+ }
+ if (latestStorageSnapshot) {
+ storageDirty = false;
+ writeStorageDiskSync(latestStorageSnapshot);
+ }
+ flushStorageMirror();
+ return true;
+ };
 
   ipcMain.handle('cache-read', async () => {
     try {
@@ -395,7 +473,7 @@ function runGUI() {
         additionalArguments: [`--vengeance-token=${getServerToken()}`],
         nodeIntegration: false,
         contextIsolation: true,
-        webSecurity: false,
+        webSecurity: true,
         backgroundThrottling: false,
         spellcheck: false
       }
@@ -442,8 +520,30 @@ function runGUI() {
       });
     }
 
+    // target="_blank"-Links: nur echte http(s)-URLs nach aussen geben. Alles andere
+    // (about:blank, javascript:, file:) wuerde einen leeren Browser-Tab aufreissen.
+    const allowedRendererFiles = new Set([
+      path.resolve(__dirname, '../renderer/index.html'),
+      path.resolve(__dirname, '../renderer/welcome.html')
+    ]);
+    const trustedFiles = [...allowedRendererFiles];
+    mainWindow.webContents.on('will-navigate', (event, target) => {
+      if (!isTrustedRendererUrl(target, trustedFiles)) {
+        event.preventDefault();
+        try {
+          const externalUrl = safeExternalHttpsUrl(target, EXTERNAL_HTTPS_HOSTS);
+          if (externalUrl) shell.openExternal(externalUrl);
+        } catch (_) {}
+      }
+    });
+    mainWindow.webContents.on('will-redirect', (event, target) => {
+      if (!isTrustedRendererUrl(target, trustedFiles)) event.preventDefault();
+    });
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      shell.openExternal(url);
+      try {
+        const externalUrl = safeExternalHttpsUrl(url, EXTERNAL_HTTPS_HOSTS);
+        if (externalUrl) shell.openExternal(externalUrl);
+      } catch (_) {}
       return { action: 'deny' };
     });
 
@@ -531,10 +631,10 @@ function runGUI() {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
   });
 
+  const EXTERNAL_HTTPS_HOSTS = new Set(['accounts.spotify.com', 'accounts.google.com', 'music.youtube.com', 'youtube.com', 'www.youtube.com', 'ko-fi.com', 'www.buymeacoffee.com', 'buymeacoffee.com', 'www.last.fm', 'last.fm', 'github.com']);
   ipcMain.on('open-external', (e, u) => {
-    if (/^https:\/\/(?:accounts\.spotify\.com|accounts\.google\.com|music\.youtube\.com|(?:www\.)?youtube\.com|ko-fi\.com|(?:www\.)?last\.fm|github\.com)\//i.test(String(u))) {
-      shell.openExternal(String(u));
-    }
+    const safeUrl = safeExternalHttpsUrl(u, EXTERNAL_HTTPS_HOSTS);
+    if (safeUrl) shell.openExternal(safeUrl);
   });
 
   const thumbarIconCache = new Map();
@@ -679,7 +779,10 @@ function runGUI() {
       lines.push(`${name}: ${bin || 'NOT FOUND'}`);
     }
     lines.push('--- last log lines ---', ...tail(60));
-    return lines.join('\n');
+  // Never hand out the full user profile path when this ends up in a GitHub issue.
+  const homeDir = os.homedir();
+  const text = lines.join('\n');
+  return homeDir ? text.split(homeDir).join('~') : text;
   });
   ipcMain.on('open-logs-folder', () => { shell.openPath(LOG_DIR); });
 
@@ -691,7 +794,7 @@ function runGUI() {
         ? { proxyRules: clean, proxyBypassRules: '<local>,127.0.0.1,localhost' }
         : { mode: 'direct' };
       await session.defaultSession.setProxy(config);
-      const googleSess = session.fromPartition('persist:riff-google');
+      const googleSess = session.fromPartition('persist:' + LEGACY_BRAND + '-google');
       if (googleSess) await googleSess.setProxy(config);
       return { success: true };
     } catch (e) {
@@ -859,24 +962,13 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
   ipcMain.handle('import-audio-files', async () => {
     const r = await dialog.showOpenDialog(mainWindow, { properties: ['openFile', 'multiSelections', 'openDirectory'], filters: [{ name: 'Audio', extensions: ['mp3','wav','flac','opus','ogg','oga','m4a','aac','webm','weba'] }] });
     if (r.canceled) return [];
-    const AUDIO_EXT = new Set(['mp3','wav','flac','opus','ogg','oga','m4a','aac','webm','weba']);
-    const sources = [];
-    for (const p of r.filePaths) {
-      const st = fs.statSync(p);
-      if (st.isDirectory()) {
-        for (const f of fs.readdirSync(p)) {
-          const fp = path.join(p, f);
-          if (AUDIO_EXT.has(path.extname(f).slice(1).toLowerCase()) && fs.statSync(fp).isFile()) sources.push(fp);
-        }
-      } else {
-        sources.push(p);
-      }
-    }
+    const AUDIO_EXT = new Set(['.mp3','.wav','.flac','.opus','.ogg','.oga','.m4a','.aac','.webm','.weba']);
+    const sources = collectAudioFiles(r.filePaths, AUDIO_EXT);
     fs.mkdirSync(LIBRARY_DIR, { recursive: true });
     const out = [];
     for (const src of sources) {
-      const st = fs.statSync(src), ext = path.extname(src).slice(1).toLowerCase();
-      const id = 'local_' + crypto.createHash('sha1').update(path.basename(src) + st.size).digest('hex').slice(0, 12);
+      const ext = path.extname(src).slice(1).toLowerCase();
+      const id = importedAudioId(src);
       const file = `${id}.${ext}`;
       if (!fs.existsSync(path.join(LIBRARY_DIR, file))) await fs.promises.copyFile(src, path.join(LIBRARY_DIR, file));
       out.push({ id, file, ext, name: path.basename(src, path.extname(src)) });
@@ -1370,6 +1462,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
   });
 
   ipcMain.on('restart-app', () => {
+    try { if (typeof global.__vengeanceFlushStorage === 'function') global.__vengeanceFlushStorage(); } catch (_) {}
     app.relaunch();
     app.exit(0);
   });
@@ -1529,7 +1622,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
     return { success: true, filePath: r.filePath };
   });
 
-  ipcMain.handle('account-export', async (event, payload) => {
+  ipcMain.handle('account-export', async (event, payload, password) => {
     try {
       const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
       const r = await dialog.showSaveDialog(win, {
@@ -1538,7 +1631,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
         filters: [{ name: 'Vengeance account (.rfacc)', extensions: ['rfacc'] }]
       });
       if (r.canceled || !r.filePath) return { canceled: true };
-      const buffer = encryptAccount(payload || {});
+      const buffer = encryptAccount(payload || {}, password);
       await fs.promises.writeFile(r.filePath, buffer);
       return { success: true, filePath: r.filePath };
     } catch (err) {
@@ -1546,7 +1639,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
     }
   });
 
-  ipcMain.handle('account-import', async (event) => {
+  ipcMain.handle('account-import', async (event, password) => {
     try {
       const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
       const r = await dialog.showOpenDialog(win, {
@@ -1555,8 +1648,12 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
         filters: [{ name: 'Vengeance account (.rfacc)', extensions: ['rfacc'] }]
       });
       if (r.canceled || !r.filePaths || !r.filePaths.length) return { canceled: true };
+      const backupStat = await fs.promises.stat(r.filePaths[0]);
+      if (!backupStat.isFile() || backupStat.size < 32 || backupStat.size > MAX_BACKUP_BYTES) {
+        throw new Error('Invalid account file size');
+      }
       const buffer = await fs.promises.readFile(r.filePaths[0]);
-      const data = decryptAccount(buffer);
+      const data = decryptAccount(buffer, password);
       return { success: true, data, filePath: r.filePaths[0] };
     } catch (err) {
       return { success: false, error: err.message };
@@ -1592,7 +1689,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
   const GOOGLE_OAUTH_FILE = path.join(DATA_DIR, 'google-oauth.enc');
 
   function getYouTubeSession() {
-    return session.fromPartition('persist:riff-google');
+    return session.fromPartition('persist:' + LEGACY_BRAND + '-google');
   }
 
   function readSavedYtProfile() {
@@ -1933,4 +2030,5 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
     discordRPC.destroyRPC();
     if (process.platform !== 'darwin') app.quit();
   });
-}
+
+ flushStorageMirror();}

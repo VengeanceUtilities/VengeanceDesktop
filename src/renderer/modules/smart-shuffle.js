@@ -2,7 +2,6 @@
   'use strict';
 
   var KEY = 'vengeance_smart_shuffle';
-  var LEGACY_KEY = 'riff_smart_shuffle';
   var EVERY = 3;
   var BUFFER_TARGET = 3;
   var BUFFER_MAX = 6;
@@ -56,10 +55,26 @@
     }
     ((state && state.queue) || []).forEach(add);
     if (includeBuffer) buffer.forEach(add);
-    return { ids: ids, keys: keys };
+    if (state && Array.isArray(state.history)) state.history.slice(0, 60).forEach(add);
+ if (state && state._smartSeenIds instanceof Set) state._smartSeenIds.forEach(function (id) { if (id) ids.add(String(id)); });
+ if (state && state._smartSeenKeys instanceof Set) state._smartSeenKeys.forEach(function (k) { if (k && k !== '::') keys.add(String(k)); });
+ return { ids: ids, keys: keys };
   }
 
-  function isDuplicate(t, avoid) {
+  function rememberSuggestion(state, t) {
+ if (!state || !t) return;
+ if (!(state._smartSeenIds instanceof Set)) state._smartSeenIds = new Set();
+ if (!(state._smartSeenKeys instanceof Set)) state._smartSeenKeys = new Set();
+ var id = canonId(t);
+ if (id) state._smartSeenIds.add(id);
+ var k = normKey(t);
+ if (k && k !== '::') state._smartSeenKeys.add(k);
+ if (state._smartSeenIds.size > 600) state._smartSeenIds.clear();
+ if (state._smartSeenKeys.size > 600) state._smartSeenKeys.clear();
+}
+
+
+function isDuplicate(t, avoid) {
     var id = canonId(t);
     if (id && avoid.ids.has(id)) return true;
     var k = normKey(t);
@@ -74,16 +89,13 @@
     isEnabled: function () {
       var s = store();
       if (!s) return false;
-      var v = s.getItem(KEY);
-      if (v === null) v = s.getItem(LEGACY_KEY);
-      return v === '1';
+      return s.getItem(KEY) === '1';
     },
 
     setEnabled: function (on) {
       var s = store();
       if (s) {
         s.setItem(KEY, on ? '1' : '0');
-        if (s.getItem(LEGACY_KEY) !== null) s.removeItem(LEGACY_KEY);
       }
       SmartShuffle.reset();
     },
@@ -104,17 +116,35 @@
     bufferedCount: function () { return buffer.length; },
 
     onShuffleAdvance: function (state) {
-      if (!SmartShuffle.isEnabled()) return null;
-      counter++;
-      if (counter < EVERY) return null;
-      var t = SmartShuffle.takeCandidate(state);
-      if (!t) return null;
-      counter = 0;
-      stats.injected++;
-      return t;
-    },
+ if (!SmartShuffle.isEnabled()) return null;
+ var queue = (state && Array.isArray(state.queue)) ? state.queue : [];
+ var cur = state && state.currentTrack;
+ var curIdx = (state && typeof state.queueIndex === 'number') ? state.queueIndex : -1;
+ var playedIds = (state && state._shufflePlayedIds instanceof Set) ? state._shufflePlayedIds : null;
+ var playedIndices = (state && state._shufflePlayedIndices instanceof Set) ? state._shufflePlayedIndices : null;
+ // Wenn nichts Ungespieltes mehr ansteht, sofort eine Empfehlung einschieben,
+ // statt den laufenden Song erneut zu spielen.
+ var hasUpcoming = queue.some(function (t, i) {
+ if (!t || !t.title || i <= curIdx) return false;
+ if (cur && isSameTrack(t, cur)) return false;
+ if (isBlocked(t)) return false;
+ if (playedIndices && playedIndices.has(i)) return false;
+ if (playedIds) {
+ var cid = canonId(t);
+ if (cid && playedIds.has(cid)) return false;
+ }
+ return true;
+ });
+ counter++;
+ if (counter < EVERY && hasUpcoming) return null;
+ var t = SmartShuffle.takeCandidate(state);
+ if (!t) return null;
+ counter = 0;
+ stats.injected++;
+ return t;
+},
 
-    takeCandidate: function (state) {
+takeCandidate: function (state) {
       var avoid = buildAvoid(state, false);
       while (buffer.length) {
         var cand = buffer.shift();
@@ -131,6 +161,7 @@
       var base = typeof state.queueIndex === 'number' ? state.queueIndex : -1;
       var idx = Math.max(0, Math.min(base + 1, state.queue.length));
       track._smartSuggestion = true;
+ rememberSuggestion(state, track);
       state.queue.splice(idx, 0, track);
 
       var set = state._shufflePlayedIndices;
