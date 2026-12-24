@@ -59,19 +59,20 @@ test('smart shuffle is off by default and persists the toggle', () => {
   assert.strictEqual(win.localStorage.getItem('vengeance_smart_shuffle'), '0');
 });
 
-test('reads the legacy riff key once and migrates it on write', () => {
+test('reads and updates vengeance_smart_shuffle state', () => {
   const { api, win } = load();
-  win.localStorage.setItem('riff_smart_shuffle', '1');
+  win.localStorage.setItem('vengeance_smart_shuffle', '1');
   assert.strictEqual(api.isEnabled(), true);
-  api.setEnabled(true);
-  assert.strictEqual(win.localStorage.getItem('vengeance_smart_shuffle'), '1');
-  assert.strictEqual(win.localStorage.getItem('riff_smart_shuffle'), null);
+  api.setEnabled(false);
+  assert.strictEqual(api.isEnabled(), false);
+  assert.strictEqual(win.localStorage.getItem('vengeance_smart_shuffle'), '0');
 });
 
-test('every third shuffle advance yields a suggestion', () => {
+test('every third shuffle advance yields a suggestion when upcoming tracks exist', () => {
   const { api } = load();
   api.setEnabled(true);
-  const state = queueState([['A', 'One', '1']], 0);
+  const state = queueState([['A', 'One', '1'], ['D', 'Four', '4']], 0);
+  state.currentTrack = state.queue[0];
   const candidates = [
     { artist: 'B', title: 'Two', id: '2', platform: 'youtube' },
     { artist: 'C', title: 'Three', id: '3', platform: 'youtube' }
@@ -89,6 +90,13 @@ test('every third shuffle advance yields a suggestion', () => {
   assert.ok(sixth);
   assert.strictEqual(sixth.title, 'Three');
   assert.strictEqual(api.onShuffleAdvance(state), null);
+
+  // When no upcoming tracks remain, SmartShuffle injects immediately.
+  const endState = queueState([['A', 'One', '1']], 0);
+  api.acceptCandidates([{ artist: 'E', title: 'Immediate', id: '5', platform: 'youtube' }], endState);
+  const immediate = api.onShuffleAdvance(endState);
+  assert.ok(immediate);
+  assert.strictEqual(immediate.title, 'Immediate');
 });
 
 test('candidates already queued, blocked or malformed are rejected', () => {
@@ -148,7 +156,7 @@ test('ensureBuffer fetches related tracks and dedupes against the queue', async 
     }
   });
   api.setEnabled(true);
-  const state = queueState([['A', 'One', '1']]);
+  const state = queueState([['A', 'One', '1'], ['B', 'Two', '2']], 0);
   state.currentTrack = state.queue[0];
   state.serverPort = 45678;
   const added = await api.ensureBuffer(state);

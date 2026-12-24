@@ -9,7 +9,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { PassThrough } = require('node:stream');
 
-const { startServer, stopServer, getServerToken } = require('../src/server/server');
+const { startServer, stopServer, getServerToken, __setSpotifyAuthForTests } = require('../src/server/server');
 
 function request(port, path, headers = {}) {
   return new Promise((resolve, reject) => {
@@ -59,31 +59,31 @@ test('requests with a foreign Origin are rejected', async () => {
   }
 });
 
-test('Spotify login reports callback errors and protects account routes', async () => {
+test('Spotify login reports environment/popup errors and protects account routes', async () => {
   const port = await startServer(0);
   try {
-    for (const route of ['/api/spotify-auth-start?clientId=' + 'a'.repeat(32), '/api/spotify-status', '/api/spotify-library?likes=1', '/api/spotify-logout']) {
+    __setSpotifyAuthForTests(null);
+    for (const route of ['/api/spotify-auth-start', '/api/spotify-status', '/api/spotify-library?likes=1', '/api/spotify-logout']) {
       const denied = await request(port, route);
       assert.strictEqual(denied.statusCode, 403, route);
     }
     const headers = { 'x-riff-token': getServerToken() };
-    const start = await request(port, '/api/spotify-auth-start?clientId=' + 'a'.repeat(32), headers);
+    const start = await request(port, '/api/spotify-auth-start', headers);
     const auth = JSON.parse(start.body);
     assert.strictEqual(start.statusCode, 200);
-    assert.strictEqual(new URL(auth.url).searchParams.get('redirect_uri'), auth.redirectUri);
-    const state = new URL(auth.url).searchParams.get('state');
-    const callback = await request(port, `/api/spotify-callback?state=${state}&error=access_denied`);
-    assert.strictEqual(callback.statusCode, 400);
+    assert.strictEqual(auth.success, false);
+    assert.match(auth.error, /only available inside the app/i);
     const status = JSON.parse((await request(port, '/api/spotify-status', headers)).body);
     assert.strictEqual(status.connected, false);
-    assert.match(status.error, /denied/i);
+    assert.match(status.error, /expired|connect/i);
   } finally {
+    __setSpotifyAuthForTests(null);
     await stopServer();
   }
 });
 
 test('renderer fetch sends the server token to Spotify account routes', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../src/renderer/modules/utils.js'), 'utf8').replace(/\r\n/g, '\n');
   const renderer = { electronAPI: { serverToken: getServerToken() }, fetch: fetch.bind(globalThis) };
   const patchStart = source.indexOf("    if (typeof window === 'undefined' || window.__vengeanceFetchPatched)");
   const wrapperStart = source.lastIndexOf('(() => {', patchStart);
@@ -92,7 +92,7 @@ test('renderer fetch sends the server token to Spotify account routes', async ()
   vm.runInNewContext(source.slice(wrapperStart, wrapperEnd), { window: renderer, Headers, URL });
   const port = await startServer(0);
   try {
-    for (const route of ['/api/spotify-auth-start?clientId=' + 'a'.repeat(32), '/api/spotify-status', '/api/spotify-library?likes=1', '/api/spotify-logout']) {
+    for (const route of ['/api/spotify-auth-start', '/api/spotify-status', '/api/spotify-library?likes=1', '/api/spotify-logout']) {
       const res = await renderer.fetch(`http://127.0.0.1:${port}${route}`);
       assert.notStrictEqual(res.status, 403, route);
     }
@@ -129,9 +129,7 @@ test('Spotify library reports skipped playlists and rejects malformed pages', as
     const port = await startServer(0);
     try {
       const headers = { 'x-riff-token': getServerToken() };
-      const auth = JSON.parse((await request(port, '/api/spotify-auth-start?clientId=' + 'a'.repeat(32), headers)).body);
-      const state = new URL(auth.url).searchParams.get('state');
-      assert.strictEqual((await request(port, `/api/spotify-callback?state=${state}&code=mock`)).statusCode, 200);
+      __setSpotifyAuthForTests({ spDc: 'mock-sp-dc', token: 'mock-token', expiresAt: Date.now() + 3600 * 1000 });
       const response = await request(port, '/api/spotify-library?likes=1&playlists=1', headers);
       assert.strictEqual(response.statusCode, 200);
       const data = JSON.parse(response.body);
@@ -158,8 +156,11 @@ test('Spotify library reports skipped playlists and rejects malformed pages', as
 
       scenario = 'later-malformed';
       const malformedPlaylist = await request(port, '/api/spotify-library?likes=1&playlists=1', headers);
-      assert.strictEqual(malformedPlaylist.statusCode, 500);
-      assert.strictEqual(JSON.parse(malformedPlaylist.body).success, false);
+      assert.strictEqual(malformedPlaylist.statusCode, 200);
+      const malformedPlaylistData = JSON.parse(malformedPlaylist.body);
+      assert.strictEqual(malformedPlaylistData.partial, true);
+      assert.deepStrictEqual(malformedPlaylistData.playlists.map(pl => pl.name), ['Followed']);
+      assert.strictEqual(malformedPlaylistData.skippedPlaylists[0].name, 'Owned');
 
       scenario = 'malformed';
       const malformedPage = await request(port, '/api/spotify-library?likes=1&playlists=1', headers);
@@ -171,6 +172,7 @@ test('Spotify library reports skipped playlists and rejects malformed pages', as
       assert.strictEqual(invalidPage.statusCode, 500);
       assert.strictEqual(JSON.parse(invalidPage.body).success, false);
     } finally {
+      __setSpotifyAuthForTests(null);
       await stopServer();
     }
   } finally {
@@ -180,7 +182,7 @@ test('Spotify library reports skipped playlists and rejects malformed pages', as
 });
 
 test('renderer requires consent before importing a partial Spotify library', async () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../src/renderer/modules/import.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = source.indexOf('  async function handleSpotifyLoginImport()');
   const end = source.indexOf('  async function handleSpotifyImportAction()', start);
   assert.ok(start > 0 && end > start);

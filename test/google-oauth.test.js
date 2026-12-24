@@ -68,71 +68,158 @@ test('Google OAuth exchanges and refreshes tokens without a client secret', asyn
 
 test('YouTube library import paginates likes and playlists and adds video durations', async () => {
   const requests = [];
+  const ytSession = {
+    accessToken: 'test-oauth-token',
+    cookies: {
+      get: async ({ url }) => {
+        if (url === 'https://www.youtube.com') return [{ name: 'SAPISID', value: 'test-sapisid' }];
+        return [];
+      }
+    }
+  };
   const fetchImpl = async (input, options) => {
     const url = new URL(input);
-    requests.push(url);
-    assert.equal(options.headers.Authorization, 'Bearer access-token');
+    requests.push({ url, options });
 
-    if (url.pathname.endsWith('/videos') && url.searchParams.get('myRating') === 'like') {
-      if (url.searchParams.get('pageToken') === 'likes-page-2') {
+    if (url.hostname === 'music.youtube.com' && url.pathname === '/youtubei/v1/browse') {
+      assert.equal(options.method, 'POST');
+      assert.match(options.headers.Authorization, /^SAPISIDHASH \d+_[a-f0-9]{40}$/);
+      assert.match(options.headers.Cookie, /SAPISID=test-sapisid/);
+      const body = JSON.parse(options.body);
+
+      if (body.browseId === 'VLLM') {
         return {
           ok: true,
           status: 200,
           json: async () => ({
-            items: [{
-              id: 'video-2',
-              contentDetails: { duration: 'PT1H2M3S' },
-              snippet: { title: 'Second', channelTitle: 'Artist B', thumbnails: { high: { url: 'https://img/2' } } }
-            }]
+            contents: {
+              musicShelfRenderer: {
+                contents: [{
+                  musicResponsiveListItemRenderer: {
+                    playlistItemData: { videoId: 'video-1' },
+                    flexColumns: [
+                      { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'First' }] } } },
+                      {
+                        musicResponsiveListItemFlexColumnRenderer: {
+                          text: {
+                            runs: [{
+                              text: 'Artist A',
+                              navigationEndpoint: {
+                                browseEndpoint: {
+                                  browseEndpointContextSupportedConfigs: {
+                                    browseEndpointContextMusicConfig: { pageType: 'MUSIC_PAGE_TYPE_ARTIST' }
+                                  }
+                                }
+                              }
+                            }]
+                          }
+                        }
+                      }
+                    ],
+                    thumbnail: { musicThumbnailRenderer: { thumbnail: { thumbnails: [{ url: 'https://img/1' }] } } }
+                  }
+                }],
+                continuations: [{ nextContinuationData: { continuation: 'likes-page-2' } }]
+              }
+            }
           })
         };
       }
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          items: [{
-            id: 'video-1',
-            contentDetails: { duration: 'PT3M14S' },
-            snippet: { title: 'First', channelTitle: 'Artist A', thumbnails: { medium: { url: 'https://img/1' } } }
-          }],
-          nextPageToken: 'likes-page-2'
-        })
-      };
+
+      if (body.continuation === 'likes-page-2') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            continuationContents: {
+              musicShelfContinuation: {
+                contents: [{
+                  musicResponsiveListItemRenderer: {
+                    playlistItemData: { videoId: 'video-2' },
+                    flexColumns: [
+                      { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'Second' }] } } },
+                      {
+                        musicResponsiveListItemFlexColumnRenderer: {
+                          text: {
+                            runs: [{
+                              text: 'Artist B',
+                              navigationEndpoint: {
+                                browseEndpoint: {
+                                  browseEndpointContextSupportedConfigs: {
+                                    browseEndpointContextMusicConfig: { pageType: 'MUSIC_PAGE_TYPE_ARTIST' }
+                                  }
+                                }
+                              }
+                            }]
+                          }
+                        }
+                      }
+                    ],
+                    thumbnail: { musicThumbnailRenderer: { thumbnail: { thumbnails: [{ url: 'https://img/2' }] } } }
+                  }
+                }]
+              }
+            }
+          })
+        };
+      }
+
+      if (body.browseId === 'FEmusic_liked_playlists') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            contents: {
+              gridRenderer: {
+                items: [{
+                  musicTwoRowItemRenderer: {
+                    title: { runs: [{ text: 'My playlist' }] },
+                    navigationEndpoint: { browseEndpoint: { browseId: 'VLPL_ONE' } },
+                    thumbnailRenderer: { musicThumbnailRenderer: { thumbnail: { thumbnails: [{ url: 'https://img/playlist' }] } } }
+                  }
+                }]
+              }
+            }
+          })
+        };
+      }
+
+      if (body.browseId === 'VLPL_ONE') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            contents: {
+              musicPlaylistShelfRenderer: {
+                contents: [{
+                  musicResponsiveListItemRenderer: {
+                    playlistItemData: { videoId: 'video-3' },
+                    flexColumns: [
+                      { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'Playlist track' }] } } },
+                      { musicResponsiveListItemFlexColumnRenderer: { text: { runs: [{ text: 'Artist C' }] } } }
+                    ],
+                    fixedColumns: [
+                      { musicResponsiveListItemFixedColumnRenderer: { text: { runs: [{ text: '0:45' }] } } }
+                    ]
+                  }
+                }]
+              }
+            }
+          })
+        };
+      }
     }
 
-    if (url.pathname.endsWith('/playlists')) {
+    if (url.hostname === 'www.googleapis.com' && url.pathname.endsWith('/videos')) {
+      assert.equal(options.headers.Authorization, 'Bearer test-oauth-token');
       return {
         ok: true,
         status: 200,
         json: async () => ({
-          items: [{
-            id: 'PL_ONE',
-            snippet: { title: 'My playlist', thumbnails: { high: { url: 'https://img/playlist' } } }
-          }]
-        })
-      };
-    }
-
-    if (url.pathname.endsWith('/playlistItems')) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          items: [{
-            contentDetails: { videoId: 'video-3' },
-            snippet: { title: 'Playlist track', channelTitle: 'Artist C' }
-          }]
-        })
-      };
-    }
-
-    if (url.pathname.endsWith('/videos')) {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          items: [{ id: 'video-3', contentDetails: { duration: 'PT45S' } }]
+          items: [
+            { id: 'video-1', contentDetails: { duration: 'PT3M14S' } },
+            { id: 'video-2', contentDetails: { duration: 'PT1H2M3S' } }
+          ]
         })
       };
     }
@@ -140,7 +227,7 @@ test('YouTube library import paginates likes and playlists and adds video durati
     throw new Error(`Unexpected request: ${url}`);
   };
 
-  const result = await fetchYouTubeLibrary('access-token', { platform: 'youtube' }, fetchImpl);
+  const result = await fetchYouTubeLibrary(ytSession, { platform: 'youtube', fetchImpl });
 
   assert.deepEqual(result.likes.map(track => [track.title, track.artist, track.duration]), [
     ['First', 'Artist A', 194],
@@ -152,5 +239,17 @@ test('YouTube library import paginates likes and playlists and adds video durati
   assert.equal(result.playlists[0].name, 'My playlist');
   assert.equal(result.playlists[0].cover, 'https://img/playlist');
   assert.equal(result.playlists[0].tracks[0].duration, 45);
-  assert.ok(requests.some(url => url.searchParams.get('pageToken') === 'likes-page-2'));
+  assert.ok(requests.some(({ url, options }) =>
+    url.pathname === '/youtubei/v1/browse' && JSON.parse(options.body).continuation === 'likes-page-2'
+  ));
+
+  let calledWithoutCookie = false;
+  await assert.rejects(
+    () => fetchYouTubeLibrary({ accessToken: 'oauth-only' }, {
+      platform: 'youtube',
+      fetchImpl: async () => { calledWithoutCookie = true; throw new Error('should not fetch'); }
+    }),
+    /Sign in to Google/
+  );
+  assert.equal(calledWithoutCookie, false);
 });

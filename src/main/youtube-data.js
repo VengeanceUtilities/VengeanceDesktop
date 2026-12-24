@@ -75,11 +75,10 @@ function buildSapisidHash(sapisid, origin = YTM_ORIGIN) {
 }
 
 async function callYoutubei(ytSession, endpoint, body, fetchImpl = fetch) {
-  const sessionAccessToken = typeof ytSession?.accessToken === 'string' ? ytSession.accessToken : (typeof ytSession === 'string' ? ytSession : '');
   const { sapisid, cookieHeader } = await getYouTubeCookieContext(ytSession);
   // Die interne youtubei-API braucht die Browser-Session (SAPISID-Cookie); ein reiner
   // OAuth-Token reicht dort nicht, der Server lehnt ihn mit 401 ab.
-  if (!sapisid && !sessionAccessToken) {
+  if (!sapisid) {
     throw new Error('Sign in to Google before importing your YouTube library');
   }
 
@@ -309,17 +308,21 @@ function parseIsoDuration(text) {
 }
 
 // Der Browse-Endpunkt liefert meist keine Laengen: die kommen per Data API in einem Batch.
-async function fillYouTubeVideoDurations(tracks, fetchImpl) {
+async function fillYouTubeVideoDurations(tracks, fetchImpl, accessToken = '') {
   const wanted = (Array.isArray(tracks) ? tracks : []).filter(t => t && t.id && !(Number(t.duration) > 0));
-  if (wanted.length === 0) return tracks;
+  const token = typeof accessToken === 'string' ? accessToken.trim() : '';
+  if (wanted.length === 0 || !token) return tracks;
   const ids = [...new Set(wanted.map(t => t.id))];
   const byId = new Map();
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50);
-    const res = await fetchImpl(
-      'https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=' + chunk.map(encodeURIComponent).join(',') + '&fields=' + encodeURIComponent('items(id,contentDetails/duration)'),
-      { headers: { Authorization: 'Bearer access-token', Accept: 'application/json' }, signal: AbortSignal.timeout(30000) }
-    );
+    let res = null;
+    try {
+      res = await fetchImpl(
+        'https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=' + chunk.map(encodeURIComponent).join(',') + '&fields=' + encodeURIComponent('items(id,contentDetails/duration)'),
+        { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) }
+      );
+    } catch (_) { continue; }
     if (!res || !res.ok) continue;
     let data = null;
     try { data = await res.json(); } catch (_) { continue; }
@@ -339,6 +342,9 @@ async function fetchYouTubeLibrary(ytSession, options = {}) {
   const platform = options.platform === 'ytmusic' ? 'ytmusic' : 'youtube';
   const doLikes = options.doLikes !== false;
   const doPlaylists = options.doPlaylists !== false;
+  const accessToken = typeof options.accessToken === 'string'
+    ? options.accessToken
+    : (typeof ytSession?.accessToken === 'string' ? ytSession.accessToken : '');
   // Ohne expliziten fetch immer der echte - auch wenn ein Test global einen stubt.
   const fetchImpl = typeof options.fetchImpl === 'function' ? options.fetchImpl
     : (typeof ytSession?.fetch === 'function' ? ytSession.fetch : globalThis.fetch);
@@ -349,7 +355,7 @@ async function fetchYouTubeLibrary(ytSession, options = {}) {
     if (likes.length === 0) {
       likes = await fetchBrowseTracks(ytSession, 'FEmusic_liked_videos', platform, 3000, fetchImpl);
     }
-    await fillYouTubeVideoDurations(likes, fetchImpl);
+    await fillYouTubeVideoDurations(likes, fetchImpl, accessToken);
   }
 
   const playlists = [];

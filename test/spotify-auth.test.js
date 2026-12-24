@@ -38,16 +38,24 @@ test('Spotify login persists securely, refreshes, restores, and rejects partial 
   };
   let refreshes = 0;
   let rejectRefresh = false;
+  let useHttpRefresh = false;
   let embedRequests = 0;
   let embedTotal = 2;
   let embedUnavailable = false;
-  let refreshFailures = 1;
-  let refreshNetworkFailures = 1;
-  let rateLimits = 2;
+  let rateLimits = 0;
   let longRateLimit = '';
   let trackRequests = 0;
+  let playlistImportRateLimits = 1;
   let apiUnavailable = false;
+  let currentToken = 'old-access-token';
+  let currentExpiresAt = Date.now() + 1000;
   let server;
+
+  const loginHook = {
+    session: () => ({ spDc: 'sp_dc_secret_value_123456' }),
+    token: () => ({ accessToken: currentToken, expiresAt: currentExpiresAt })
+  };
+  function FakeBrowserWindow() {}
 
   const reply = (callback, status, data) => {
     const response = new PassThrough();
@@ -59,35 +67,33 @@ test('Spotify login persists securely, refreshes, restores, and rejects partial 
 
   try {
     process.env.VENGEANCE_DATA_DIR = dir;
-    process.versions.electron = '41';
+    process.versions.electron = '42';
     Module._load = function (name, parent, isMain) {
-      if (name === 'electron') return { safeStorage };
+      if (name === 'electron') {
+        return {
+          safeStorage,
+          BrowserWindow: FakeBrowserWindow,
+          ...(useHttpRefresh ? {} : { __setSpotifyLoginResultForTests: loginHook })
+        };
+      }
       return oldLoad.call(this, name, parent, isMain);
     };
     https.request = (_url, _options, callback) => {
-      let body = '';
       return {
-        on(event, handler) { if (event === 'error') this.errorHandler = handler; return this; },
-        write(chunk) { body += chunk; },
-        end() {
-          const params = new URLSearchParams(body);
-          if (params.get('grant_type') === 'authorization_code') {
-            reply(callback, 200, { access_token: 'old', refresh_token: 'refresh-1', expires_in: 1 });
-          } else {
-            assert.strictEqual(params.get('grant_type'), 'refresh_token');
-            assert.strictEqual(params.get('refresh_token'), `refresh-${refreshes + 1}`);
-            if (rejectRefresh) return reply(callback, 400, { error: 'invalid_grant' });
-            if (refreshNetworkFailures-- > 0) return process.nextTick(() => this.errorHandler(new Error('Temporary network failure')));
-            if (refreshFailures-- > 0) return reply(callback, 503, { error: 'temporarily_unavailable' });
-            refreshes++;
-            reply(callback, 200, { access_token: `new-${refreshes}`, refresh_token: `refresh-${refreshes + 1}`, expires_in: 3600 });
-          }
-        },
+        on() { return this; },
+        write() {},
+        end() { reply(callback, 500, {}); },
         destroy() {}
       };
     };
     https.get = (url, options, callback) => {
       const parsed = new URL(url);
+      if (parsed.hostname === 'open.spotify.com' && parsed.pathname === '/get_access_token') {
+        if (rejectRefresh) return reply(callback, 401, { isAnonymous: true });
+        refreshes++;
+        assert.match(options.headers.Cookie || '', /sp_dc=sp_dc_secret_value_123456/);
+        return reply(callback, 200, { accessToken: `new-${refreshes}`, isAnonymous: false, accessTokenExpirationTimestampMs: Date.now() + 3600 * 1000 });
+      }
       if (parsed.hostname === 'open.spotify.com') {
         embedRequests++;
         const trackList = [{ title: 'One', subtitle: 'Artist', uri: `spotify:track:${'d'.repeat(22)}` }];
@@ -100,9 +106,12 @@ test('Spotify login persists securely, refreshes, restores, and rejects partial 
         if (rateLimits-- > 0) return reply(callback, 429, { error: 'rate_limited' });
         return reply(callback, 200, { items: [], next: null });
       }
-      if (parsed.pathname === `/v1/playlists/${'a'.repeat(22)}`) return reply(callback, 200, apiUnavailable
+      if (parsed.pathname === `/v1/playlists/${'a'.repeat(22)}`) {
+        if (playlistImportRateLimits-- > 0) return reply(callback, 429, { error: 'rate_limited' });
+        return reply(callback, 200, apiUnavailable
         ? { name: 'Available', items: { items: [{ item: { id: 'b'.repeat(22), name: 'One', artists: [{ name: 'Artist' }] } }, { item: null }], next: null, total: 2 } }
         : { name: 'Complete', items: { items: Array.from({ length: 100 }, (_, i) => ({ item: { id: String(i).padStart(22, '0'), name: `Track ${i}`, artists: [{ name: 'Artist' }] } })), next: `https://api.spotify.com/v1/playlists/${'a'.repeat(22)}/items?offset=100`, total: 101 } });
+      }
       if (parsed.pathname === `/v1/playlists/${'a'.repeat(22)}/items`) return reply(callback, 200, { items: [{ item: { id: 'c'.repeat(22), name: 'Track 100', artists: [{ name: 'Artist' }] } }], next: null });
       throw new Error(`Unexpected request: ${url}`);
     };
@@ -110,13 +119,20 @@ test('Spotify login persists securely, refreshes, restores, and rejects partial 
     server = require('../src/server/server');
     let port = await server.startServer(0);
     const token = server.getServerToken();
-    const start = await get(port, `/api/spotify-auth-start?clientId=${'a'.repeat(32)}`, token);
-    const state = new URL(start.data.url).searchParams.get('state');
-    assert.strictEqual((await get(port, `/api/spotify-callback?state=${state}&code=ok`, token)).status, 200);
-    assert.strictEqual((await get(port, '/api/spotify-status', token)).data.connected, true);
+    const start = await get(port, '/api/spotify-auth-start', token);
+    assert.strictEqual(start.status, 200);
+    assert.strictEqual(start.data.success, true);
+    assert.strictEqual(start.data.connected, true);
+
+    useHttpRefresh = true;
+    const statusRes = await get(port, '/api/spotify-status', token);
+    assert.strictEqual(statusRes.data.connected, true);
     assert.strictEqual(refreshes, 1);
+
     const stored = fs.readFileSync(path.join(dir, 'spotify-auth.enc'));
-    assert.ok(!stored.includes(Buffer.from('refresh-2')));
+    assert.ok(stored.includes(Buffer.from('sealed:')));
+    assert.ok(!stored.includes(Buffer.from('sp_dc_secret_value_123456')));
+
     assert.strictEqual((await get(port, '/api/spotify-library?likes=1', token)).status, 200);
     for (const retryAfter of ['60', new Date(Date.now() + 60000).toUTCString()]) {
       longRateLimit = retryAfter;
@@ -166,12 +182,14 @@ test('Spotify login persists securely, refreshes, restores, and rejects partial 
     assert.strictEqual(withUnavailable.data.tracks.length, 1);
     assert.strictEqual(withUnavailable.data.hasMore, false);
 
+    useHttpRefresh = false;
     refreshes = 0;
-    const again = await get(port, `/api/spotify-auth-start?clientId=${'a'.repeat(32)}`, restoredToken);
-    const againState = new URL(again.data.url).searchParams.get('state');
-    assert.strictEqual((await get(port, `/api/spotify-callback?state=${againState}&code=ok`, restoredToken)).status, 200);
+    const again = await get(port, '/api/spotify-auth-start', restoredToken);
+    assert.strictEqual(again.status, 200);
+    assert.strictEqual(again.data.success, true);
     await server.stopServer();
     delete require.cache[require.resolve('../src/server/server')];
+    useHttpRefresh = true;
     server = require('../src/server/server');
     port = await server.startServer(0);
     rejectRefresh = true;

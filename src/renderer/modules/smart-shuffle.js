@@ -43,6 +43,17 @@
     return false;
   }
 
+  function sameTrack(a, b) {
+    if (!a || !b) return false;
+    if (typeof global.isSameTrack === 'function') return global.isSameTrack(a, b);
+    var idA = canonId(a);
+    var idB = canonId(b);
+    if (idA && idB) return idA === idB;
+    var kA = normKey(a);
+    var kB = normKey(b);
+    return !!(kA && kB && kA === kB);
+  }
+
   function buildAvoid(state, includeBuffer) {
     var ids = new Set();
     var keys = new Set();
@@ -126,7 +137,7 @@ function isDuplicate(t, avoid) {
  // statt den laufenden Song erneut zu spielen.
  var hasUpcoming = queue.some(function (t, i) {
  if (!t || !t.title || i <= curIdx) return false;
- if (cur && isSameTrack(t, cur)) return false;
+ if (cur && sameTrack(t, cur)) return false;
  if (isBlocked(t)) return false;
  if (playedIndices && playedIndices.has(i)) return false;
  if (playedIds) {
