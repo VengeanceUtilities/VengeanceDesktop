@@ -43,28 +43,58 @@ let lastSentKey = '';
 let activityRevision = 0;
 let reconnectTimer = null;
 let isDestroying = false;
+const SAVE_DEBOUNCE_MS = 150;
 const externalAssetCache = new Map();
+const preLoadOverrides = new Set();
+let configLoaded = false;
+let configWriteTimer = null;
+let configWriteChain = Promise.resolve();
 
-function loadConfig() {
-  if (!configPath) return;
+async function loadConfig() {
+  if (!configPath) {
+    configLoaded = true;
+    return;
+  }
   try {
-    if (fs.existsSync(configPath)) {
-      const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (saved && typeof saved === 'object') {
-        config = { ...config, ...saved, clientId: DEFAULT_CLIENT_ID };
+    const raw = await fs.promises.readFile(configPath, 'utf8');
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved === 'object') {
+      for (const [k, v] of Object.entries(saved)) {
+        if (k === 'clientId' || preLoadOverrides.has(k)) continue;
+        config[k] = v;
+      }
+      config.clientId = DEFAULT_CLIENT_ID;
+      if (!preLoadOverrides.has('enabled')) {
+        isEnabled = config.enabled !== false;
       }
     }
   } catch (_) {}
+  configLoaded = true;
+}
+
+function flushConfigWrite() {
+  if (!configPath) return Promise.resolve();
+  if (configWriteTimer) {
+    clearTimeout(configWriteTimer);
+    configWriteTimer = null;
+  }
+  const snapshot = JSON.stringify(config, null, 2);
+  configWriteChain = configWriteChain
+    .then(() => fs.promises.writeFile(configPath, snapshot, 'utf8'))
+    .catch(() => {});
+  return configWriteChain;
 }
 
 function saveConfig() {
   if (!configPath) return;
-  try {
-    fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
-  } catch (_) {}
+  if (configWriteTimer) clearTimeout(configWriteTimer);
+  configWriteTimer = setTimeout(() => {
+    configWriteTimer = null;
+    flushConfigWrite();
+  }, SAVE_DEBOUNCE_MS);
 }
 
-loadConfig();
+const configLoadPromise = loadConfig();
 isEnabled = config.enabled !== false;
 
 function upgradeCoverUrl(url) {
@@ -308,7 +338,8 @@ function initLocalIPC() {
   });
 }
 
-function initRPC() {
+async function initRPC() {
+  await configLoadPromise;
   if (!isEnabled || isDestroying || isConnecting || isConnected) return;
   if (shouldUseGateway()) initGateway();
   else initLocalIPC();
@@ -419,6 +450,7 @@ function setEnabled(enabled) {
 
   isEnabled = next;
   config.enabled = isEnabled;
+  if (!configLoaded) preLoadOverrides.add('enabled');
   saveConfig();
 
   if (isEnabled) {
@@ -430,14 +462,25 @@ function setEnabled(enabled) {
   }
 }
 
+async function ensureLoaded() {
+  await configLoadPromise;
+  return config;
+}
+
 function getConfig() {
   return { ...config, mode: shouldUseGateway() ? 'gateway' : 'ipc' };
 }
 
 function setConfig(partial = {}) {
   const prevToken = config.userToken;
+  if (partial && typeof partial === 'object' && !configLoaded) {
+    for (const k of Object.keys(partial)) preLoadOverrides.add(k);
+  }
   config = { ...config, ...partial, clientId: DEFAULT_CLIENT_ID };
-  if (typeof partial.enabled === 'boolean') isEnabled = partial.enabled;
+  if (typeof partial.enabled === 'boolean') {
+    isEnabled = partial.enabled;
+    if (!configLoaded) preLoadOverrides.add('enabled');
+  }
   saveConfig();
 
   if (prevToken !== config.userToken) {
@@ -479,6 +522,8 @@ function reconnectRPC(force = false) {
 
 module.exports = {
   initRPC,
+  ensureLoaded,
+  flushConfigWrite,
   updatePresence,
   clearPresence,
   setEnabled,

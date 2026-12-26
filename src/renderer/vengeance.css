@@ -1754,3 +1754,59 @@ body:not(.play-btn-nobg) :is(.playbar .playback-controls, .tvk-controls) .btn-pl
   color: var(--v-dyn) !important;
   box-shadow: 0 0 12px var(--v-dyn-glow) !important;
 }
+
+/* Phase 4: Toggleable Beat & Ambient Cover Glow + Live Lyrics & Queue Polish */
+body.no-beat-glow #right-panel-artwork-box.has-cover::before,
+body.perf #right-panel-artwork-box.has-cover::before {
+  opacity: 0 !important;
+  transform: translateX(-50%) scale(1) !important;
+  filter: none !important;
+}
+body.no-beat-glow :is(#playbar-artwork-wrapper.has-artwork, #right-panel #cover-container, .v-tv-cover-stage),
+body.perf :is(#playbar-artwork-wrapper.has-artwork, #right-panel #cover-container, .v-tv-cover-stage) {
+  --v-cover-bass: 0 !important;
+}
+body:not(.mini).no-beat-glow #playbar-artwork-wrapper.has-artwork,
+body:not(.mini).perf #playbar-artwork-wrapper.has-artwork {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.44) !important;
+}
+body.no-beat-glow #right-panel #cover-container,
+body.perf #right-panel #cover-container {
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+body.no-beat-glow .v-tv-cover-stage,
+body.perf .v-tv-cover-stage {
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+/* Live Lyrics consistent focus + smooth wheel/auto-scroll when Perf Mode is off */
+body:not(.perf) .lyric-line:hover {
+  background: color-mix(in srgb, var(--v-dyn) 10%, transparent);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, filter 0.16s ease, background 0.16s ease !important;
+}
+body:not(.perf) .tv-karaoke[data-tvk-anim="slide"] .lyric-line:not(.active) {
+  filter: blur(var(--blur, 1.4px));
+}
+body:not(.perf) .tv-karaoke .lyric-line.active {
+  filter: none !important;
+}
+
+/* Queue Row & Drag State Polish */
+.np-queue-row {
+  border: 1px solid transparent;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s cubic-bezier(0.2, 0, 0, 1);
+}
+.np-queue-row:hover {
+  border-color: var(--v-glass-border);
+}
+.np-queue-row.playing {
+  background: var(--v-dyn-soft) !important;
+  border-color: var(--v-dyn-border) !important;
+}
+.np-queue-row.is-dragging,
+.sb-lib-row.is-dragging,
+.playlist-track.is-dragging {
+  background: var(--v-bg-elevated) !important;
+  border: 1px solid var(--v-dyn-border) !important;
+  box-shadow: var(--v-glass-shadow-md), 0 0 18px var(--v-dyn-glow) !important;
+}

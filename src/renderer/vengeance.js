@@ -44,6 +44,7 @@
     exciterFreq: Math.max(45, Math.min(110, parseInt(localStorage.getItem('v_dsp_exciter_freq') || '70', 10) || 70)),
     stereoWidthPct: Math.max(0, Math.min(200, parseInt(localStorage.getItem('v_dsp_width') || '100', 10) || 100)),
     hudEnabled: false,
+    coverGlowEnabled: localStorage.getItem('vengeance_cover_beat_glow') !== '0',
     skyEnabled: localStorage.getItem('v_sky_enabled') !== '0',
     windowVisible: typeof document !== 'undefined' ? !document.hidden : true,
     windowFocused: (typeof document !== 'undefined' && typeof document.hasFocus === 'function') ? document.hasFocus() : true,
@@ -572,16 +573,21 @@
         ? Math.min(1, Math.max(vState.beatPunch, delta * 3.0))
         : (vState.beatPunch * 0.82);
 
-      const dotScale = (0.92 + vState.beatPunch * 0.55).toFixed(2);
-      const rpDot = document.getElementById('v-rp-bpm-dot');
-      if (rpDot) rpDot.style.transform = `scale(${dotScale})`;
-      const tvDot = document.getElementById('v-tv-bpm-dot');
-      if (tvDot) tvDot.style.transform = `scale(${dotScale})`;
+      if (vState.coverGlowEnabled) {
+        const dotScale = (0.92 + vState.beatPunch * 0.55).toFixed(2);
+        const rpDot = document.getElementById('v-rp-bpm-dot');
+        if (rpDot) rpDot.style.transform = `scale(${dotScale})`;
+        const tvDot = document.getElementById('v-tv-bpm-dot');
+        if (tvDot) tvDot.style.transform = `scale(${dotScale})`;
 
-      const combinedBass = Math.min(1, vState.bassLevel * 0.72 + vState.beatPunch * 0.45);
-      if (Math.abs(combinedBass - (this._lastBassCss || 0)) >= 0.015 || (combinedBass === 0 && (this._lastBassCss || 0) !== 0)) {
-        this._lastBassCss = combinedBass;
-        document.documentElement.style.setProperty('--v-cover-bass', combinedBass.toFixed(3));
+        const combinedBass = Math.min(1, vState.bassLevel * 0.72 + vState.beatPunch * 0.45);
+        if (Math.abs(combinedBass - (this._lastBassCss || 0)) >= 0.015 || (combinedBass === 0 && (this._lastBassCss || 0) !== 0)) {
+          this._lastBassCss = combinedBass;
+          document.documentElement.style.setProperty('--v-cover-bass', combinedBass.toFixed(3));
+        }
+      } else if ((this._lastBassCss || 0) !== 0) {
+        this._lastBassCss = 0;
+        document.documentElement.style.setProperty('--v-cover-bass', '0');
       }
 
       if (t0 - this.lastFluxSlotMs >= 24) {
@@ -951,12 +957,14 @@
       const audio = document.getElementById('native-audio');
       const isPlayingAudio = Boolean(audio && !audio.paused && !audio.ended);
       const perfMode = document.body.classList.contains('perf');
+      const needsAnalyzer = Boolean(vState.coverGlowEnabled || vState.hudEnabled);
       const shouldRun = Boolean(
         vState.windowVisible &&
         vState.windowFocused &&
         !document.hidden &&
         !perfMode &&
-        isPlayingAudio
+        isPlayingAudio &&
+        needsAnalyzer
       );
 
       if (shouldRun) {
@@ -971,6 +979,15 @@
         resetAnalyzerVisuals();
       }
     }
+    window.__vSyncAnalyzerLoop = syncAnalyzerLoop;
+    window.__vSetCoverGlowEnabled = (enabled) => {
+      vState.coverGlowEnabled = Boolean(enabled);
+      localStorage.setItem('vengeance_cover_beat_glow', vState.coverGlowEnabled ? '1' : '0');
+      document.body.classList.toggle('no-beat-glow', !vState.coverGlowEnabled);
+      if (!vState.coverGlowEnabled) resetAnalyzerVisuals();
+      syncAnalyzerLoop();
+    };
+    document.body.classList.toggle('no-beat-glow', !vState.coverGlowEnabled);
 
     function syncSkyVisibility() {
       const tvk = document.getElementById('tv-karaoke');

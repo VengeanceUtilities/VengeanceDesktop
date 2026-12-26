@@ -877,10 +877,19 @@ let storageFlushTimer = null;
     discordRPC.setEnabled(enabled);
   });
 
-ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
+ipcMain.handle('discord-rpc-get-enabled', async () => {
+  await discordRPC.ensureLoaded();
+  return discordRPC.getEnabled();
+});
   ipcMain.handle('discord-rpc-get-connected', () => discordRPC.getConnected());
-  ipcMain.handle('discord-rpc-get-config', () => discordRPC.getConfig());
-  ipcMain.handle('discord-rpc-set-config', (event, cfg) => discordRPC.setConfig(cfg));
+  ipcMain.handle('discord-rpc-get-config', async () => {
+    await discordRPC.ensureLoaded();
+    return discordRPC.getConfig();
+  });
+  ipcMain.handle('discord-rpc-set-config', async (event, cfg) => {
+    await discordRPC.ensureLoaded();
+    return discordRPC.setConfig(cfg);
+  });
   ipcMain.handle('discord-rpc-login', () => new Promise((resolve) => {
     const loginWin = new BrowserWindow({
       width: 520,
@@ -995,14 +1004,16 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
     const r = await dialog.showOpenDialog(mainWindow, { properties: ['openFile', 'multiSelections', 'openDirectory'], filters: [{ name: 'Audio', extensions: ['mp3','wav','flac','opus','ogg','oga','m4a','aac','webm','weba'] }] });
     if (r.canceled) return [];
     const AUDIO_EXT = new Set(['.mp3','.wav','.flac','.opus','.ogg','.oga','.m4a','.aac','.webm','.weba']);
-    const sources = collectAudioFiles(r.filePaths, AUDIO_EXT);
-    fs.mkdirSync(LIBRARY_DIR, { recursive: true });
+    const sources = await collectAudioFiles(r.filePaths, AUDIO_EXT);
+    await fs.promises.mkdir(LIBRARY_DIR, { recursive: true });
     const out = [];
     for (const src of sources) {
       const ext = path.extname(src).slice(1).toLowerCase();
       const id = importedAudioId(src);
       const file = `${id}.${ext}`;
-      if (!fs.existsSync(path.join(LIBRARY_DIR, file))) await fs.promises.copyFile(src, path.join(LIBRARY_DIR, file));
+      const destPath = path.join(LIBRARY_DIR, file);
+      const exists = await fs.promises.access(destPath).then(() => true, () => false);
+      if (!exists) await fs.promises.copyFile(src, destPath);
       out.push({ id, file, ext, name: path.basename(src, path.extname(src)) });
     }
     return out;
@@ -1345,13 +1356,13 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
     const AUDIO_EXT = new Set(['.mp3', '.flac', '.wav', '.ogg', '.m4a', '.aac', '.opus', '.wma']);
     const sources = [];
 
-    function scanDir(dir) {
+    async function scanDir(dir) {
       try {
-        const entries = fs.readdirSync(dir, { withFileTypes: true });
+        const entries = await fs.promises.readdir(dir, { withFileTypes: true });
         for (const entry of entries) {
           const fullPath = path.join(dir, entry.name);
           if (entry.isDirectory()) {
-            scanDir(fullPath);
+            await scanDir(fullPath);
           } else if (entry.isFile()) {
             const ext = path.extname(entry.name).toLowerCase();
             if (AUDIO_EXT.has(ext)) {
@@ -1363,7 +1374,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
     }
 
     for (const dir of r.filePaths) {
-      scanDir(dir);
+      await scanDir(dir);
     }
 
     const tracks = [];
@@ -1382,7 +1393,8 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
     for (const fp of paths) {
       if (!fp || typeof fp !== 'string') continue;
       try {
-        if (fs.existsSync(fp)) {
+        const st = await fs.promises.stat(fp).catch(() => null);
+        if (st && st.isFile()) {
           const meta = await extractLocalTrackMetadata(fp);
           if (meta) tracks.push(meta);
         }
@@ -1663,7 +1675,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
         filters: [{ name: 'Vengeance account (.rfacc)', extensions: ['rfacc'] }]
       });
       if (r.canceled || !r.filePath) return { canceled: true };
-      const buffer = encryptAccount(payload || {}, password);
+      const buffer = await encryptAccount(payload || {}, password);
       await fs.promises.writeFile(r.filePath, buffer);
       return { success: true, filePath: r.filePath };
     } catch (err) {
@@ -1685,7 +1697,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
         throw new Error('Invalid account file size');
       }
       const buffer = await fs.promises.readFile(r.filePaths[0]);
-      const data = decryptAccount(buffer, password);
+      const data = await decryptAccount(buffer, password);
       return { success: true, data, filePath: r.filePaths[0] };
     } catch (err) {
       return { success: false, error: err.message };
@@ -1975,6 +1987,7 @@ ipcMain.handle('discord-rpc-get-enabled', () => discordRPC.getEnabled());
 
   app.on('before-quit', () => {
     isQuitting = true;
+    discordRPC.flushConfigWrite().catch(() => {});
   });
 
   app.whenReady().then(() => {

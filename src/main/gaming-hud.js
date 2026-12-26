@@ -8,23 +8,43 @@ let hudWindow = null;
 let hudEnabled = false;
 let lastPayload = null;
 let savedPosition = null;
+let userMovedPosition = false;
+let positionLoadPromise = null;
+let createHudPromise = null;
 
 let savePosTimer = null;
+let savePosChain = Promise.resolve();
 
 function getHudStatePath() {
   return path.join(app.getPath('userData'), 'gaming-hud-state.json');
 }
 
 function loadSavedPosition() {
-  if (savedPosition) return savedPosition;
-  try {
-    const raw = fs.readFileSync(getHudStatePath(), 'utf8');
-    const parsed = JSON.parse(raw);
-    if (parsed && Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
-      savedPosition = { x: Math.round(parsed.x), y: Math.round(parsed.y) };
-    }
-  } catch (_) {}
-  return savedPosition;
+  if (savedPosition) return Promise.resolve(savedPosition);
+  if (positionLoadPromise) return positionLoadPromise;
+  positionLoadPromise = fs.promises.readFile(getHudStatePath(), 'utf8')
+    .then((raw) => {
+      const parsed = JSON.parse(raw);
+      if (!userMovedPosition && parsed && Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
+        savedPosition = { x: Math.round(parsed.x), y: Math.round(parsed.y) };
+      }
+      return savedPosition;
+    })
+    .catch(() => savedPosition);
+  return positionLoadPromise;
+}
+
+function flushSavedPosition() {
+  if (!savedPosition) return Promise.resolve();
+  if (savePosTimer) {
+    clearTimeout(savePosTimer);
+    savePosTimer = null;
+  }
+  const snapshot = JSON.stringify(savedPosition);
+  savePosChain = savePosChain
+    .then(() => fs.promises.writeFile(getHudStatePath(), snapshot, 'utf8'))
+    .catch(() => {});
+  return savePosChain;
 }
 
 function scheduleSavePosition() {
@@ -32,9 +52,7 @@ function scheduleSavePosition() {
   if (savePosTimer) clearTimeout(savePosTimer);
   savePosTimer = setTimeout(() => {
     savePosTimer = null;
-    try {
-      fs.writeFileSync(getHudStatePath(), JSON.stringify(savedPosition), 'utf8');
-    } catch (_) {}
+    flushSavedPosition();
   }, 250);
 }
 
@@ -417,9 +435,9 @@ function buildHudHtml() {
 </html>`;
 }
 
-function writeHudHtmlFile() {
+async function writeHudHtmlFile() {
   const filePath = path.join(app.getPath('temp'), 'vengeance-gaming-hud.html');
-  fs.writeFileSync(filePath, buildHudHtml(), 'utf8');
+  await fs.promises.writeFile(filePath, buildHudHtml(), 'utf8');
   return filePath;
 }
 
@@ -427,7 +445,7 @@ function positionHudWindow(win) {
   if (!win || win.isDestroyed()) return;
   const w = 340;
   const h = 124;
-  const pos = loadSavedPosition();
+  const pos = savedPosition;
   if (pos) {
     const display = screen.getDisplayNearestPoint(pos);
     const wa = display.workArea;
@@ -456,70 +474,86 @@ function pushPayload(payload) {
   } catch (_) {}
 }
 
-function createHudWindow() {
+async function createHudWindow() {
   if (hudWindow && !hudWindow.isDestroyed()) return hudWindow;
+  if (createHudPromise) return createHudPromise;
 
-  hudWindow = new BrowserWindow({
-    width: 340,
-    height: 124,
-    frame: false,
-    transparent: true,
-    thickFrame: false,
-    backgroundColor: '#00000000',
-    alwaysOnTop: true,
-    resizable: false,
-    movable: true,
-    minimizable: false,
-    maximizable: false,
-    closable: false,
-    focusable: false,
-    skipTaskbar: true,
-    hasShadow: false,
-    show: false,
-    webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
-      backgroundThrottling: false
-    }
-  });
+  createHudPromise = (async () => {
+    await loadSavedPosition();
+    const htmlFile = await writeHudHtmlFile();
+    if (hudWindow && !hudWindow.isDestroyed()) return hudWindow;
 
-  positionHudWindow(hudWindow);
-  hudWindow.setAlwaysOnTop(true, 'screen-saver');
-  hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    const win = new BrowserWindow({
+      width: 340,
+      height: 124,
+      frame: false,
+      transparent: true,
+      thickFrame: false,
+      backgroundColor: '#00000000',
+      alwaysOnTop: true,
+      resizable: false,
+      movable: true,
+      minimizable: false,
+      maximizable: false,
+      closable: false,
+      focusable: false,
+      skipTaskbar: true,
+      hasShadow: false,
+      show: false,
+      webPreferences: {
+        nodeIntegration: true,
+        contextIsolation: false,
+        backgroundThrottling: false
+      }
+    });
 
-const keepTopTimer = setInterval(() => {
-    if (!hudWindow || hudWindow.isDestroyed()) {
-      clearInterval(keepTopTimer);
-      return;
-    }
-    if (hudEnabled && hudWindow.isVisible()) {
-      hudWindow.setAlwaysOnTop(true, 'screen-saver', 1);
-    }
-  }, 2000);
-
-  const htmlFile = writeHudHtmlFile();
-  hudWindow.loadFile(htmlFile);
-  hudWindow.webContents.once('did-finish-load', () => {
-    if (!hudWindow || hudWindow.isDestroyed()) return;
-    if (lastPayload) pushPayload(lastPayload);
-    if (hudEnabled) hudWindow.showInactive();
-  });
-
-  hudWindow.on('closed', () => {
-    hudWindow = null;
-  });
-
-  return hudWindow;
-}
-
-function setHudEnabled(enabled, getMainWindow) {
-  hudEnabled = Boolean(enabled);
-  if (hudEnabled) {
-    const win = createHudWindow();
+    hudWindow = win;
     positionHudWindow(win);
     win.setAlwaysOnTop(true, 'screen-saver');
-    win.showInactive();
-    if (lastPayload) pushPayload(lastPayload);
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+
+    const keepTopTimer = setInterval(() => {
+      if (!hudWindow || hudWindow.isDestroyed()) {
+        clearInterval(keepTopTimer);
+        return;
+      }
+      if (hudEnabled && hudWindow.isVisible()) {
+        hudWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+      }
+    }, 2000);
+
+    win.loadFile(htmlFile);
+    win.webContents.once('did-finish-load', () => {
+      if (!hudWindow || hudWindow.isDestroyed()) return;
+      if (lastPayload) pushPayload(lastPayload);
+      if (hudEnabled) hudWindow.showInactive();
+    });
+
+    win.on('closed', () => {
+      clearInterval(keepTopTimer);
+      if (hudWindow === win) hudWindow = null;
+    });
+
+    return win;
+  })();
+
+  try {
+    return await createHudPromise;
+  } finally {
+    createHudPromise = null;
+  }
+}
+
+async function setHudEnabled(enabled, getMainWindow) {
+  hudEnabled = Boolean(enabled);
+  if (hudEnabled) {
+    const win = await createHudWindow();
+    if (hudEnabled && win && !win.isDestroyed()) {
+      positionHudWindow(win);
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.showInactive();
+      if (lastPayload) pushPayload(lastPayload);
+    }
   } else if (hudWindow && !hudWindow.isDestroyed()) {
     hudWindow.hide();
   }
@@ -551,6 +585,7 @@ function register(getMainWindow) {
     const b = hudWindow.getBounds();
     const nx = Math.round(b.x + (Number(dx) || 0));
     const ny = Math.round(b.y + (Number(dy) || 0));
+    userMovedPosition = true;
     savedPosition = { x: nx, y: ny };
     hudWindow.setPosition(nx, ny);
     scheduleSavePosition();
@@ -563,9 +598,10 @@ function register(getMainWindow) {
   });
 
   app.whenReady().then(() => {
+    loadSavedPosition().catch(() => {});
     try {
       globalShortcut.register('CommandOrControl+Shift+H', () => {
-        setHudEnabled(!hudEnabled, getMainWindow);
+        setHudEnabled(!hudEnabled, getMainWindow).catch(() => {});
       });
     } catch (_) {}
 
@@ -574,14 +610,12 @@ function register(getMainWindow) {
 
   app.on('before-quit', () => {
     hudEnabled = false;
+    if (savePosTimer) {
+      flushSavedPosition();
+    }
     if (hudWindow && !hudWindow.isDestroyed()) {
       try { hudWindow.destroy(); } catch (_) {}
       hudWindow = null;
-      if (savePosTimer) {
-      clearTimeout(savePosTimer);
-      savePosTimer = null;
-      try { fs.writeFileSync(getHudStatePath(), JSON.stringify(savedPosition), 'utf8'); } catch (_) {}
-    }
     }
   });
 }

@@ -1896,12 +1896,25 @@ window.updateLyricsBadge = updateLyricsBadge;
     document.documentElement.style.setProperty('--lyric-gradient-full', `${100 + span}%`);
     document.documentElement.style.setProperty('--lyric-fw', `${span}%`);
   }
+  function isLyricsMotionEnabled() {
+    if (!document.body) return true;
+    if (document.body.classList.contains('perf') || document.body.classList.contains('force-reduced-motion') || document.body.classList.contains('v-window-minimized')) {
+      return false;
+    }
+    return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
   lyricsScrollRaf = 0;
   function animateLyricsScroll(container, target) {
     cancelAnimationFrame(lyricsScrollRaf);
+    if (!container) return;
     const from = container.scrollTop;
     const delta = target - from;
     if (Math.abs(delta) < 1) return;
+    if (!isLyricsMotionEnabled()) {
+      container.scrollTop = target;
+      return;
+    }
     const ease = (LYRIC_EASINGS[getLyricsEase()] || LYRIC_EASINGS.inout).fn;
     const speed = getLyricsSpeed();
     const duration = Math.max(160, Math.min(480, 320 + Math.abs(delta) * 0.28)) / speed;
@@ -2112,19 +2125,14 @@ window.updateLyricsBadge = updateLyricsBadge;
 
   var CASCADE_CONFIG = {
     anchorY: 35,
-    // The scroll glide used to take 1.15 s plus up to 180 ms of stagger, so a line only
-    // settled in the middle about a second after it became active - that reads as "the
-    // lyrics are behind the video" even when the timing data is perfect.
-    delayStep: 22,
-    maxDelay: 120,
-    duration: 0.55,
-    // The line that just became active snaps in faster than the rest, so the line you
-    // read is already centred when it lights up instead of drifting in for a second.
-    activeDuration: 0.32,
+    delayStep: 18,
+    maxDelay: 96,
+    duration: 0.56,
+    activeDuration: 0.36,
     bezier: 'cubic-bezier(0.22, 1, 0.36, 1)',
-    blurStep: 1.3,
-    maxBlur: 6,
-    pastOpacity: 0.12
+    blurStep: 1.15,
+    maxBlur: 5.5,
+    pastOpacity: 0.22
   };
 
   var manualLyricsOffset = 0;
@@ -2166,17 +2174,20 @@ window.updateLyricsBadge = updateLyricsBadge;
     const lines = container.querySelectorAll('.lyric-line');
     const containerH = container.clientHeight || 400;
     const anchor = containerH * (CASCADE_CONFIG.anchorY / 100);
-    const isPerf = document.body.classList.contains('perf') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const motionOn = isLyricsMotionEnabled();
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (line._baseY !== undefined) {
         const curY = line._baseY + manualLyricsOffset;
         line.style.setProperty('--y', `${curY.toFixed(1)}px`);
         const dist = Math.abs(curY - anchor);
-        const blur = isPerf ? 0 : Math.min(dist * 0.02, 4);
-        const opacity = Math.max(0.18, 0.95 - Math.min(0.77, dist * 0.0025));
+        const blur = motionOn ? Math.min(dist * 0.018, CASCADE_CONFIG.maxBlur) : 0;
+        const opacity = Math.max(0.16, 0.96 - Math.min(0.80, dist * 0.0024));
+        line._lastFinalY = Math.round(curY);
+        line._lastBlur = blur;
+        line._lastOpacity = opacity.toFixed(3);
         line.style.setProperty('--blur', `${blur.toFixed(2)}px`);
-        line.style.setProperty('--opacity', opacity.toFixed(3));
+        line.style.setProperty('--opacity', line._lastOpacity);
       }
     }
   }
@@ -2184,8 +2195,8 @@ window.updateLyricsBadge = updateLyricsBadge;
   function stepLyricsWheel() {
     const container = el.lyricsContainer;
     const diff = manualLyricsTargetOffset - manualLyricsOffset;
-    if (Math.abs(diff) > 0.4) {
-      manualLyricsOffset += diff * 0.22;
+    if (isLyricsMotionEnabled() && Math.abs(diff) > 0.25) {
+      manualLyricsOffset += diff * 0.24;
       applyManualWheelOffset();
       wheelRafId = requestAnimationFrame(stepLyricsWheel);
     } else {
@@ -2277,9 +2288,10 @@ window.updateLyricsBadge = updateLyricsBadge;
     }
 
                       
-    const isPerf = document.body.classList.contains('perf') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const motionOn = isLyricsMotionEnabled();
+    const isPerf = !motionOn;
 
-    if (snap) {
+    if (snap || isPerf) {
       container.classList.add('no-transition');
     }
 
@@ -2290,7 +2302,11 @@ window.updateLyricsBadge = updateLyricsBadge;
       const finalY = Math.round(t.y + manualLyricsOffset);
       const delay = isPerf ? 0 : Math.min(t.dist * CASCADE_CONFIG.delayStep, CASCADE_CONFIG.maxDelay);
       const blur = (isPerf || t.dist === 0) ? 0 : Math.min(t.dist * CASCADE_CONFIG.blurStep, CASCADE_CONFIG.maxBlur);
-      const opacity = t.dist === 0 ? 1 : (t.past ? CASCADE_CONFIG.pastOpacity : Math.max(0.45 - t.dist * 0.1, 0.08));
+      const opacity = t.dist === 0
+        ? 1
+        : (t.past
+            ? Math.max(CASCADE_CONFIG.pastOpacity - Math.max(0, t.dist - 1) * 0.035, 0.10)
+            : Math.max(0.50 - t.dist * 0.095, 0.12));
 
       if (line._lastFinalY !== finalY) {
         line._lastFinalY = finalY;
@@ -2317,12 +2333,17 @@ window.updateLyricsBadge = updateLyricsBadge;
       }
     }
 
-    if (snap) {
+    if (isPerf) {
+      container.classList.add('no-transition');
+    } else if (snap) {
+      container.classList.add('no-transition');
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          container.classList.remove('no-transition');
+          if (isLyricsMotionEnabled()) container.classList.remove('no-transition');
         });
       });
+    } else {
+      container.classList.remove('no-transition');
     }
   }
 

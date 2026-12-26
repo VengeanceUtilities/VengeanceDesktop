@@ -2042,6 +2042,13 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     const oldPerfBtn = document.getElementById('btn-perf-mode');
     if (oldPerfBtn) oldPerfBtn.classList.toggle('active', !!on);
 
+    if (typeof layoutLyricsCascade === 'function') {
+      layoutLyricsCascade(state.lastActiveLyricIdx, true);
+    }
+    if (typeof window.__vSyncAnalyzerLoop === 'function') {
+      window.__vSyncAnalyzerLoop();
+    }
+
     if (showFeedback && typeof showToast === 'function') {
       showToast(on ? 'Animations disabled' : 'Animations restored', 'info');
     }
@@ -2089,6 +2096,26 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     btnPerfMode.addEventListener('click', () => {
       const next = !btnPerfMode.classList.contains('active');
       setDisableAnimations(next);
+    });
+  }
+
+  var btnCoverBeatGlow = document.getElementById('btn-cover-beat-glow');
+  function applyCoverBeatGlow(on) {
+    const enabled = !!on;
+    localStorage.setItem('vengeance_cover_beat_glow', enabled ? '1' : '0');
+    if (state && state.vfx) state.vfx.ambientGlow = enabled;
+    document.body.classList.toggle('no-beat-glow', !enabled);
+    if (btnCoverBeatGlow) btnCoverBeatGlow.classList.toggle('active', enabled);
+    if (typeof window.__vSetCoverGlowEnabled === 'function') {
+      window.__vSetCoverGlowEnabled(enabled);
+    }
+  }
+  const initialCoverGlow = localStorage.getItem('vengeance_cover_beat_glow') !== '0';
+  applyCoverBeatGlow(initialCoverGlow);
+  if (btnCoverBeatGlow) {
+    btnCoverBeatGlow.addEventListener('click', () => {
+      const next = localStorage.getItem('vengeance_cover_beat_glow') === '0';
+      applyCoverBeatGlow(next);
     });
   }
 
