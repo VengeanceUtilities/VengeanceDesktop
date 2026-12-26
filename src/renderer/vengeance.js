@@ -4,9 +4,11 @@
   if (!localStorage.getItem('vengeance_theme_initialized_v3')) {
     const defaults = {
       vengeance_theme_mode: 'dark',
-      vengeance_theme_accent: '#9b7bff',
-      vengeance_theme_intensity: '72',
-      vengeance_theme_brightness: '8',
+      vengeance_theme_accent: '#9B7BFF',
+      vengeance_theme_intensity: '86',
+      vengeance_theme_brightness: '10',
+      vengeance_amoled: '0',
+      vengeance_active_theme_preset: 'liquid-dark-purple',
       vengeance_ui_alpha: '50',
       vengeance_panel_blur: '22',
       vengeance_wavy_progress: 'true',

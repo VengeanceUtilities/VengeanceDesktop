@@ -860,6 +860,10 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
     document.body.classList.toggle('light', mode === 'light');
     document.body.setAttribute('data-theme', mode);
     document.body.classList.toggle('theme-dark', mode === 'dark');
+    if (mode === 'light') {
+      document.body.classList.remove('theme-amoled');
+      localStorage.setItem('vengeance_amoled', '0');
+    }
     document.body.classList.toggle('intensity-zero', state.themeIntensity < 8);
     onEffectiveModeChanged(mode);
     if (el.themeSwatches) {
@@ -1097,39 +1101,18 @@ window.currentWaveFocusedIndex = currentWaveFocusedIndex;
   var SF_FONT_STACK = window.SF_FONT_STACK || '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif';
   window.SF_FONT_STACK = SF_FONT_STACK;
 
-  function ensureInterFontLoaded() {
-    if (!document.getElementById('vengeance-font-inter')) {
-      const link = document.createElement('link');
-      link.id = 'vengeance-font-inter';
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
-      document.head.appendChild(link);
-    }
-  }
-
-  function ensureSfFontLoaded() {
-    if (!document.getElementById('vengeance-font-sf-pro')) {
-      const link = document.createElement('link');
-      link.id = 'vengeance-font-sf-pro';
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.cdnfonts.com/css/sf-pro-display';
-      document.head.appendChild(link);
-    }
-  }
-
+  // Local & system font stacks only (never inject blocking network stylesheets)
   function applyFont(font) {
     const f = (typeof font === 'string' && font) ? font : (localStorage.getItem('vengeance_font') || 'google');
     if (typeof state !== 'undefined' && state) {
       state.vengeanceFont = f;
     }
     if (f === 'inter') {
-      ensureInterFontLoaded();
-      document.documentElement.style.setProperty('--font-family', "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif");
+      document.documentElement.style.setProperty('--font-family', "'Inter', 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif");
     } else if (f === 'sf') {
-      ensureSfFontLoaded();
       document.documentElement.style.setProperty('--font-family', SF_FONT_STACK);
     } else if (f === 'system') {
-      document.documentElement.style.setProperty('--font-family', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif');
+      document.documentElement.style.setProperty('--font-family', "'Segoe UI Variable Text', system-ui, -apple-system, 'Segoe UI', sans-serif");
     } else {
       document.documentElement.style.removeProperty('--font-family');
     }
@@ -2584,344 +2567,139 @@ window.updateCustomBg = updateCustomBg;
 
     const VENGEANCE_THEME_PRESETS = [
       {
-        id: 'void-nebula',
-        name: 'Void Nebula',
-        preview: 'linear-gradient(135deg, #120826 0%, #5b21b6 50%, #2563eb 100%)',
+        id: 'liquid-dark-purple',
+        name: 'Liquid Dark Purple',
+        subtitle: 'Deep #0A0A0F + Neon Violet',
+        preview: 'linear-gradient(135deg, #0A0A0F 0%, #7C3AED 55%, #E86AD4 100%)',
         mode: 'dark',
-        accent: '#8B5CF6',
-        accent2: '#3B82F6',
+        accent: '#9B7BFF',
+        accent2: '#E86AD4',
         paletteStyle: 'expressive',
-        intensity: 95,
-        brightness: 12,
-        intensityBg: true,
-        meshGradient: true,
-        meshBrightness: 95,
-        stars: true
-      },
-      {
-        id: 'oled-midnight',
-        name: 'OLED Midnight',
-        preview: 'linear-gradient(135deg, #000000 0%, #1a0b2e 55%, #a855f7 100%)',
-        mode: 'dark',
-        accent: '#A855F7',
-        accent2: '#6366F1',
-        paletteStyle: 'classic',
-        intensity: 85,
-        brightness: 0,
-        intensityBg: false,
-        meshGradient: true,
-        meshBrightness: 45,
-        stars: false
-      },
-      {
-        id: 'cyber-crimson',
-        name: 'Cyber Crimson',
-        preview: 'linear-gradient(135deg, #16050a 0%, #9f1239 55%, #f43f5e 100%)',
-        mode: 'dark',
-        accent: '#F43F5E',
-        accent2: '#FB7185',
-        paletteStyle: 'vibrant',
-        intensity: 95,
-        brightness: 10,
-        intensityBg: true,
-        meshGradient: true,
-        meshBrightness: 80,
-        stars: false
-      },
-      {
-        id: 'emerald-glass',
-        name: 'Emerald Glass',
-        preview: 'linear-gradient(135deg, #041510 0%, #065f46 55%, #10b981 100%)',
-        mode: 'dark',
-        accent: '#10B981',
-        accent2: '#06B6D4',
-        paletteStyle: 'tonal-spot',
-        intensity: 90,
-        brightness: 12,
-        intensityBg: true,
-        meshGradient: true,
-        meshBrightness: 70,
-        stars: false
-      },
-      {
-        id: 'mono-oled',
-        name: 'Monochrome',
-        preview: 'linear-gradient(135deg, #000000 0%, #27272a 60%, #e4e4e7 100%)',
-        mode: 'dark',
-        accent: '#FFFFFF',
-        accent2: '#A1A1AA',
-        paletteStyle: 'neutral',
-        intensity: 0,
-        brightness: 0,
-        intensityBg: false,
-        meshGradient: false,
-        meshBrightness: 0,
-        stars: false
-      },
-      {
-        id: 'sunset-drive',
-        name: 'Sunset Drive',
-        preview: 'linear-gradient(135deg, #1a0b16 0%, #f97316 55%, #ec4899 100%)',
-        mode: 'dark',
-        accent: '#F97316',
-        accent2: '#EC4899',
-        paletteStyle: 'expressive',
-        intensity: 92,
-        brightness: 14,
-        intensityBg: true,
-        meshGradient: true,
-        meshBrightness: 85,
-        stars: false
-      },
-      {
-        id: 'ocean-deep',
-        name: 'Ocean Deep',
-        preview: 'linear-gradient(135deg, #04121f 0%, #0ea5e9 55%, #14b8a6 100%)',
-        mode: 'dark',
-        accent: '#0EA5E9',
-        accent2: '#14B8A6',
-        paletteStyle: 'tonal-spot',
         intensity: 88,
         brightness: 10,
         intensityBg: true,
         meshGradient: true,
-        meshBrightness: 75,
+        meshBrightness: 78,
+        amoled: false,
         stars: false
       },
       {
-        id: 'rose-quartz',
-        name: 'Rose Quartz',
-        preview: 'linear-gradient(135deg, #fdf2f8 0%, #f472b6 55%, #c084fc 100%)',
-        mode: 'light',
-        accent: '#F472B6',
-        accent2: '#C084FC',
-        paletteStyle: 'expressive',
-        intensity: 70,
-        brightness: 62,
+        id: 'crimson-night',
+        name: 'Crimson Night',
+        subtitle: 'Midnight Crimson & Rose',
+        preview: 'linear-gradient(135deg, #12050B 0%, #BE123C 55%, #FF3D6E 100%)',
+        mode: 'dark',
+        accent: '#FF3D6E',
+        accent2: '#FF6B8B',
+        paletteStyle: 'vibrant',
+        intensity: 92,
+        brightness: 10,
         intensityBg: true,
         meshGradient: true,
-        meshBrightness: 55,
+        meshBrightness: 75,
+        amoled: false,
         stars: false
       },
       {
-        id: 'royal-violet',
-        name: 'Royal Violet',
-        preview: 'linear-gradient(135deg, #12031f 0%, #7c3aed 55%, #c026d3 100%)',
+        id: 'amoled-pure',
+        name: 'AMOLED Pure',
+        subtitle: 'True #000000 OLED Black',
+        preview: 'linear-gradient(135deg, #000000 0%, #12121A 60%, #A78BFA 100%)',
         mode: 'dark',
-        accent: '#7C3AED',
-        accent2: '#C026D3',
-        paletteStyle: 'vibrant',
-        intensity: 95,
+        accent: '#A78BFA',
+        accent2: '#F472B6',
+        paletteStyle: 'classic',
+        intensity: 84,
+        brightness: 0,
+        intensityBg: false,
+        meshGradient: false,
+        meshBrightness: 0,
+        amoled: true,
+        stars: false
+      },
+      {
+        id: 'dynamic-album',
+        name: 'Dynamic Album Accent',
+        subtitle: 'Adapts live to cover art',
+        preview: 'linear-gradient(135deg, #12121A 0%, #8B5CF6 48%, #EC4899 100%)',
+        mode: 'auto',
+        accent: '#9B7BFF',
+        accent2: '#EC4899',
+        paletteStyle: 'expressive',
+        intensity: 86,
         brightness: 12,
         intensityBg: true,
         meshGradient: true,
-        meshBrightness: 90,
-        stars: true
-      },
-      {
-        id: 'forest-night',
-        name: 'Forest Night',
-        preview: 'linear-gradient(135deg, #03130c 0%, #22c55e 55%, #0d9488 100%)',
-        mode: 'dark',
-        accent: '#22C55E',
-        accent2: '#0D9488',
-        paletteStyle: 'tonal-spot',
-        intensity: 80,
-        brightness: 8,
-        intensityBg: true,
-        meshGradient: true,
-        meshBrightness: 60,
+        meshBrightness: 76,
+        coverBg: true,
+        meshCoverColor: true,
+        amoled: false,
         stars: false
       },
       {
-        id: 'copper-rust',
-        name: 'Copper Rust',
-        preview: 'linear-gradient(135deg, #160b05 0%, #d97706 55%, #b45309 100%)',
+        id: 'ocean-glass',
+        name: 'Ocean Glass',
+        subtitle: 'Abyssal Blue & Teal',
+        preview: 'linear-gradient(135deg, #06101B 0%, #0EA5E9 55%, #2DD4BF 100%)',
         mode: 'dark',
-        accent: '#D97706',
-        accent2: '#B45309',
-        paletteStyle: 'classic',
-        intensity: 85,
-        brightness: 16,
-        intensityBg: true,
-        meshGradient: true,
-        meshBrightness: 65,
-        stars: false
-      },
-      {
-        id: 'arctic-light',
-        name: 'Arctic Light',
-        preview: 'linear-gradient(135deg, #f0f9ff 0%, #38bdf8 55%, #818cf8 100%)',
-        mode: 'light',
         accent: '#38BDF8',
-        accent2: '#818CF8',
+        accent2: '#2DD4BF',
         paletteStyle: 'tonal-spot',
-        intensity: 65,
-        brightness: 70,
+        intensity: 86,
+        brightness: 10,
         intensityBg: true,
         meshGradient: true,
-        meshBrightness: 45,
+        meshBrightness: 70,
+        amoled: false,
         stars: false
       },
       {
-        id: 'blood-moon',
-        name: 'Blood Moon',
-        preview: 'linear-gradient(135deg, #0a0202 0%, #dc2626 55%, #7f1d1d 100%)',
+        id: 'monochrome-oled',
+        name: 'Monochrome Dark',
+        subtitle: 'Pure Silver Contrast',
+        preview: 'linear-gradient(135deg, #0A0A0F 0%, #27272A 60%, #E4E4E7 100%)',
         mode: 'dark',
-        accent: '#DC2626',
-        accent2: '#7F1D1D',
-        paletteStyle: 'vibrant',
-        intensity: 100,
-        brightness: 6,
-        intensityBg: true,
-        meshGradient: true,
-        meshBrightness: 100,
-        stars: true
-      },
- {
- id: 'cyber-neon',
- name: 'Cyber Neon',
- preview: 'linear-gradient(135deg, #05060a 0%, #00F0FF 55%, #FF00E5 100%)',
- mode: 'dark',
- accent: '#00F0FF',
- accent2: '#FF00E5',
- paletteStyle: 'vibrant',
- intensity: 100,
- brightness: 4,
- intensityBg: true,
- meshGradient: true,
- meshBrightness: 100,
- stars: true
- }
-,
- {
- id: 'sakura-dream',
- name: 'Sakura Dream',
- preview: 'linear-gradient(135deg, #1a0f14 0%, #f9a8d4 55%, #be185d 100%)',
- mode: 'dark',
- accent: '#F472B6',
- accent2: '#BE185D',
- paletteStyle: 'expressive',
- intensity: 75,
- brightness: 10,
- intensityBg: true,
- meshGradient: true,
- meshBrightness: 80,
- stars: false
- }
-,
- {
- id: 'midnight-blue',
- name: 'Midnight Blue',
- preview: 'linear-gradient(135deg, #040814 0%, #3B82F6 55%, #1E3A8A 100%)',
- mode: 'dark',
- accent: '#3B82F6',
- accent2: '#1E3A8A',
- paletteStyle: 'classic',
- intensity: 80,
- brightness: 8,
- intensityBg: true,
- meshGradient: true,
- meshBrightness: 70,
- stars: true
- }
-,
- {
- id: 'lavender-haze',
- name: 'Lavender Haze',
- preview: 'linear-gradient(135deg, #0c0a14 0%, #A78BFA 55%, #6D28D9 100%)',
- mode: 'dark',
- accent: '#A78BFA',
- accent2: '#6D28D9',
- paletteStyle: 'expressive',
- intensity: 70,
- brightness: 12,
- intensityBg: true,
- meshGradient: true,
- meshBrightness: 70,
- stars: false
- }
-,
- {
- id: 'toxic-lime',
- name: 'Toxic Lime',
- preview: 'linear-gradient(135deg, #050a03 0%, #A3E635 55%, #3F6212 100%)',
- mode: 'dark',
- accent: '#A3E635',
- accent2: '#3F6212',
- paletteStyle: 'vibrant',
- intensity: 95,
- brightness: 5,
- intensityBg: true,
- meshGradient: true,
- meshBrightness: 90,
- stars: true
- }
-,
- {
- id: 'graphite',
- name: 'Graphite',
- preview: 'linear-gradient(135deg, #0b0c0e 0%, #9CA3AF 55%, #4B5563 100%)',
- mode: 'dark',
- accent: '#9CA3AF',
- accent2: '#4B5563',
- paletteStyle: 'neutral',
- intensity: 60,
- brightness: 10,
- intensityBg: true,
- meshGradient: false,
- meshBrightness: 50,
- stars: false
- }
-,
- {
- id: 'golden-hour',
- name: 'Golden Hour',
- preview: 'linear-gradient(135deg, #fff8eb 0%, #F59E0B 55%, #B45309 100%)',
- mode: 'light',
- accent: '#F59E0B',
- accent2: '#B45309',
- paletteStyle: 'classic',
- intensity: 70,
- brightness: 76,
- intensityBg: true,
- meshGradient: true,
- meshBrightness: 55,
- stars: false
- }
-,
- {
- id: 'mint-fresh',
- name: 'Mint Fresh',
- preview: 'linear-gradient(135deg, #f0fdf9 0%, #10B981 55%, #047857 100%)',
- mode: 'light',
- accent: '#10B981',
- accent2: '#047857',
- paletteStyle: 'tonal-spot',
- intensity: 60,
- brightness: 74,
- intensityBg: true,
- meshGradient: true,
- meshBrightness: 45,
- stars: false
- }
-,
- {
- id: 'desert-sand',
- name: 'Desert Sand',
- preview: 'linear-gradient(135deg, #fbf5ec 0%, #C2843C 55%, #7C4A1E 100%)',
- mode: 'light',
- accent: '#C2843C',
- accent2: '#7C4A1E',
- paletteStyle: 'tonal-spot',
- intensity: 65,
- brightness: 78,
- intensityBg: true,
- meshGradient: true,
- meshBrightness: 40,
- stars: false
- }
+        accent: '#E4E4E7',
+        accent2: '#A1A1AA',
+        paletteStyle: 'neutral',
+        intensity: 0,
+        brightness: 8,
+        intensityBg: false,
+        meshGradient: false,
+        meshBrightness: 0,
+        amoled: false,
+        stars: false
+      }
     ];
+
+    const LEGACY_PRESET_MAP = {
+      'void-nebula': 'liquid-dark-purple',
+      'royal-violet': 'liquid-dark-purple',
+      'cyber-crimson': 'crimson-night',
+      'blood-moon': 'crimson-night',
+      'oled-midnight': 'amoled-pure',
+      'mono-oled': 'monochrome-oled',
+      'ocean-deep': 'ocean-glass'
+    };
+
+    function resolveSavedThemePresetId() {
+      const explicit = localStorage.getItem('vengeance_active_theme_preset');
+      if (explicit) return LEGACY_PRESET_MAP[explicit] || explicit;
+      if (localStorage.getItem('vengeance_amoled') === '1') return 'amoled-pure';
+      if (state.themeMode === 'auto') return 'dynamic-album';
+      return 'liquid-dark-purple';
+    }
+
+    function syncPresetCardsActive(activeId) {
+      document.querySelectorAll('#vengeance-presets-grid .vg-preset-card').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.presetId === activeId);
+      });
+    }
+
+    function syncSwitchVisuals(name, enabled) {
+      setAdv(name, !!enabled);
+      document.querySelectorAll(`.effect-switch-btn[data-adv="${name}"]`).forEach(b => b.classList.toggle('active', !!enabled));
+    }
 
     function applyThemePreset(preset) {
       if (!preset) return;
@@ -2932,18 +2710,21 @@ window.updateCustomBg = updateCustomBg;
       state.themeBrightness = preset.brightness;
       state.meshBrightness = preset.meshBrightness;
 
-      localStorage.setItem('devsize_theme_mode', preset.mode);
-      localStorage.setItem('devsize_theme_accent', preset.accent);
+      localStorage.setItem('vengeance_theme_mode', preset.mode);
+      localStorage.setItem('vengeance_theme_accent', preset.accent);
       localStorage.setItem('vengeance_palette_style', preset.paletteStyle);
-      localStorage.setItem('devsize_theme_intensity', String(preset.intensity));
-      localStorage.setItem('devsize_theme_brightness', String(preset.brightness));
+      localStorage.setItem('vengeance_theme_intensity', String(preset.intensity));
+      localStorage.setItem('vengeance_theme_brightness', String(preset.brightness));
       localStorage.setItem('vengeance_mesh_brightness', String(preset.meshBrightness));
-      localStorage.setItem('vengeance_active_preset', preset.id);
+      localStorage.setItem('vengeance_amoled', preset.amoled ? '1' : '0');
+      localStorage.setItem('vengeance_active_theme_preset', preset.id);
 
-      setAdv('intensity_bg', !!preset.intensityBg);
-      setAdv('mesh_gradient', !!preset.meshGradient);
-      document.querySelectorAll('.effect-switch-btn[data-adv="intensity_bg"]').forEach(b => b.classList.toggle('active', !!preset.intensityBg));
-      document.querySelectorAll('.effect-switch-btn[data-adv="mesh_gradient"]').forEach(b => b.classList.toggle('active', !!preset.meshGradient));
+      document.body.classList.toggle('theme-amoled', !!preset.amoled);
+
+      syncSwitchVisuals('intensity_bg', !!preset.intensityBg);
+      syncSwitchVisuals('mesh_gradient', !!preset.meshGradient);
+      if (preset.coverBg !== undefined) syncSwitchVisuals('cover_bg', !!preset.coverBg);
+      if (preset.meshCoverColor !== undefined) syncSwitchVisuals('mesh_cover_color', !!preset.meshCoverColor);
 
       const slMesh = document.getElementById('slider-mesh-brightness');
       const vlMesh = document.getElementById('val-mesh-brightness');
@@ -2951,8 +2732,22 @@ window.updateCustomBg = updateCustomBg;
       if (vlMesh) vlMesh.textContent = `${preset.meshBrightness}%`;
 
       setNebulaStars(!!preset.stars);
-      applyTheme(preset.accent, preset.mode, preset.intensity, preset.brightness, preset.accent2, false);
+      syncPresetCardsActive(preset.id);
+
+      if (preset.mode === 'auto') {
+        updateThemeFromState();
+      } else {
+        applyTheme(preset.accent, preset.mode, preset.intensity, preset.brightness, preset.accent2, false);
+        if (el.themeModeBtns) {
+          el.themeModeBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.themeMode === preset.mode));
+        }
+      }
       if (typeof showToast === 'function') showToast(`Theme preset: ${preset.name}`, 'success');
+    }
+
+    const initialPresetId = resolveSavedThemePresetId();
+    if (initialPresetId === 'amoled-pure' || localStorage.getItem('vengeance_amoled') === '1') {
+      document.body.classList.add('theme-amoled');
     }
 
     const themeGroup = document.querySelector('#view-settings .settings-section[data-cat="theme"] .m3-group');
@@ -2961,31 +2756,46 @@ window.updateCustomBg = updateCustomBg;
       presetItem.className = 'setting-item';
       presetItem.id = 'setting-vengeance-presets';
       presetItem.style.cssText = 'flex-direction:column;align-items:stretch;gap:10px;';
-      const activeId = localStorage.getItem('vengeance_active_preset') || '';
       presetItem.innerHTML = `
         <div class="setting-item-top" style="align-items:center;justify-content:space-between;">
           <div style="display:flex;flex-direction:column;gap:2px;">
             <span class="setting-name">Theme presets</span>
-            <span class="setting-hint">One-click Vengeance color &amp; atmosphere presets</span>
+            <span class="setting-hint">Instant Heliox dark themes &amp; live album accent (persists automatically)</span>
           </div>
         </div>
-        <div id="vengeance-presets-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;width:100%;">
+        <div id="vengeance-presets-grid" class="vg-presets-grid">
           ${VENGEANCE_THEME_PRESETS.map(p => `
-            <button type="button" class="btn-outline-pill vg-preset-btn ${activeId === p.id ? 'active' : ''}" data-preset-id="${p.id}" title="${p.name}" style="height:40px;padding:0 10px;justify-content:flex-start;gap:8px;border-radius:14px;min-width:0;">
-              <span style="width:16px;height:16px;border-radius:50%;flex-shrink:0;background:${p.preview};border:1px solid rgba(255,255,255,0.25);"></span>
-              <span style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">${p.name}</span>
+            <button type="button" class="vg-preset-card ${initialPresetId === p.id ? 'active' : ''}" data-preset-id="${p.id}" title="${p.name}">
+              <span class="vg-preset-orb" style="background:${p.preview};"></span>
+              <span class="vg-preset-meta">
+                <span class="vg-preset-title">${p.name}</span>
+                <span class="vg-preset-sub">${p.subtitle}</span>
+              </span>
             </button>
           `).join('')}
         </div>
       `;
       themeGroup.insertBefore(presetItem, themeGroup.firstChild);
 
-      presetItem.querySelectorAll('.vg-preset-btn').forEach(btn => {
+      presetItem.querySelectorAll('.vg-preset-card').forEach(btn => {
         btn.addEventListener('click', () => {
           const p = VENGEANCE_THEME_PRESETS.find(x => x.id === btn.dataset.presetId);
           if (!p) return;
-          presetItem.querySelectorAll('.vg-preset-btn').forEach(b => b.classList.toggle('active', b === btn));
           applyThemePreset(p);
+        });
+      });
+
+      document.querySelectorAll('.theme-mode-btn[data-theme-mode], .theme-swatch').forEach(ctrl => {
+        ctrl.addEventListener('click', () => {
+          if (ctrl.dataset.themeMode === 'auto') {
+            localStorage.setItem('vengeance_amoled', '0');
+            localStorage.setItem('vengeance_active_theme_preset', 'dynamic-album');
+            document.body.classList.remove('theme-amoled');
+            syncPresetCardsActive('dynamic-album');
+          } else {
+            localStorage.setItem('vengeance_active_theme_preset', 'custom');
+            syncPresetCardsActive('');
+          }
         });
       });
 

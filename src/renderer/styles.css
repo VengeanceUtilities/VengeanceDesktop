@@ -1,24 +1,33 @@
-@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap');
-
+/* Local system & optional installed display font (no network blocking @import) */
 @font-face {
   font-family: "VAGRoundedLTCYR-Black";
-  src: url("https://db.onlinewebfonts.com/t/d22ae5d7d54f77cea2dcd18ced5efd9a.woff2") format("woff2"),
-       url("https://db.onlinewebfonts.com/t/d22ae5d7d54f77cea2dcd18ced5efd9a.woff") format("woff"),
-       url("https://db.onlinewebfonts.com/t/d22ae5d7d54f77cea2dcd18ced5efd9a.ttf") format("truetype");
+  src: local("VAGRoundedLTCYR-Black"),
+       local("VAG Rounded LT CYR Black");
   font-display: swap;
 }
 
-@property --md-sys-color-background { syntax: '<color>'; inherits: true; initial-value: #121214; }
-@property --md-sys-color-surface { syntax: '<color>'; inherits: true; initial-value: #121214; }
-@property --md-sys-color-primary { syntax: '<color>'; inherits: true; initial-value: #5247d1; }
+@property --md-sys-color-background { syntax: '<color>'; inherits: true; initial-value: #0A0A0F; }
+@property --md-sys-color-surface { syntax: '<color>'; inherits: true; initial-value: #0A0A0F; }
+@property --md-sys-color-primary { syntax: '<color>'; inherits: true; initial-value: #9B7BFF; }
 @property --md-sys-color-primary-container { syntax: '<color>'; inherits: true; initial-value: #282366; }
-@property --md-sys-color-surface-container { syntax: '<color>'; inherits: true; initial-value: #1E1F22; }
+@property --md-sys-color-surface-container { syntax: '<color>'; inherits: true; initial-value: #12121A; }
 @property --banner-fade-end { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
 @property --banner-fade-base { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
 @property --engine-w { syntax: '<length>'; inherits: true; initial-value: 435px; }
 @property --engine-gap { syntax: '<length>'; inherits: true; initial-value: 16px; }
 
 :root {
+  --v-bg-base: #0A0A0F;
+  --v-bg-surface: #0E0F17;
+  --v-bg-elevated: #12121A;
+  --v-radius-sm: 12px;
+  --v-radius-md: 20px;
+  --v-radius-lg: 24px;
+  --v-radius-pill: 9999px;
+  --v-border-glass: rgba(255, 255, 255, 0.08);
+  --v-blur-surface: blur(14px) saturate(155%);
+  --v-blur-float: blur(22px) saturate(175%);
+
   --sidebar-w: 288px;
   --engine-w: 435px;
   --engine-gap: 16px;
@@ -37,51 +46,51 @@
   --mesh-blur: 0px;
   --ui-alpha: 100%;
   --text-alpha: 100%;
-  --md-sys-color-background-solid: #121214;
-  --md-sys-color-background: color-mix(in srgb, #121214 var(--ui-alpha), transparent);
-  --md-sys-color-surface-solid: #121214;
-  --md-sys-color-surface: color-mix(in srgb, #121214 var(--ui-alpha), transparent);
-  --md-sys-color-surface-dim-solid: #121214;
-  --md-sys-color-surface-dim: color-mix(in srgb, #121214 var(--ui-alpha), transparent);
-  --md-sys-color-surface-bright-solid: #38383A;
-  --md-sys-color-surface-bright: color-mix(in srgb, #38383A var(--ui-alpha), transparent);
-  --md-sys-color-surface-container-lowest-solid: #0D0E0F;
-  --md-sys-color-surface-container-lowest: color-mix(in srgb, #0D0E0F var(--ui-alpha), transparent);
-  --md-sys-color-surface-container-low-solid: #1A1B1E;
-  --md-sys-color-surface-container-low: color-mix(in srgb, #1A1B1E var(--ui-alpha), transparent);
-  --md-sys-color-surface-container-solid: #1E1F22;
-  --md-sys-color-surface-container: color-mix(in srgb, #1E1F22 var(--ui-alpha), transparent);
-  --md-sys-color-surface-container-high-solid: #28292C;
-  --md-sys-color-surface-container-high: color-mix(in srgb, #28292C var(--ui-alpha), transparent);
-  --md-sys-color-surface-container-highest-solid: #333438;
-  --md-sys-color-surface-container-highest: color-mix(in srgb, #333438 var(--ui-alpha), transparent);
+  --md-sys-color-background-solid: #0A0A0F;
+  --md-sys-color-background: color-mix(in srgb, #0A0A0F var(--ui-alpha), transparent);
+  --md-sys-color-surface-solid: #0A0A0F;
+  --md-sys-color-surface: color-mix(in srgb, #0A0A0F var(--ui-alpha), transparent);
+  --md-sys-color-surface-dim-solid: #0A0A0F;
+  --md-sys-color-surface-dim: color-mix(in srgb, #0A0A0F var(--ui-alpha), transparent);
+  --md-sys-color-surface-bright-solid: #26293B;
+  --md-sys-color-surface-bright: color-mix(in srgb, #26293B var(--ui-alpha), transparent);
+  --md-sys-color-surface-container-lowest-solid: #0B0C14;
+  --md-sys-color-surface-container-lowest: color-mix(in srgb, #0B0C14 var(--ui-alpha), transparent);
+  --md-sys-color-surface-container-low-solid: #10111A;
+  --md-sys-color-surface-container-low: color-mix(in srgb, #10111A var(--ui-alpha), transparent);
+  --md-sys-color-surface-container-solid: #12121A;
+  --md-sys-color-surface-container: color-mix(in srgb, #12121A var(--ui-alpha), transparent);
+  --md-sys-color-surface-container-high-solid: #181A26;
+  --md-sys-color-surface-container-high: color-mix(in srgb, #181A26 var(--ui-alpha), transparent);
+  --md-sys-color-surface-container-highest-solid: #202334;
+  --md-sys-color-surface-container-highest: color-mix(in srgb, #202334 var(--ui-alpha), transparent);
 
-  --md-sys-color-primary: #5247d1;
+  --md-sys-color-primary: #9B7BFF;
   --md-sys-color-on-primary: #ffffff;
   --md-sys-color-primary-container: #282366;
-  --md-sys-color-on-primary-container: #e0dfff;
-  --md-sys-color-secondary-container: #4A4458;
+  --md-sys-color-on-primary-container: #e8e4ff;
+  --md-sys-color-secondary-container: #393450;
   --md-sys-color-on-secondary-container: #E8DEF8;
-  --md-sys-color-tertiary-container: #633B48;
+  --md-sys-color-tertiary-container: #552B3F;
   --md-sys-color-error: #F2B8B5;
   --md-sys-color-on-error: #601410;
 
-  --md-sys-color-on-surface-solid: #E6E6E8;
-  --md-sys-color-on-surface: color-mix(in srgb, #E6E6E8 var(--text-alpha), transparent);
-  --md-sys-color-on-surface-variant-solid: #CAC4D0;
-  --md-sys-color-on-surface-variant: color-mix(in srgb, #CAC4D0 var(--text-alpha), transparent);
-  --md-sys-color-outline: #938F99;
-  --md-sys-color-outline-variant: #49454F;
+  --md-sys-color-on-surface-solid: #ECECF2;
+  --md-sys-color-on-surface: color-mix(in srgb, #ECECF2 var(--text-alpha), transparent);
+  --md-sys-color-on-surface-variant-solid: #B9B9C8;
+  --md-sys-color-on-surface-variant: color-mix(in srgb, #B9B9C8 var(--text-alpha), transparent);
+  --md-sys-color-outline: #8D8B9D;
+  --md-sys-color-outline-variant: rgba(255, 255, 255, 0.08);
 
   --md-shape-corner-none: 0px;
-  --md-shape-corner-xs: 4px;
-  --md-shape-corner-s: 8px;
-  --md-shape-corner-m: 12px;
-  --md-shape-corner-l: 16px;
-  --md-shape-corner-xl: 28px;
-  --md-shape-corner-full: 9999px;
+  --md-shape-corner-xs: 8px;
+  --md-shape-corner-s: 12px;
+  --md-shape-corner-m: var(--v-radius-sm);
+  --md-shape-corner-l: var(--v-radius-md);
+  --md-shape-corner-xl: var(--v-radius-lg);
+  --md-shape-corner-full: var(--v-radius-pill);
 
-  --font-family: 'Google Sans', 'Google Sans Text', system-ui, -apple-system, sans-serif;
+  --font-family: 'Segoe UI Variable Text', 'Inter', 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --transition-fast: 60ms cubic-bezier(0.2, 0, 0, 1);
   --transition-normal: 90ms cubic-bezier(0.2, 0, 0, 1);
   --transition-m3: 100ms cubic-bezier(0.2, 0.0, 0, 1.0);

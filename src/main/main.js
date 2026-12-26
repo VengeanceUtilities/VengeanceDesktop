@@ -447,6 +447,21 @@ let storageFlushTimer = null;
     }
   }
 
+  function getInitialWindowBgColor() {
+    try {
+      const stored = readStorageDiskSync();
+      if (
+        stored &&
+        (stored.vengeance_amoled === '1' ||
+          stored.vengeance_active_theme_preset === 'amoled-pure' ||
+          stored.vengeance_active_preset === 'mono-oled')
+      ) {
+        return '#000000';
+      }
+    } catch (_) {}
+    return '#0A0A0F';
+  }
+
   async function createWindow() {
     serverPort = await startServer(PORT);
     const firstRun = !tutorialDone();
@@ -460,7 +475,7 @@ let storageFlushTimer = null;
       height: initialBounds.height,
       minWidth: 800,
       minHeight: 540,
-      backgroundColor: firstRun ? '#8d5ef2' : '#000000',
+      backgroundColor: firstRun ? '#8d5ef2' : getInitialWindowBgColor(),
       title: 'Vengeance',
       icon: path.join(__dirname, '../../assets', IS_MAC ? 'icon.png' : 'icon.ico'),
       frame: IS_MAC,
@@ -513,7 +528,7 @@ let storageFlushTimer = null;
         if (detail && detail.launcher) installLauncher();
         if (!mainWindow || mainWindow.isDestroyed()) return;
         const result = detail && !detail.skipped ? detail : null;
-        mainWindow.setBackgroundColor('#000000');
+        mainWindow.setBackgroundColor(getInitialWindowBgColor());
         mainWindow.webContents.once('did-finish-load', () => { if (result) mainWindow.webContents.send('welcome-result', result); });
         mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
         require('./updater').initUpdater(() => mainWindow);
