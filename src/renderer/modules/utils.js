@@ -2318,3 +2318,54 @@ function getLyricsGradientTightness() {
   return (Number.isFinite(v) && v >= 0 && v <= 40) ? v : 2;
 }
 window.getLyricsGradientTightness = getLyricsGradientTightness;
+
+/**
+ * Shared HTML skeleton builders for Desktop Phase 2 views (Home, Albums, Playlists, Library).
+ */
+window.VengeanceSkeletons = {
+  cardsHtml(count = 5) {
+    const safeCount = Math.max(1, Math.min(12, count | 0));
+    let cards = '';
+    for (let i = 0; i < safeCount; i++) {
+      cards += `
+        <div class="v-skeleton-card" aria-hidden="true">
+          <div class="v-skeleton-thumb skeleton-shimmer"></div>
+          <div class="v-skeleton-line w75 skeleton-shimmer"></div>
+          <div class="v-skeleton-line w50 skeleton-shimmer"></div>
+        </div>
+      `;
+    }
+    return `<div class="v-skeleton-shelf" aria-busy="true">${cards}</div>`;
+  },
+
+  rowsHtml(count = 6) {
+    const safeCount = Math.max(1, Math.min(12, count | 0));
+    let rows = '';
+    for (let i = 0; i < safeCount; i++) {
+      rows += `
+        <div class="v-skeleton-row" aria-hidden="true">
+          <div class="v-skeleton-row-thumb skeleton-shimmer"></div>
+          <div class="v-skeleton-row-meta">
+            <div class="v-skeleton-line w65 skeleton-shimmer"></div>
+            <div class="v-skeleton-line w40 skeleton-shimmer"></div>
+          </div>
+          <div class="v-skeleton-row-dur skeleton-shimmer"></div>
+        </div>
+      `;
+    }
+    return `<div class="v-skeleton-list" aria-busy="true">${rows}</div>`;
+  },
+
+  waveHtml(count = 3) {
+    const safeCount = Math.max(1, Math.min(6, count | 0));
+    let cards = '';
+    for (let i = 0; i < safeCount; i++) {
+      cards += `
+        <div class="my-wave-skeleton-card" aria-hidden="true">
+          <div class="my-wave-skeleton-cover skeleton-shimmer"></div>
+        </div>
+      `;
+    }
+    return `<div class="v-skeleton-wave-row" aria-busy="true">${cards}</div>`;
+  }
+};

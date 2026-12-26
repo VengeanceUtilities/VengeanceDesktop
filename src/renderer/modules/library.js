@@ -1502,6 +1502,10 @@ window.HomeCache = HomeCache;
       keys: state.favorites.map(t => t && (typeof getTrackNormalizedKey === 'function' ? getTrackNormalizedKey(t.artist, t.title) : `${t.artist} - ${t.title}`)).filter(Boolean)
     };
 
+    if (listEl.children.length === 0 && window.VengeanceSkeletons) {
+      listEl.innerHTML = window.VengeanceSkeletons.rowsHtml(3);
+    }
+
     let recs = [];
     try {
       const port = state.serverPort || 38472;
@@ -2907,6 +2911,10 @@ function proxiedThumb(src) {
       ids: pl.tracks.map(t => t && t.id).filter(Boolean),
       keys: pl.tracks.map(t => t && (typeof getTrackNormalizedKey === 'function' ? getTrackNormalizedKey(t.artist, t.title) : `${t.artist} - ${t.title}`)).filter(Boolean)
     };
+
+    if (listEl.children.length === 0 && window.VengeanceSkeletons) {
+      listEl.innerHTML = window.VengeanceSkeletons.rowsHtml(3);
+    }
 
     let recs = [];
     try {
@@ -5902,14 +5910,7 @@ function proxiedThumb(src) {
       myWaveCard.className = 'sp-card';
       const coverWrap = document.createElement('div');
       coverWrap.className = 'sp-card-cover';
-      coverWrap.style.display = 'flex';
-      coverWrap.style.alignItems = 'center';
-      coverWrap.style.justifyContent = 'center';
-      coverWrap.innerHTML = `
-        <div class="m3-spinner-container" style="width: 32px; height: 32px; background: transparent;">
-          <span class="vengeance-dots-loader" aria-hidden="true"><i></i><i></i><i></i></span>
-        </div>
-      `;
+      coverWrap.innerHTML = '<div class="sp-card-cover-shimmer skeleton-shimmer"></div>';
       const titleEl = document.createElement('div');
       titleEl.className = 'sp-card-title sp-fade';
       titleEl.textContent = 'For you';
@@ -5996,14 +5997,7 @@ function proxiedThumb(src) {
         phCard.className = 'sp-card';
         const coverWrap = document.createElement('div');
         coverWrap.className = 'sp-card-cover';
-        coverWrap.style.display = 'flex';
-        coverWrap.style.alignItems = 'center';
-        coverWrap.style.justifyContent = 'center';
-        coverWrap.innerHTML = `
-          <div class="m3-spinner-container" style="width: 32px; height: 32px; background: transparent;">
-            <span class="vengeance-dots-loader" aria-hidden="true"><i></i><i></i><i></i></span>
-          </div>
-        `;
+        coverWrap.innerHTML = '<div class="sp-card-cover-shimmer skeleton-shimmer"></div>';
         const titleEl = document.createElement('div');
         titleEl.className = 'sp-card-title sp-fade';
         titleEl.textContent = `Daily Mix ${n}`;

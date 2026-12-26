@@ -1173,6 +1173,7 @@ function attachAllHorizontalScroll(root = document) {
     if (!container) return;
 
     try {
+      container.innerHTML = window.VengeanceSkeletons ? window.VengeanceSkeletons.cardsHtml(4) : '';
       const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/albums/search?q=${encodeURIComponent(query)}`);
       const data = await res.json();
       if (state.searchToken !== token) return;
@@ -1243,6 +1244,7 @@ function attachAllHorizontalScroll(root = document) {
     if (!container) return;
 
     try {
+      container.innerHTML = window.VengeanceSkeletons ? window.VengeanceSkeletons.cardsHtml(4) : '';
       const res = await fetch(`http://127.0.0.1:${state.serverPort}/api/playlists/search?q=${encodeURIComponent(query)}`);
       const data = await res.json();
       if (state.searchToken !== token) return;
@@ -1374,10 +1376,13 @@ function attachAllHorizontalScroll(root = document) {
 
   function renderM3SearchLoader(container, size = 96) {
     if (!container) return;
+    const rows = window.VengeanceSkeletons
+      ? window.VengeanceSkeletons.rowsHtml(6)
+      : '<span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span>';
     container.innerHTML = `
       <div class="m3-search-loader-wrap">
-        <div class="m3-search-shape-stage" style="display:flex;align-items:center;justify-content:center;">
-          <span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="m3-search-shape-stage" style="display:flex;flex-direction:column;align-items:stretch;width:100%;">
+          ${rows}
           <div class="m3-search-error-icon">
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           </div>
@@ -8482,6 +8487,9 @@ pluginsCache = window.pluginsCache || [];
   }
 
   function getWaveSpinnerHtml() {
+    if (window.VengeanceSkeletons) {
+      return window.VengeanceSkeletons.waveHtml(3);
+    }
     return `
       <div class="m3-spinner-container" style="margin: auto;">
         <span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -9341,11 +9349,9 @@ pluginsCache = window.pluginsCache || [];
       }
     } else {
       sec.hidden = false;
-      row.innerHTML = `
-        <div class="m3-spinner-container" style="margin: 24px auto; grid-column: 1 / -1;">
-          <span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span>
-        </div>
-      `;
+      row.innerHTML = window.VengeanceSkeletons
+        ? window.VengeanceSkeletons.cardsHtml(5)
+        : `<div class="m3-spinner-container" style="margin: 24px auto; grid-column: 1 / -1;"><span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
     }
 
     try {
@@ -11813,7 +11819,9 @@ function applySearchFilter(filter, skipSongsRender) {
       }
       const myToken = ++chartLoadToken;
       row._lastHomeSig = '';
-      row.innerHTML = '<div class="m3-spinner-container" style="margin: 24px auto; grid-column: 1 / -1;"><span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+      row.innerHTML = window.VengeanceSkeletons
+        ? window.VengeanceSkeletons.cardsHtml(5)
+        : '<div class="m3-spinner-container" style="margin: 24px auto; grid-column: 1 / -1;"><span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span></div>';
       try {
         const res = await fetch(`http://127.0.0.1:${port}/api/top-chart?country=${encodeURIComponent(country)}`, {
           signal: AbortSignal.timeout(12000)

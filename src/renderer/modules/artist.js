@@ -967,9 +967,9 @@
       }
       renderAlbumTracks(initialTracks, albumArtist, albumYear, true);
     } else if (listEl) {
-      listEl.innerHTML = `<div class="m3-loader-container" style="display: flex; justify-content: center; align-items: center; padding: 64px 0; width: 100%;">
-        <span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span>
-      </div>`;
+      listEl.innerHTML = window.VengeanceSkeletons
+        ? window.VengeanceSkeletons.rowsHtml(6)
+        : `<div class="m3-loader-container" style="display: flex; justify-content: center; align-items: center; padding: 64px 0; width: 100%;"><span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
     }
 
     if (!album.tracks || !album.tracks.length || hasRenderedFromCache) {
@@ -1472,11 +1472,9 @@ function renderClickableArtists(container, rawArtist, hintTrack = null) {
 
   function renderM3Loader(container) {
     if (!container) return;
-    container.innerHTML = `
-      <div class="m3-loader-container" style="display:flex;justify-content:center;align-items:center;padding:48px 0;width:100%;">
-        <span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span>
-      </div>
-    `;
+    container.innerHTML = window.VengeanceSkeletons
+      ? window.VengeanceSkeletons.cardsHtml(4)
+      : `<div class="m3-loader-container" style="display:flex;justify-content:center;align-items:center;padding:48px 0;width:100%;"><span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
   }
 
   var currentArtistCatType = null;

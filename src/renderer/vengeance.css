@@ -1,4 +1,4 @@
-/* Heliox / Vengeance Desktop Phase 1 — Consolidated Design Tokens & Liquid Glass Surface Layer */
+/* Heliox / Vengeance Desktop Phase 1 + Phase 2 — Design Tokens, Layout Hierarchy, Overlays & Skeletons */
 
 :root {
   /* Core Depth & Surface Tokens (#0A0A0F - #12121A) */
@@ -24,6 +24,7 @@
   --v-glass-surface: rgba(12, 13, 22, 0.40);
   --v-glass-panel: rgba(16, 17, 28, 0.56);
   --v-glass-card: rgba(18, 19, 30, 0.50);
+  --v-glass-overlay: rgba(16, 17, 28, 0.78);
   --v-glass-border: rgba(255, 255, 255, 0.08);
   --v-glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
   --v-glass-shadow: 0 16px 38px rgba(0, 0, 0, 0.38);
@@ -36,6 +37,7 @@
   --v-glass-dark-rgb: 14 15 24;
   --v-glass-panel-alpha: min(var(--ui-alpha, 48%), 54%);
   --v-glass-bar-alpha: min(var(--ui-alpha, 58%), 64%);
+  --v-glass-overlay-alpha: min(calc(var(--ui-alpha, 68%) + 14%), 86%);
   --v-glass-blur-main: blur(min(var(--panel-blur, 14px), 14px)) saturate(160%);
   --v-glass-blur-bar: blur(min(var(--panel-blur, 22px), 22px)) saturate(175%);
 
@@ -67,9 +69,11 @@ body.light {
   --v-glass-dark-rgb: 255 255 255;
   --v-glass-panel-alpha: min(var(--ui-alpha, 54%), 60%);
   --v-glass-bar-alpha: min(var(--ui-alpha, 66%), 70%);
+  --v-glass-overlay-alpha: min(calc(var(--ui-alpha, 72%) + 12%), 90%);
   --v-glass-surface: rgba(255, 255, 255, 0.48);
   --v-glass-panel: rgba(255, 255, 255, 0.60);
   --v-glass-card: rgba(255, 255, 255, 0.46);
+  --v-glass-overlay: rgba(248, 250, 255, 0.84);
   --v-glass-border: rgba(18, 22, 42, 0.10);
   --v-glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.82);
   --v-glass-shadow: 0 14px 34px rgba(18, 22, 42, 0.10);
@@ -93,9 +97,11 @@ body.theme-amoled {
   --v-glass-dark-rgb: 6 6 9;
   --v-glass-panel-alpha: 86%;
   --v-glass-bar-alpha: 90%;
+  --v-glass-overlay-alpha: 94%;
   --v-glass-surface: rgba(4, 4, 6, 0.88);
   --v-glass-panel: rgba(8, 9, 13, 0.90);
   --v-glass-card: rgba(11, 12, 17, 0.88);
+  --v-glass-overlay: rgba(8, 9, 13, 0.95);
   --v-glass-border: rgba(255, 255, 255, 0.08);
   --v-glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
 }
@@ -263,6 +269,7 @@ body.v-is-light #cover-bg {
 }
 
 .search-box, .top-search-home-btn, .platform-pill-switch {
+  border-radius: var(--v-radius-pill);
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%), var(--v-glass-panel) !important;
   backdrop-filter: var(--v-blur); -webkit-backdrop-filter: var(--v-blur);
   border: 1px solid var(--v-glass-border) !important;
@@ -282,6 +289,36 @@ body.v-is-light #cover-bg {
   border-radius: var(--v-radius-lg) !important;
 }
 
+/* Phase 2 Overlays, Modals, Menus & Queue Panel Consistency */
+.modal-card,
+.dialog-card,
+.settings-card,
+.audio-menu-card,
+.np-queue-panel,
+.lyrics-action-sheet,
+.lyrics-panel-sheet {
+  border-radius: var(--v-radius-lg) !important;
+  border: 1px solid var(--v-glass-border) !important;
+  box-shadow: var(--v-glass-specular), 0 22px 54px rgba(0, 0, 0, 0.45) !important;
+}
+
+.m3-dropdown-menu,
+.m3-dropdown-panel,
+.vengeance-ctx-menu,
+.search-history-panel {
+  border-radius: var(--v-radius-md) !important;
+  border: 1px solid var(--v-glass-border) !important;
+  box-shadow: var(--v-glass-specular), 0 18px 44px rgba(0, 0, 0, 0.42) !important;
+  padding: 6px;
+}
+
+.m3-dropdown-option,
+.vengeance-ctx-item,
+.playlist-item,
+.sb-lib-row {
+  border-radius: var(--v-radius-sm);
+}
+
 .nav-item.active .nav-indicator, .nav-active-indicator {
   background: linear-gradient(135deg, var(--v-dyn-soft) 0%, rgba(255, 255, 255, 0.06) 100%) !important;
   border: 1px solid var(--v-dyn-border) !important;
@@ -294,12 +331,24 @@ body.v-is-light #cover-bg {
   border-radius: var(--v-radius-sm);
 }
 
-.sp-card, .mix-card, .sp-quick-card, .m3-group, .customizer-box, .rp-credits-card {
+.sp-card, .mix-card, .sp-quick-card, .m3-group, .customizer-box, .rp-credits-card, .search-album-card, .search-artist-card {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 100%), var(--v-glass-card) !important;
   border: 1px solid var(--v-glass-border) !important;
   box-shadow: var(--v-glass-specular), 0 8px 20px rgba(0, 0, 0, 0.16);
   border-radius: var(--v-radius-md) !important;
   transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.search-album-cover,
+.sp-card-cover,
+.playlist-item-thumb {
+  border-radius: var(--v-radius-sm);
+}
+
+.right-panel .cover-container,
+.right-panel .right-panel-cover,
+.right-panel .right-panel-cover-fallback {
+  border-radius: var(--v-radius-md);
 }
 
 /* Phase 1 Theme Preset Cards */
@@ -363,6 +412,102 @@ body.v-is-light #cover-bg {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Phase 2 Skeleton Shimmer Components (Home, Albums, Playlists, Library) */
+.v-skeleton-shelf {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  overflow: hidden;
+  padding: 4px 2px;
+  box-sizing: border-box;
+}
+.v-skeleton-card {
+  flex: 0 0 156px;
+  padding: 12px 12px 14px 12px;
+  border-radius: var(--v-radius-md);
+  background: var(--v-glass-card);
+  border: 1px solid var(--v-glass-border);
+  box-shadow: var(--v-glass-specular);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-sizing: border-box;
+}
+.v-skeleton-thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--v-radius-sm);
+}
+.v-skeleton-line {
+  height: 12px;
+  border-radius: 6px;
+}
+.v-skeleton-line.w75 { width: 78%; }
+.v-skeleton-line.w65 { width: 65%; }
+.v-skeleton-line.w50 { width: 52%; height: 10px; }
+.v-skeleton-line.w40 { width: 42%; height: 10px; }
+
+.v-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.v-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--v-radius-sm);
+  background: var(--v-glass-card);
+  border: 1px solid var(--v-glass-border);
+  box-sizing: border-box;
+}
+.v-skeleton-row-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.v-skeleton-row-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.v-skeleton-row-dur {
+  width: 34px;
+  height: 11px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.v-skeleton-wave-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  padding: 8px 0;
+}
+.sp-card-cover-shimmer {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.m3-search-shape-stage.is-error .v-skeleton-list {
+  display: none !important;
+}
+body.theme-amoled .skeleton-shimmer {
+  background: #13141C !important;
+}
+body.perf .skeleton-shimmer::after,
+body.app-idle .skeleton-shimmer::after {
+  animation: none !important;
+  transform: none !important;
 }
 
 .sp-card, .mix-card, .sp-quick-card, #cover-container, .v-tv-cover-stage {
@@ -692,18 +837,19 @@ body.theme-amoled .tv-karaoke { background: #000000; }
   color: #d6d3eb;
 }
 
-::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+/* Unified Minimalist Glass Scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 40%, transparent);
+  background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 36%, transparent);
   border-radius: var(--v-radius-pill);
   border: 2px solid transparent;
   background-clip: padding-box;
   min-height: 36px;
 }
-.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 56%, transparent); background-clip: padding-box; }
+.is-scrolling::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 54%, transparent); background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 64%, transparent); background-clip: padding-box; }
-::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 70%, transparent); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--v-dyn, #cfc8ff) 72%, transparent); background-clip: padding-box; }
 
 #tg-easter-meme,
 .tg-pat-meme {
@@ -1112,7 +1258,13 @@ body:not(.classic-sidebar):not(.mini) .right-panel:not(.hidden) {
 }
 
 body.classic-sidebar:not(.mini) .main-content {
-  padding: 18px 18px 24px 18px !important;
+  padding: 20px 22px 26px 22px !important;
+}
+
+body.classic-sidebar:not(.mini) .right-panel:not(.hidden),
+body:not(.classic-sidebar):not(.mini) .right-panel:not(.hidden) {
+  gap: 12px !important;
+  padding: 16px !important;
 }
 
 body.classic-sidebar:not(.mini) .playbar,
