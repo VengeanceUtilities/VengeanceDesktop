@@ -460,13 +460,66 @@ window.scrubProgress = scrubProgress;
   }
 
   var lastFrameTime = 0;
+  function isVisualizerWindowBlurred() {
+    return document.body.classList.contains('unfocused') ||
+      document.body.classList.contains('app-unfocused') ||
+      document.body.classList.contains('v-window-unfocused') ||
+      (typeof document.hasFocus === 'function' && !document.hasFocus());
+  }
+
+  function clearIdleVisualizerCanvases() {
+    const dpr = canvasDpr();
+    if (el.coverContainer && el.coverContainer.style.transform) {
+      el.coverContainer.style.transform = '';
+    }
+    try {
+      const miniCanvas = el.visualizerCanvas;
+      const miniCtx = miniCanvas ? miniCanvas.getContext('2d') : null;
+      if (miniCtx && miniCanvas && miniCanvasHasDrawn) {
+        miniCtx.clearRect(0, 0, 60, 24);
+        miniCanvasHasDrawn = false;
+      }
+    } catch (_) {}
+    try {
+      const tvkCanvas = document.getElementById('tvk-visualizer-canvas');
+      const tvkCtx = tvkCanvas ? tvkCanvas.getContext('2d') : null;
+      if (tvkCtx && tvkCanvas && tvkCanvasHasDrawn) {
+        const w = cachedTvkWidth || (tvkCanvas.width / dpr) || 500;
+        const h = cachedTvkHeight || (tvkCanvas.height / dpr) || 64;
+        tvkCtx.clearRect(0, 0, w, h);
+        tvkCanvasHasDrawn = false;
+      }
+    } catch (_) {}
+    try {
+      const barBgCanvas = document.getElementById('bottom-visualizer') || document.getElementById('playbar-bg-visualizer');
+      const barBgCtx = barBgCanvas ? barBgCanvas.getContext('2d') : null;
+      if (barBgCtx && barBgCanvas && barBgCanvasHasDrawn) {
+        const bw = (barBgCanvas.width / dpr) || 200;
+        const bh = (barBgCanvas.height / dpr) || 88;
+        barBgCtx.clearRect(0, 0, bw, bh);
+        barBgCanvasHasDrawn = false;
+      }
+    } catch (_) {}
+    try {
+      const npCanvas = document.getElementById('np-visualizer-canvas');
+      const npCtx = npCanvas ? npCanvas.getContext('2d') : null;
+      if (npCtx && npCanvas && npCanvasHasDrawn) {
+        const nw = (npCanvas.width / dpr) || 320;
+        const nh = (npCanvas.height / dpr) || 480;
+        npCtx.clearRect(0, 0, nw, nh);
+        npCanvasHasDrawn = false;
+      }
+    } catch (_) {}
+  }
+
   function startVisualizers() {
     if (!state.isWindowVisible) return;
     if (animationFrameId) {
       cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
     }
-    const anyVizNeeded = isAnyVisualizerNeeded();
+    const blurred = isVisualizerWindowBlurred();
+    const anyVizNeeded = !blurred && isAnyVisualizerNeeded();
     if (audioEngine && audioEngine.setAnalyserEnabled) {
       audioEngine.setAnalyserEnabled(anyVizNeeded);
     }
@@ -538,8 +591,9 @@ window.scrubProgress = scrubProgress;
         if (ccPlayhead.style.transform) ccPlayhead.style.transform = '';
       }
 
-      const isPerfOrUnfocused = document.body.classList.contains('perf') || !document.hasFocus();
-      const minFrameInterval = isPerfOrUnfocused ? 32 : 15.5;
+      const isBlurred = isVisualizerWindowBlurred();
+      const isPerfMode = document.body.classList.contains('perf');
+      const minFrameInterval = isBlurred ? 250 : (isPerfMode ? 32 : 15.5);
       if (timestamp - lastFrameTime < minFrameInterval) return;
       lastFrameTime = timestamp;
 
@@ -556,7 +610,7 @@ window.scrubProgress = scrubProgress;
         updateActiveGapProgress(activeGap, curTime + lookAhead);
       }
 
-      if (!document.body.classList.contains('perf') && (isVisualizerVisible || isTvkVisualizerVisible || isBehindVizVisible || isNpVizVisible || needBassPulse)) {
+      if (!isPerfMode && !isBlurred && (isVisualizerVisible || isTvkVisualizerVisible || isBehindVizVisible || isNpVizVisible || needBassPulse)) {
         if (!freqData && audioEngine && audioEngine.getAnalyserNode) {
           const an = audioEngine.getAnalyserNode();
           if (an && an.frequencyBinCount) {
@@ -888,7 +942,9 @@ window.scrubProgress = scrubProgress;
           } catch (_) {}
         }
       } else {
-        if (audioEngine && audioEngine.setAnalyserEnabled && !isAnyVisualizerNeeded() && !activeGap) audioEngine.setAnalyserEnabled(false);
+        if (audioEngine && audioEngine.setAnalyserEnabled && (isBlurred || (!isAnyVisualizerNeeded() && !activeGap))) {
+          audioEngine.setAnalyserEnabled(false);
+        }
         if (el.coverContainer && el.coverContainer.style.transform) el.coverContainer.style.transform = '';
         try { if (miniCtx && miniCanvas && miniCanvasHasDrawn) { miniCtx.clearRect(0, 0, 60, 24); miniCanvasHasDrawn = false; } } catch (_) {}
         try {
@@ -1319,21 +1375,32 @@ window.scrubProgress = scrubProgress;
         cancelAnimationFrame(animationFrameId);
         animationFrameId = null;
       }
+      if (typeof m3c !== 'undefined' && m3c && m3c.raf) {
+        cancelAnimationFrame(m3c.raf);
+        m3c.raf = 0;
+      }
       if (typeof cacheRafId !== 'undefined' && cacheRafId) {
         cancelAnimationFrame(cacheRafId);
         cacheRafId = 0;
       }
+      if (audioEngine && audioEngine.setAnalyserEnabled) {
+        audioEngine.setAnalyserEnabled(false);
+      }
+      clearIdleVisualizerCanvases();
       document.body.classList.add('app-paused');
       document.body.classList.add('hidden-window');
+      document.body.classList.add('v-window-minimized');
       if (typeof updateCoverAnimVisibility === 'function') updateCoverAnimVisibility();
       window.electronAPI?.clearWebFrameCache?.();
     } else {
       document.body.classList.remove('app-paused');
       document.body.classList.remove('hidden-window');
+      document.body.classList.remove('v-window-minimized');
       if (typeof updateCoverAnimVisibility === 'function') updateCoverAnimVisibility();
       resizeCanvases();
       hasDrawnPausedFrame = false;
       if (state.isPlaying || isDraggingScrubber) startVisualizers();
+      if (typeof applyM3Cover === 'function') applyM3Cover();
       if (typeof cacheModal !== 'undefined' && cacheModal && cacheModal.classList.contains('visible') && typeof cacheRafId !== 'undefined' && !cacheRafId) {
         cacheRafId = requestAnimationFrame(cacheFrame);
       }
@@ -1362,9 +1429,33 @@ window.scrubProgress = scrubProgress;
   }
 
   var setUnfocused = (unfocused) => {
-    if (unfocused === document.body.classList.contains('unfocused')) return;
-    document.body.classList.toggle('unfocused', unfocused);
+    const next = Boolean(unfocused);
+    const was = document.body.classList.contains('unfocused');
+    document.body.classList.toggle('unfocused', next);
+    document.body.classList.toggle('app-unfocused', state.isWindowVisible !== false && next);
+    document.body.classList.toggle('v-window-unfocused', state.isWindowVisible !== false && next);
+    if (next === was) return;
+    if (next) {
+      if (typeof m3c !== 'undefined' && m3c && m3c.raf) {
+        cancelAnimationFrame(m3c.raf);
+        m3c.raf = 0;
+      }
+      if (audioEngine && audioEngine.setAnalyserEnabled) {
+        audioEngine.setAnalyserEnabled(false);
+      }
+      clearIdleVisualizerCanvases();
+      if (typeof updateCoverAnimVisibility === 'function') updateCoverAnimVisibility();
+    } else if (!document.hidden && state.isWindowVisible !== false) {
+      hasDrawnPausedFrame = false;
+      if (typeof updateCoverAnimVisibility === 'function') updateCoverAnimVisibility();
+      if (typeof applyM3Cover === 'function') applyM3Cover();
+      if (state.isPlaying || isDraggingScrubber) startVisualizers();
+    }
   };
+
+  if (window.electronAPI && window.electronAPI.onWindowFocus) {
+    window.electronAPI.onWindowFocus(focused => setUnfocused(!focused));
+  }
 
   var triggerRendererMemoryTrim = () => {
     try {
@@ -1774,9 +1865,9 @@ window.scrubProgress = scrubProgress;
   }
   function m3cLoop(now) {
     m3c.raf = 0;
-    if (!m3cEnabled() || document.hidden) return;
+    if (!m3cEnabled() || document.hidden || !state.isWindowVisible || isVisualizerWindowBlurred()) return;
 
-    const isPerf = document.body.classList.contains('perf') || !document.hasFocus();
+    const isPerf = document.body.classList.contains('perf');
     const minM3cInterval = isPerf ? 50 : 32;
     if (m3c.lastFrameTime && now - m3c.lastFrameTime < minM3cInterval) {
       m3c.raf = requestAnimationFrame(m3cLoop);
@@ -1816,7 +1907,11 @@ window.scrubProgress = scrubProgress;
       m3c.raf = 0;
     }
   }
-  function m3cStart() { if (m3c && !m3c.raf) m3c.raf = requestAnimationFrame(m3cLoop); }
+  function m3cStart() {
+    if (m3c && !m3c.raf && !document.hidden && state.isWindowVisible !== false && !isVisualizerWindowBlurred()) {
+      m3c.raf = requestAnimationFrame(m3cLoop);
+    }
+  }
   function applyM3Cover() {
     const on = m3cEnabled();
     document.body.classList.toggle('m3-cover-on', on);

@@ -508,17 +508,43 @@ let storageFlushTimer = null;
     });
 
     let _trimDebounceTimer = null;
+    const cancelWindowTrim = () => {
+      if (_trimDebounceTimer) {
+        clearTimeout(_trimDebounceTimer);
+        _trimDebounceTimer = null;
+      }
+    };
     const scheduleWindowTrim = (delayMs = 1500) => {
-      if (_trimDebounceTimer) clearTimeout(_trimDebounceTimer);
+      cancelWindowTrim();
       _trimDebounceTimer = setTimeout(() => {
         _trimDebounceTimer = null;
         performAppMemoryTrim();
       }, delayMs);
     };
+    const syncRendererWindowState = (visible, focused) => {
+      safeSend(mainWindow, 'window-visibility', Boolean(visible));
+      safeSend(mainWindow, 'window-focus', Boolean(visible && focused));
+    };
 
-    mainWindow.on('blur', () => scheduleWindowTrim(1500));
-    mainWindow.on('minimize', () => scheduleWindowTrim(400));
-    mainWindow.on('hide', () => scheduleWindowTrim(400));
+    mainWindow.on('blur', () => {
+      scheduleWindowTrim(1500);
+      safeSend(mainWindow, 'window-focus', false);
+      if (global.gc) global.gc();
+    });
+    mainWindow.on('focus', () => {
+      cancelWindowTrim();
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      syncRendererWindowState(!mainWindow.isMinimized() && mainWindow.isVisible(), true);
+    });
+    mainWindow.on('minimize', () => {
+      scheduleWindowTrim(400);
+      syncRendererWindowState(false, false);
+      if (global.gc) global.gc();
+    });
+    mainWindow.on('hide', () => {
+      scheduleWindowTrim(400);
+      syncRendererWindowState(false, false);
+    });
 
     mainWindow.loadFile(path.join(__dirname, '../renderer', firstRun ? 'welcome.html' : 'index.html'));
     if (firstRun) {
@@ -575,25 +601,16 @@ let storageFlushTimer = null;
       } catch (_) {}
     });
 
-    mainWindow.on('minimize', () => {
-      safeSend(mainWindow, 'window-visibility', false);
-      if (global.gc) global.gc();
-    });
-
-    mainWindow.on('blur', () => {
-      if (global.gc) global.gc();
-    });
-
     mainWindow.on('restore', () => {
-      safeSend(mainWindow, 'window-visibility', true);
-    });
-
-    mainWindow.on('hide', () => {
-      safeSend(mainWindow, 'window-visibility', false);
+      cancelWindowTrim();
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      syncRendererWindowState(true, mainWindow.isFocused());
     });
 
     mainWindow.on('show', () => {
-      safeSend(mainWindow, 'window-visibility', true);
+      cancelWindowTrim();
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      syncRendererWindowState(true, mainWindow.isFocused());
       updateWindowsThumbar(lastThumbarPlaying);
     });
     mainWindow.once('ready-to-show', () => {

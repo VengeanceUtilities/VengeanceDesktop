@@ -1402,14 +1402,48 @@ body.perf .vengeance-toast {
 }
 
 /* Performance & Idle Throttling Hooks */
-body.app-idle *,
-body.app-idle *::before,
-body.app-idle *::after {
+body:is(.app-idle, .hidden-window, .v-window-minimized) {
+  --v-glass-blur-main: none;
+  --v-glass-blur-bar: none;
+  --v-blur: none;
+  --v-blur-float: none;
+}
+
+body:is(.app-idle, .hidden-window, .v-window-minimized) *,
+body:is(.app-idle, .hidden-window, .v-window-minimized) *::before,
+body:is(.app-idle, .hidden-window, .v-window-minimized) *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0.01ms !important;
+}
+
+body:is(.app-idle, .hidden-window, .v-window-minimized):not(.v-keep-blur) :is(.sidebar, .main-content, #right-panel, .right-panel, .playbar, .now-playing-panel, .m3-dropdown-menu, .vengeance-toast, .search-box, .top-search-home-btn, .platform-pill-switch, .vengeance-output-popover, .perf-hud) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+body:is(.app-unfocused, .unfocused, .v-window-unfocused) {
+  --v-glass-blur-main: blur(6px) saturate(112%);
+  --v-glass-blur-bar: blur(6px) saturate(115%);
+  --v-blur: blur(6px) saturate(112%);
+  --v-blur-float: blur(8px) saturate(115%);
+}
+
+body:is(.app-unfocused, .unfocused, .v-window-unfocused) :is([class*="mesh"], #mesh-gradient, .bg-mesh-layer, .cover-bg-blob, .tvk-ambient-blob, .vengeance-orbit-ring, .v-sky-band, .skeleton-shimmer::after) {
   animation-play-state: paused !important;
 }
 
-body.app-unfocused :is([class*="mesh"], #mesh-gradient, .bg-mesh-layer, .cover-bg-blob, .tvk-ambient-blob, .vengeance-orbit-ring) {
-  animation-play-state: paused !important;
+body:is(.app-unfocused, .unfocused, .v-window-unfocused):not(.v-keep-blur) :is(.sidebar, #right-panel, .right-panel, .playbar, .now-playing-panel, .m3-dropdown-menu, .vengeance-toast, .search-box, .top-search-home-btn, .platform-pill-switch) {
+  -webkit-backdrop-filter: blur(6px) saturate(112%) !important;
+  backdrop-filter: blur(6px) saturate(112%) !important;
+}
+
+body:is(.app-unfocused, .unfocused, .v-window-unfocused) :is(.home-ambient-layer, .cover-bg-layer, .bg-mesh-layer, #cover-bg, .tv-bg-layer, .right-panel-banner .banner-image) {
+  filter: blur(10px) saturate(1.1) brightness(0.6) !important;
+}
+
+body:is(.app-unfocused, .unfocused, .v-window-unfocused, .app-idle, .v-window-minimized) #right-panel-artwork-box::before {
+  opacity: 0.2 !important;
+  filter: none !important;
 }
 
 body.low-fps :is([class*="mesh"], #mesh-gradient, .bg-mesh-layer, .cover-bg-blob, .tvk-ambient-blob, .vengeance-orbit-ring) {
@@ -1480,3 +1514,243 @@ body.low-fps :is(.home-ambient-layer, .cover-bg-layer, .bg-mesh-layer) {
 .perf-hud-close:hover { opacity: 1; }
 .perf-hud-sep { height: 6px; }
 body.perf .perf-hud { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Phase 3 — Playbar, Right-Panel & Full Now-Playing Alignment (Android Heliox Look) */
+.v-art-fade-enter {
+  opacity: 0.72 !important;
+  transform: scale(0.975) !important;
+}
+:is(#playbar-artwork, #right-panel-cover, #tv-cover) {
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.v-meta-fade-enter {
+  opacity: 0.58 !important;
+  transform: translateY(3px) !important;
+}
+:is(.playbar-left .track-meta, .right-panel-meta-text, .tv-karaoke-meta) {
+  transition: opacity 0.20s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Cover Glow Reflection — Playbar, Right Panel & Fullscreen Now Playing */
+body:not(.mini) #playbar-artwork-wrapper.has-artwork {
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.44),
+    0 0 calc(14px + var(--v-cover-bass, 0) * 16px) color-mix(in srgb, var(--v-dyn) calc(22% + var(--v-cover-bass, 0) * 22%), transparent) !important;
+  border: 1px solid color-mix(in srgb, #ffffff 18%, var(--v-dyn-border)) !important;
+  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+}
+body:not(.mini) #playbar-artwork-wrapper.has-artwork:hover {
+  transform: scale(1.05) translateY(-1px);
+  border-color: var(--v-dyn) !important;
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.52),
+    0 0 24px var(--v-dyn-glow) !important;
+}
+
+#right-panel .right-panel-artwork-box {
+  position: relative;
+}
+#right-panel-artwork-box > * {
+  position: relative;
+  z-index: 1;
+}
+#right-panel-artwork-box.has-cover::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: min(210px, 84%);
+  aspect-ratio: 1 / 1;
+  transform: translateX(-50%) scale(calc(1.04 + var(--v-cover-bass, 0) * 0.14));
+  border-radius: 28px;
+  background: radial-gradient(
+    circle at 50% 44%,
+    color-mix(in srgb, var(--v-dyn) 44%, transparent) 0%,
+    color-mix(in srgb, var(--v-dyn) 16%, transparent) 48%,
+    transparent 74%
+  );
+  filter: blur(22px);
+  opacity: calc(0.54 + var(--v-cover-bass, 0) * 0.44);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.22s ease, transform 0.14s ease-out;
+}
+#right-panel #cover-container {
+  border: 1px solid color-mix(in srgb, #ffffff 16%, var(--v-dyn-border)) !important;
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.56),
+    0 0 calc(20px + var(--v-cover-bass, 0) * 28px) color-mix(in srgb, var(--v-dyn) calc(20% + var(--v-cover-bass, 0) * 28%), transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+.v-tv-cover-stage {
+  border: 1px solid color-mix(in srgb, #ffffff 20%, var(--v-dyn-border)) !important;
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.65),
+    0 0 calc(28px + var(--v-cover-bass, 0) * 34px) color-mix(in srgb, var(--v-dyn) calc(24% + var(--v-cover-bass, 0) * 30%), transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Prominent Play/Pause Morphing Pill-to-Squircle & Hierarchical Transport Controls */
+body:not(.play-btn-nobg) :is(.playbar .playback-controls, .tvk-controls) .play-pause-wrapper {
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+body:not(.play-btn-nobg) .playbar .playback-controls .btn-play-pause {
+  width: 48px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  border-radius: 9999px !important;
+  background: radial-gradient(circle at 28% 24%, color-mix(in srgb, var(--v-dyn) 78%, #ffffff) 0%, var(--v-dyn) 100%) !important;
+  color: var(--v-on-dyn) !important;
+  border: 1px solid color-mix(in srgb, #ffffff 34%, var(--v-dyn)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 20px var(--v-dyn-glow) !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), border-radius 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.16s ease !important;
+}
+body:not(.play-btn-nobg) .playbar .playback-controls .btn-play-pause.playing {
+  border-radius: 15px !important;
+}
+body:not(.play-btn-nobg) .tvk-controls .btn-play-pause,
+body:not(.play-btn-nobg) #btn-tvk-play {
+  width: 60px !important;
+  height: 54px !important;
+  min-height: 54px !important;
+  max-height: 54px !important;
+  border-radius: 9999px !important;
+  background: radial-gradient(circle at 28% 24%, color-mix(in srgb, var(--v-dyn) 78%, #ffffff) 0%, var(--v-dyn) 100%) !important;
+  color: var(--v-on-dyn) !important;
+  border: 1px solid color-mix(in srgb, #ffffff 34%, var(--v-dyn)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 8px 26px var(--v-dyn-glow) !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), border-radius 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.16s ease !important;
+}
+body:not(.play-btn-nobg) :is(.tvk-controls .btn-play-pause, #btn-tvk-play).playing {
+  border-radius: 18px !important;
+}
+body:not(.play-btn-nobg) :is(.playbar .playback-controls, .tvk-controls) .btn-play-pause:hover,
+body:not(.play-btn-nobg) :is(.playbar .playback-controls, .tvk-controls) .btn-play-pause:focus-visible {
+  transform: scale(1.06) translateY(-1px) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.44), 0 10px 28px var(--v-dyn-glow) !important;
+  filter: brightness(1.07);
+}
+body:not(.play-btn-nobg) :is(.playbar .playback-controls, .tvk-controls) .btn-play-pause:is(:active, .pressed),
+body:not(.play-btn-nobg) :is(.playbar .playback-controls, .tvk-controls) .btn-play-pause.playing:is(:active, .pressed) {
+  transform: scale(0.92) !important;
+  filter: brightness(0.95);
+}
+
+/* Prev/Next vs Shuffle/Repeat Control Hierarchy + Hover/Press Feedback */
+.playbar .playback-controls {
+  gap: 8px !important;
+}
+.tvk-controls {
+  gap: 10px !important;
+}
+.playbar :is(#btn-prev, #btn-next),
+.tvk-controls :is(#btn-tvk-prev, #btn-tvk-next) {
+  width: 38px !important;
+  height: 38px !important;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 7%, transparent) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 90%, transparent) !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+.tvk-controls :is(#btn-tvk-prev, #btn-tvk-next) {
+  width: 44px !important;
+  height: 44px !important;
+}
+.playbar :is(#btn-prev, #btn-next):hover,
+.tvk-controls :is(#btn-tvk-prev, #btn-tvk-next):hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 15%, transparent) !important;
+  border-color: var(--v-dyn-border) !important;
+  color: var(--md-sys-color-on-surface, #ffffff) !important;
+  transform: scale(1.06) !important;
+}
+.playbar :is(#btn-prev, #btn-next):is(:active, .pressed),
+.tvk-controls :is(#btn-tvk-prev, #btn-tvk-next):is(:active, .pressed) {
+  transform: scale(0.90) !important;
+}
+
+.playbar :is(#btn-shuffle, #btn-repeat),
+.tvk-controls :is(#btn-tvk-shuffle, #btn-tvk-repeat) {
+  width: 34px !important;
+  height: 34px !important;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 58%, transparent) !important;
+  border: 1px solid transparent !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.18s ease !important;
+}
+.playbar :is(#btn-shuffle, #btn-repeat):hover,
+.tvk-controls :is(#btn-tvk-shuffle, #btn-tvk-repeat):hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: var(--v-glass-border) !important;
+  color: var(--md-sys-color-on-surface, #ffffff) !important;
+  transform: scale(1.06) !important;
+}
+.playbar :is(#btn-shuffle, #btn-repeat):is(:active, .pressed),
+.tvk-controls :is(#btn-tvk-shuffle, #btn-tvk-repeat):is(:active, .pressed) {
+  transform: scale(0.90) !important;
+}
+.playbar :is(#btn-shuffle, #btn-repeat).active,
+.tvk-controls :is(#btn-tvk-shuffle, #btn-tvk-repeat).active {
+  background: var(--v-dyn-soft) !important;
+  border-color: var(--v-dyn-border) !important;
+  color: var(--v-dyn) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 12px var(--v-dyn-glow) !important;
+}
+.playbar :is(#btn-shuffle, #btn-repeat).active::after,
+.tvk-controls :is(#btn-tvk-shuffle, #btn-tvk-repeat).active::after {
+  background: var(--v-dyn) !important;
+  box-shadow: 0 0 6px var(--v-dyn) !important;
+  bottom: 2px;
+}
+
+/* Queue, Lyrics & Playbar Right/Left Pills Hierarchy */
+.playbar .btn-icon-pill {
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.18s ease !important;
+  border: 1px solid transparent !important;
+}
+.playbar .btn-icon-pill:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 11%, transparent) !important;
+  border-color: var(--v-glass-border) !important;
+  transform: scale(1.07) !important;
+  color: var(--md-sys-color-on-surface, #ffffff) !important;
+}
+.playbar .btn-icon-pill:is(:active, .pressed) {
+  transform: scale(0.90) !important;
+}
+:is(#btn-toggle-queue-panel, #btn-playbar-karaoke, #btn-toggle-lyrics-panel) {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 86%, transparent);
+}
+:is(#btn-toggle-queue-panel, #btn-playbar-karaoke, #btn-toggle-lyrics-panel).active,
+#btn-toggle-fav.active {
+  background: var(--v-dyn-soft) !important;
+  border-color: var(--v-dyn-border) !important;
+  color: var(--v-dyn) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 14px var(--v-dyn-glow) !important;
+}
+
+/* Right-Panel Header & Action Pills Polish */
+.right-panel-header-actions :is(.lyrics-action-btn, .lyrics-mode-btn, .btn-icon-pill),
+.rp-track-save-btn {
+  border-radius: var(--v-radius-sm) !important;
+  border: 1px solid var(--v-glass-border) !important;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 5%, transparent) !important;
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), background 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
+}
+.right-panel-header-actions :is(.lyrics-action-btn, .lyrics-mode-btn, .btn-icon-pill):hover,
+.rp-track-save-btn:hover {
+  background: color-mix(in srgb, var(--v-dyn) 16%, transparent) !important;
+  border-color: var(--v-dyn-border) !important;
+  transform: translateY(-1px) scale(1.04) !important;
+}
+.right-panel-header-actions :is(.lyrics-action-btn, .lyrics-mode-btn, .btn-icon-pill):active,
+.rp-track-save-btn:active {
+  transform: scale(0.92) !important;
+}
+.rp-track-save-btn.is-saved {
+  background: var(--v-dyn-soft) !important;
+  border-color: var(--v-dyn-border) !important;
+  color: var(--v-dyn) !important;
+  box-shadow: 0 0 12px var(--v-dyn-glow) !important;
+}

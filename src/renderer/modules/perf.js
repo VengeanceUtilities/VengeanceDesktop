@@ -88,11 +88,30 @@
     if (pending.delete(id)) return;
   };
 
+  var hudRoot = null;
+  var hudTimer = null;
+  var hudMetrics = null;
+  var hudMetricsTs = 0;
+
+  function syncHudTimer() {
+    var shouldRunHud = Boolean(hudRoot && hudRoot.classList.contains('visible') && visible && focused);
+    if (shouldRunHud && !hudTimer) {
+      hudTimer = setInterval(renderHud, 500);
+      renderHud();
+    } else if (!shouldRunHud && hudTimer) {
+      clearInterval(hudTimer);
+      hudTimer = null;
+    }
+  }
+
   function applyWindowState() {
     perf.windowVisible = visible;
     perf.windowFocused = focused;
     bodyClass('app-idle', !visible);
+    bodyClass('v-window-minimized', !visible);
     bodyClass('app-unfocused', visible && !focused);
+    bodyClass('v-window-unfocused', visible && !focused);
+    syncHudTimer();
     if (visible) {
       lastFrameTs = 0;
       start();
@@ -107,8 +126,9 @@
   }
 
   function setFocused(next) {
-    if (next === focused) return;
-    focused = next;
+    var f = !!next;
+    if (f === focused) return;
+    focused = f;
     applyWindowState();
   }
 
@@ -127,7 +147,12 @@
   if (window.electronAPI && window.electronAPI.onWindowVisibility) {
     window.electronAPI.onWindowVisibility(function (isVisible) {
       setVisible(isVisible);
-      if (isVisible) setFocused(document.hasFocus());
+      if (isVisible && document.hasFocus) setFocused(document.hasFocus());
+    });
+  }
+  if (window.electronAPI && window.electronAPI.onWindowFocus) {
+    window.electronAPI.onWindowFocus(function (isFocused) {
+      setFocused(isFocused);
     });
   }
   document.addEventListener('DOMContentLoaded', applyWindowState);
@@ -165,11 +190,6 @@
     window.requestAnimationFrame(meter);
   }
   window.requestAnimationFrame(meter);
-
-  var hudRoot = null;
-  var hudTimer = null;
-  var hudMetrics = null;
-  var hudMetricsTs = 0;
 
   function ensureHud() {
     if (hudRoot) return hudRoot;
@@ -257,8 +277,7 @@
     if (show) {
       ensureHud();
       hudRoot.classList.add('visible');
-      if (!hudTimer) hudTimer = setInterval(renderHud, 500);
-      renderHud();
+      syncHudTimer();
     } else {
       if (hudRoot) hudRoot.classList.remove('visible');
       if (hudTimer) { clearInterval(hudTimer); hudTimer = null; }
@@ -279,6 +298,8 @@
     if (typeof foc === 'boolean') focused = foc;
     applyWindowState();
   };
+  perf.isWindowActive = function () { return visible && focused; };
+  perf.isThrottled = function () { return !visible || !focused; };
   perf.setQuality = setQuality;
   perf.refresh = applyWindowState;
   perf.getState = function () {

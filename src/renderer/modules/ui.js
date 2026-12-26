@@ -569,7 +569,31 @@ window.customThemes = customThemes;
     }
   }
 
+  function triggerTrackTransitionFade(el, cls, durationMs = 280) {
+    if (!el || document.body.classList.contains('perf') || document.body.classList.contains('app-idle') || window.VengeancePerf?.isThrottled?.()) {
+      return;
+    }
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    if (el._vFadeTimer) clearTimeout(el._vFadeTimer);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        el.classList.remove(cls);
+      });
+    });
+    el._vFadeTimer = setTimeout(() => {
+      el.classList.remove(cls);
+      el._vFadeTimer = null;
+    }, durationMs);
+  }
+
   function updateNowPlayingUI(track) {
+    const prevTrackSig = el._lastUiTrackSig || '';
+    const nextTrackSig = track ? `${track.id || ''}::${track.title || ''}::${track.artist || ''}` : '';
+    const trackChanged = Boolean(nextTrackSig && prevTrackSig && nextTrackSig !== prevTrackSig);
+    el._lastUiTrackSig = nextTrackSig;
+
     if (el.playbarTitle) {
       el.playbarTitle.textContent = track.title || 'Untitled';
       el.playbarTitle.dataset.origTitle = track.title || '';
@@ -584,6 +608,10 @@ window.customThemes = customThemes;
         badge.textContent = 'E';
         el.playbarArtist.prepend(badge);
       }
+    }
+    if (trackChanged) {
+      triggerTrackTransitionFade(document.querySelector('.playbar-left .track-meta'), 'v-meta-fade-enter', 240);
+      triggerTrackTransitionFade(document.querySelector('.right-panel-meta-text'), 'v-meta-fade-enter', 240);
     }
 
     const artWrap = document.getElementById('playbar-artwork-wrapper');
@@ -603,6 +631,7 @@ window.customThemes = customThemes;
             }
           };
           el.playbarArtwork.src = thumb;
+          triggerTrackTransitionFade(el.playbarArtwork, 'v-art-fade-enter', 280);
           if (typeof m3cSetImage === 'function') m3cSetImage(thumb);
         }
         el.playbarArtwork.style.display = 'block';
@@ -628,6 +657,7 @@ window.customThemes = customThemes;
         if (el.rightPanelCover.dataset.loadedThumb !== thumb) {
           el.rightPanelCover.dataset.loadedThumb = thumb;
           el.rightPanelCover.src = thumb;
+          triggerTrackTransitionFade(el.rightPanelCover, 'v-art-fade-enter', 280);
         }
         el.rightPanelCover.style.display = 'block';
         el.rightPanelCover.onerror = () => {

@@ -23,6 +23,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onWindowVisibility: (callback) => {
     ipcRenderer.on('window-visibility', (event, visible) => callback(visible));
   },
+  onWindowFocus: (callback) => {
+    ipcRenderer.on('window-focus', (event, focused) => callback(focused));
+  },
   setZoomFactor: (factor) => {
     try {
       webFrame.setZoomFactor(factor);
@@ -53,7 +56,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   discordRpcLogout: () => ipcRenderer.invoke('discord-rpc-logout'),
   gamingHudToggle: () => ipcRenderer.invoke('gaming-hud-toggle'),
   gamingHudGetEnabled: () => ipcRenderer.invoke('gaming-hud-get-enabled'),
-  gamingHudUpdate: (data) => ipcRenderer.send('gaming-hud-update', data),
+  gamingHudUpdate: (data) => ipcRenderer.send('discord-hud-update' ? 'gaming-hud-update' : 'gaming-hud-update', data),
   onGamingHudState: (cb) => ipcRenderer.on('gaming-hud-state', (e, enabled) => cb(enabled)),
   getCacheSize: () => ipcRenderer.invoke('get-cache-size'),
   clearCache: () => ipcRenderer.invoke('clear-cache'),

@@ -45,6 +45,8 @@
     stereoWidthPct: Math.max(0, Math.min(200, parseInt(localStorage.getItem('v_dsp_width') || '100', 10) || 100)),
     hudEnabled: false,
     skyEnabled: localStorage.getItem('v_sky_enabled') !== '0',
+    windowVisible: typeof document !== 'undefined' ? !document.hidden : true,
+    windowFocused: (typeof document !== 'undefined' && typeof document.hasFocus === 'function') ? document.hasFocus() : true,
     theme: {
       isLight: false,
       accentRgb: [155, 123, 255],
@@ -576,6 +578,12 @@
       const tvDot = document.getElementById('v-tv-bpm-dot');
       if (tvDot) tvDot.style.transform = `scale(${dotScale})`;
 
+      const combinedBass = Math.min(1, vState.bassLevel * 0.72 + vState.beatPunch * 0.45);
+      if (Math.abs(combinedBass - (this._lastBassCss || 0)) >= 0.015 || (combinedBass === 0 && (this._lastBassCss || 0) !== 0)) {
+        this._lastBassCss = combinedBass;
+        document.documentElement.style.setProperty('--v-cover-bass', combinedBass.toFixed(3));
+      }
+
       if (t0 - this.lastFluxSlotMs >= 24) {
         this.lastFluxSlotMs = t0;
         let flux = 0;
@@ -925,29 +933,116 @@
 
     onThemePaletteChanged = rebuildCloudSpritesAsync;
 
+    let analyzerIntervalId = null;
+
+    function resetAnalyzerVisuals() {
+      vState.bassLevel = 0;
+      vState.beatPunch = 0;
+      vState.diag.analyzerMs = 0;
+      analyzerEngine._lastBassCss = 0;
+      document.documentElement.style.setProperty('--v-cover-bass', '0');
+      const rpDot = document.getElementById('v-rp-bpm-dot');
+      if (rpDot) rpDot.style.transform = 'scale(1)';
+      const tvDot = document.getElementById('v-tv-bpm-dot');
+      if (tvDot) tvDot.style.transform = 'scale(1)';
+    }
+
+    function syncAnalyzerLoop() {
+      const audio = document.getElementById('native-audio');
+      const isPlayingAudio = Boolean(audio && !audio.paused && !audio.ended);
+      const perfMode = document.body.classList.contains('perf');
+      const shouldRun = Boolean(
+        vState.windowVisible &&
+        vState.windowFocused &&
+        !document.hidden &&
+        !perfMode &&
+        isPlayingAudio
+      );
+
+      if (shouldRun) {
+        if (!analyzerIntervalId) {
+          analyzerIntervalId = setInterval(() => analyzerEngine.tick(), 28);
+        }
+      } else {
+        if (analyzerIntervalId) {
+          clearInterval(analyzerIntervalId);
+          analyzerIntervalId = null;
+        }
+        resetAnalyzerVisuals();
+      }
+    }
+
     function syncSkyVisibility() {
       const tvk = document.getElementById('tv-karaoke');
       const tvkOpen = Boolean(tvk && !tvk.classList.contains('hidden'));
       const perfMode = document.body.classList.contains('perf');
-      const paused = !vState.skyEnabled || document.hidden || perfMode || tvkOpen;
+      const visible = vState.windowVisible && !document.hidden;
+      const focused = vState.windowFocused;
+      const paused = !vState.skyEnabled || !visible || !focused || perfMode || tvkOpen;
 
+      document.body.classList.toggle('v-window-minimized', !visible);
+      document.body.classList.toggle('v-window-unfocused', visible && !focused);
       skyRoot.classList.toggle('hidden', !vState.skyEnabled);
       skyRoot.classList.toggle('v-sky-paused', paused);
-      vState.diag.skyPausedReason = !vState.skyEnabled ? 'off' : document.hidden ? 'hidden' : perfMode ? 'perf' : tvkOpen ? 'karaoke' : '';
+      vState.diag.skyPausedReason = !vState.skyEnabled
+        ? 'off'
+        : !visible
+          ? 'minimized'
+          : !focused
+            ? 'blurred'
+            : perfMode
+              ? 'perf'
+              : tvkOpen
+                ? 'karaoke'
+                : '';
       vState.diag.canvasDrawMs = 0;
+      syncAnalyzerLoop();
     }
-
-    setInterval(() => {
-      if (!document.hidden) analyzerEngine.tick();
-    }, 28);
 
     detectAndSyncTheme();
     syncSkyVisibility();
     setInterval(() => {
-      detectAndSyncTheme();
+      if (vState.windowVisible && vState.windowFocused && !document.hidden) {
+        detectAndSyncTheme();
+      }
       syncSkyVisibility();
     }, 2500);
-    document.addEventListener('visibilitychange', syncSkyVisibility);
+
+    document.addEventListener('visibilitychange', () => {
+      vState.windowVisible = !document.hidden;
+      if (document.hidden) vState.windowFocused = false;
+      else if (document.hasFocus) vState.windowFocused = document.hasFocus();
+      syncSkyVisibility();
+    });
+    window.addEventListener('focus', () => {
+      vState.windowVisible = !document.hidden;
+      vState.windowFocused = true;
+      syncSkyVisibility();
+    });
+    window.addEventListener('blur', () => {
+      vState.windowFocused = false;
+      syncSkyVisibility();
+    });
+    if (window.electronAPI?.onWindowVisibility) {
+      window.electronAPI.onWindowVisibility((visible) => {
+        vState.windowVisible = Boolean(visible);
+        if (!vState.windowVisible) vState.windowFocused = false;
+        else if (document.hasFocus) vState.windowFocused = document.hasFocus();
+        syncSkyVisibility();
+      });
+    }
+    if (window.electronAPI?.onWindowFocus) {
+      window.electronAPI.onWindowFocus((focused) => {
+        vState.windowFocused = Boolean(focused);
+        syncSkyVisibility();
+      });
+    }
+    const audioEl = document.getElementById('native-audio');
+    if (audioEl) {
+      ['play', 'playing', 'pause', 'ended', 'emptied'].forEach((evt) => {
+        audioEl.addEventListener(evt, syncAnalyzerLoop);
+      });
+    }
 
     window.__vSetSkyEnabled = (enabled) => {
       vState.skyEnabled = Boolean(enabled);
@@ -1136,7 +1231,13 @@
     function applyHover() {
       hoverRaf = 0;
       const e = pendingEvent;
-      if (!e || isScrolling || document.body.classList.contains('perf')) return;
+      if (!e || isScrolling || !vState.windowVisible || !vState.windowFocused || document.body.classList.contains('perf')) {
+        if (activeCard) {
+          resetCard(activeCard);
+          activeCard = null;
+        }
+        return;
+      }
 
       const card = e.target.closest ? e.target.closest(SELECTOR) : null;
       if (activeCard && activeCard !== card) {
@@ -1162,11 +1263,19 @@
     }
 
     document.addEventListener('pointermove', (e) => {
+      if (!vState.windowVisible || !vState.windowFocused) return;
       pendingEvent = e;
       if (!hoverRaf) hoverRaf = requestAnimationFrame(applyHover);
     }, { passive: true });
 
+    window.addEventListener('blur', () => {
+      pendingEvent = null;
+      resetCard(activeCard);
+      activeCard = null;
+    });
+
     document.addEventListener('pointerleave', () => {
+      pendingEvent = null;
       resetCard(activeCard);
       activeCard = null;
     });
