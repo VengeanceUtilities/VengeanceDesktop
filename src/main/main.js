@@ -476,7 +476,7 @@ let storageFlushTimer = null;
       minWidth: 800,
       minHeight: 540,
       backgroundColor: firstRun ? '#8d5ef2' : getInitialWindowBgColor(),
-      title: 'Vengeance',
+      title: 'Vengeance Desktop',
       icon: path.join(__dirname, '../../assets', IS_MAC ? 'icon.png' : 'icon.ico'),
       frame: IS_MAC,
       titleBarStyle: IS_MAC ? 'hiddenInset' : 'hidden',
@@ -861,7 +861,9 @@ let storageFlushTimer = null;
   ipcMain.handle('get-audio-output-info', async () => getSystemAudioOutputInfo());
   require('./themes').register(() => mainWindow);
   require('./plugins').register(() => mainWindow);
-  require('./gaming-hud').register(() => mainWindow);
+  const gamingHudMod = require('./gaming-hud');
+  gamingHudMod.register(() => mainWindow);
+  require('./vengeance-link').register(() => mainWindow, () => gamingHudMod);
 
   ipcMain.on('discord-rpc-update', (event, trackInfo) => {
     discordRPC.updatePresence(trackInfo);
@@ -897,7 +899,7 @@ ipcMain.handle('discord-rpc-get-enabled', async () => {
       parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
       modal: false,
       autoHideMenuBar: true,
-      title: 'Connect Discord — Vengeance',
+      title: 'Connect Discord — Vengeance Desktop',
       webPreferences: {
         partition: 'persist:vengeance-discord-auth',
         nodeIntegration: false,
@@ -1605,8 +1607,8 @@ ipcMain.handle('discord-rpc-get-enabled', async () => {
       isMiniWindow = true;
       preMiniBounds = mainWindow.isMaximized() ? mainWindow.getNormalBounds() : mainWindow.getBounds();
       if (mainWindow.isMaximized()) mainWindow.unmaximize();
-      mainWindow.setMinimumSize(280, 115);
-      mainWindow.setSize(380, 160);
+      mainWindow.setMinimumSize(320, 82);
+      mainWindow.setSize(450, 92);
       mainWindow.setAlwaysOnTop(true);
       syncWindowButtons();
       return true;
@@ -1642,8 +1644,8 @@ ipcMain.handle('discord-rpc-get-enabled', async () => {
         mainWindow.setSize(bounds.width, targetH);
       }
     } else {
-      mainWindow.setMinimumSize(320, 140);
-      const targetH = preMiniLyricsH || 160;
+      mainWindow.setMinimumSize(320, 82);
+      const targetH = preMiniLyricsH || 92;
       mainWindow.setSize(bounds.width, targetH);
       preMiniLyricsH = null;
     }
@@ -1948,7 +1950,7 @@ ipcMain.handle('discord-rpc-get-enabled', async () => {
       let trayIcon = nativeImage.createFromPath(iconPath);
       trayIcon = trayIcon.resize({ width: 22, height: 22 });
       tray = new Tray(trayIcon);
-      tray.setToolTip('Vengeance');
+      tray.setToolTip('Vengeance Desktop');
       const contextMenu = Menu.buildFromTemplate([
         {
           label: 'Show/Hide',

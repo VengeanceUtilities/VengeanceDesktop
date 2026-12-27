@@ -7654,6 +7654,13 @@ pluginsCache = window.pluginsCache || [];
     });
   }
 
+  var btnMiniExpand = document.getElementById('btn-mini-expand');
+  if (btnMiniExpand) {
+    btnMiniExpand.addEventListener('click', () => {
+      toggleMiniWindow();
+    });
+  }
+
   var btnMiniLyrics = document.getElementById('btn-mini-lyrics');
   if (btnMiniLyrics) {
     btnMiniLyrics.addEventListener('click', async () => {

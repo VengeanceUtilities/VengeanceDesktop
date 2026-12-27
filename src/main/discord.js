@@ -7,7 +7,8 @@ const RPC = require('discord-rpc');
 const DEFAULT_CLIENT_ID = '1573181641017397278';
 const DEFAULT_WEBSITE_URL = 'https://vengeanceutilities.de';
 const RECONNECT_DELAY_MS = 5000;
-const MANUAL_RECONNECT_DELAY_MS = 2000;
+const MANUAL_RECONNECT_DELAY_MS = 350;
+const GATEWAY_READY_TIMEOUT_MS = 10000;
 const GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
 
 let configPath = '';
@@ -20,7 +21,7 @@ let config = {
   enabled: true,
   clientId: DEFAULT_CLIENT_ID,
   appName: 'Vengeance Desktop',
-  appVersion: '0.7.6',
+  appVersion: '1.3.0',
   activityType: 2,
   platform: 'desktop',
   userToken: '',
@@ -33,6 +34,7 @@ let config = {
 let rpcClient = null;
 let gwSocket = null;
 let gwHeartbeatTimer = null;
+let gwReadyTimeout = null;
 let gwSeq = null;
 let isConnected = false;
 let isConnecting = false;
@@ -43,6 +45,9 @@ let lastSentKey = '';
 let activityRevision = 0;
 let reconnectTimer = null;
 let isDestroying = false;
+let gatewayFailureCount = 0;
+let gatewayFallbackActive = false;
+let gatewayWarning = '';
 const SAVE_DEBOUNCE_MS = 150;
 const externalAssetCache = new Map();
 const preLoadOverrides = new Set();
@@ -148,12 +153,13 @@ async function resolveGatewayImage(url) {
 }
 
 function getWebSocketCtor() {
+  try { return require('ws'); } catch (_) {}
   if (typeof globalThis.WebSocket === 'function') return globalThis.WebSocket;
-  try { return require('ws'); } catch (_) { return null; }
+  return null;
 }
 
 function shouldUseGateway() {
-  return Boolean(config.userToken && String(config.userToken).trim().length > 20);
+  return !gatewayFallbackActive && Boolean(config.userToken && String(config.userToken).trim().length > 20);
 }
 
 function buildActivityPayload(trackInfo, forGateway = false, resolvedGatewayImg = '') {
@@ -238,23 +244,45 @@ function initGateway() {
   }
 
   isConnecting = true;
+  let socket;
   try {
-    gwSocket = new WS(GATEWAY_URL);
+    socket = new WS(GATEWAY_URL);
+    gwSocket = socket;
   } catch (err) {
     console.warn('[Discord RPC] Gateway error:', err.message || err);
     isConnecting = false;
     gwSocket = null;
-    scheduleReconnect();
+    gatewayFailureCount++;
+    if (gatewayFailureCount >= 2) {
+      gatewayFallbackActive = true;
+      gatewayWarning = err?.message || 'Gateway error (using Local IPC)';
+      initLocalIPC();
+    } else {
+      scheduleReconnect();
+    }
     return;
   }
 
+  const clearGwTimers = () => {
+    if (gwHeartbeatTimer) { clearInterval(gwHeartbeatTimer); gwHeartbeatTimer = null; }
+    if (gwReadyTimeout) { clearTimeout(gwReadyTimeout); gwReadyTimeout = null; }
+  };
+
+  gwReadyTimeout = setTimeout(() => {
+    gwReadyTimeout = null;
+    if (gwSocket !== socket || isConnected) return;
+    console.warn('[Discord RPC] Gateway handshake timed out — falling back to local IPC');
+    try { socket.close(4000, 'Ready timeout'); } catch (_) {}
+  }, GATEWAY_READY_TIMEOUT_MS);
+
   const sendJson = (obj) => {
     try {
-      if (gwSocket && gwSocket.readyState === 1) gwSocket.send(JSON.stringify(obj));
+      if (gwSocket === socket && socket.readyState === 1) socket.send(JSON.stringify(obj));
     } catch (_) {}
   };
 
-  gwSocket.onmessage = (evt) => {
+  socket.onmessage = (evt) => {
+    if (gwSocket !== socket) return;
     try {
       const msg = JSON.parse(typeof evt.data === 'string' ? evt.data : evt.data.toString());
       if (msg.s !== null && msg.s !== undefined) gwSeq = msg.s;
@@ -279,9 +307,16 @@ function initGateway() {
         });
       } else if (msg.op === 1) {
         sendJson({ op: 1, d: gwSeq });
+      } else if (msg.op === 7 || msg.op === 9) {
+        console.warn('[Discord RPC] Gateway session reset (op=' + msg.op + ')');
+        try { socket.close(); } catch (_) {}
       } else if (msg.t === 'READY') {
+        if (gwReadyTimeout) { clearTimeout(gwReadyTimeout); gwReadyTimeout = null; }
         isConnecting = false;
         isConnected = true;
+        gatewayFailureCount = 0;
+        gatewayFallbackActive = false;
+        gatewayWarning = '';
         lastConnectedAt = Date.now();
         lastSentKey = '';
         console.log('[Discord RPC] Gateway connected as', msg.d?.user?.username || 'unknown', '| platform:', config.platform);
@@ -290,16 +325,48 @@ function initGateway() {
     } catch (_) {}
   };
 
-  gwSocket.onclose = () => {
-    if (gwHeartbeatTimer) { clearInterval(gwHeartbeatTimer); gwHeartbeatTimer = null; }
+  socket.onclose = (evt) => {
+    if (gwSocket !== socket) return;
+    clearGwTimers();
+    const wasConnected = isConnected;
+    const closeCode = Number(evt && evt.code) || 0;
+    const closeReason = String((evt && evt.reason) || '').trim();
     isConnecting = false;
     isConnected = false;
     gwSocket = null;
-    if (!isDestroying && isEnabled) scheduleReconnect();
+    if (isDestroying || !isEnabled) return;
+
+    const isFatalAuth = [4004, 4010, 4011, 4013, 4014].includes(closeCode);
+    if (isFatalAuth) {
+      console.warn(`[Discord RPC] Gateway closed (${closeCode}${closeReason ? ': ' + closeReason : ''}) — clearing stale token and switching to local IPC`);
+      config.userToken = '';
+      gatewayFailureCount = 0;
+      gatewayFallbackActive = false;
+      gatewayWarning = 'Discord Gateway session expired — Local IPC active';
+      saveConfig();
+      initLocalIPC();
+      return;
+    }
+
+    if (!wasConnected) {
+      gatewayFailureCount++;
+      if (gatewayFailureCount >= 2) {
+        console.warn(`[Discord RPC] Gateway unavailable (${closeCode || 'closed'}) — falling back to local IPC`);
+        gatewayFallbackActive = true;
+        gatewayWarning = closeReason || 'Gateway unreachable — Local IPC active';
+        initLocalIPC();
+        return;
+      }
+    } else {
+      gatewayFailureCount = 0;
+    }
+
+    scheduleReconnect();
   };
 
-  gwSocket.onerror = () => {
-    try { gwSocket?.close(); } catch (_) {}
+  socket.onerror = () => {
+    if (gwSocket !== socket) return;
+    try { socket.close(); } catch (_) {}
   };
 }
 
@@ -468,7 +535,12 @@ async function ensureLoaded() {
 }
 
 function getConfig() {
-  return { ...config, mode: shouldUseGateway() ? 'gateway' : 'ipc' };
+  return {
+    ...config,
+    mode: shouldUseGateway() ? 'gateway' : 'ipc',
+    connected: isConnected,
+    warning: gatewayWarning || ''
+  };
 }
 
 function setConfig(partial = {}) {
@@ -480,6 +552,11 @@ function setConfig(partial = {}) {
   if (typeof partial.enabled === 'boolean') {
     isEnabled = partial.enabled;
     if (!configLoaded) preLoadOverrides.add('enabled');
+  }
+  if (Object.prototype.hasOwnProperty.call(partial || {}, 'userToken')) {
+    gatewayFailureCount = 0;
+    gatewayFallbackActive = false;
+    gatewayWarning = '';
   }
   saveConfig();
 
@@ -498,6 +575,7 @@ function destroyRPC() {
   isDestroying = true;
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   if (gwHeartbeatTimer) { clearInterval(gwHeartbeatTimer); gwHeartbeatTimer = null; }
+  if (gwReadyTimeout) { clearTimeout(gwReadyTimeout); gwReadyTimeout = null; }
   if (gwSocket) {
     const oldGw = gwSocket;
     gwSocket = null;
@@ -516,6 +594,11 @@ function destroyRPC() {
 function reconnectRPC(force = false) {
   if (!isEnabled) return;
   if (!force && (isConnecting || (isConnected && Date.now() - lastConnectedAt < 5000))) return;
+  if (force) {
+    gatewayFailureCount = 0;
+    gatewayFallbackActive = false;
+    gatewayWarning = '';
+  }
   destroyRPC();
   scheduleReconnect(MANUAL_RECONNECT_DELAY_MS);
 }

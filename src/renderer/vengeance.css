@@ -1333,15 +1333,38 @@ body:not(.classic-sidebar):not(.mini) .main-content {
   object-fit: cover;
 }
 
+.sp-row {
+  padding: 6px 4px 12px 4px !important;
+}
 .sp-card,
-.mix-card {
-  padding: 12px 12px 14px 12px;
+.sp-card.has-cover-tint {
+  padding: 10px 10px 12px 10px !important;
+  border-radius: 16px !important;
   overflow: hidden;
   box-sizing: border-box;
 }
+.mix-card {
+  padding: 14px 14px 16px 14px !important;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.sp-card-cover {
+  border-radius: 10px !important;
+}
 .sp-card-title,
 .sp-card-sub {
-  padding: 0 2px;
+  padding: 0 3px !important;
+  line-height: 1.35;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.sp-card-sub.sp-card-sub-split {
+  padding: 0 3px !important;
+  gap: 8px !important;
+  box-sizing: border-box;
+}
+.sp-card-sub-views {
+  padding-right: 1px;
 }
 
 /* Toasts */
@@ -1809,4 +1832,296 @@ body:not(.perf) .tv-karaoke .lyric-line.active {
   background: var(--v-bg-elevated) !important;
   border: 1px solid var(--v-dyn-border) !important;
   box-shadow: var(--v-glass-shadow-md), 0 0 18px var(--v-dyn-glow) !important;
+}
+
+/* ============================================================================
+   Vengeance Utilities Parity: Presets, 3-Way Surface Styles & Compact Mini-Pill
+   ============================================================================ */
+
+body[data-theme-preset="obsidian-emerald"]:not(.theme-amoled):not(.v-is-light):not(.theme-light):not(.light) {
+  --v-bg-base: #050C09;
+  --v-bg-surface: #08130E;
+  --v-bg-elevated: #0D1C15;
+  --v-glass-surface: rgba(5, 14, 10, 0.48);
+  --v-glass-panel: rgba(8, 19, 14, 0.62);
+  --v-glass-card: rgba(11, 24, 18, 0.54);
+  --v-glass-overlay: rgba(8, 19, 14, 0.84);
+  background:
+    radial-gradient(ellipse 68% 48% at 72% 14%, rgba(30, 232, 154, 0.16) 0%, transparent 64%),
+    radial-gradient(ellipse 82% 54% at 18% 18%, rgba(52, 211, 153, 0.14) 0%, transparent 62%),
+    linear-gradient(170deg, #050C09 0%, #07120D 52%, #0B1913 100%) !important;
+}
+
+body[data-theme-preset="solar-amber"]:not(.theme-amoled):not(.v-is-light):not(.theme-light):not(.light) {
+  --v-bg-base: #0C0804;
+  --v-bg-surface: #130D07;
+  --v-bg-elevated: #1C140B;
+  --v-glass-surface: rgba(14, 9, 4, 0.48);
+  --v-glass-panel: rgba(19, 13, 7, 0.62);
+  --v-glass-card: rgba(24, 17, 10, 0.54);
+  --v-glass-overlay: rgba(19, 13, 7, 0.84);
+  background:
+    radial-gradient(ellipse 68% 48% at 72% 14%, rgba(255, 184, 77, 0.16) 0%, transparent 64%),
+    radial-gradient(ellipse 82% 54% at 18% 18%, rgba(245, 158, 11, 0.14) 0%, transparent 62%),
+    linear-gradient(170deg, #0C0804 0%, #120C06 52%, #19120A 100%) !important;
+}
+
+body[data-theme-preset="crimson-night"]:not(.theme-amoled):not(.v-is-light):not(.theme-light):not(.light) {
+  --v-bg-base: #0F060A;
+  --v-bg-surface: #160A10;
+  --v-bg-elevated: #1E0F17;
+}
+
+/* 3-Way Surface Style Segmented Selector */
+.vg-surface-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.vg-surface-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--v-radius-sm);
+  border: 1px solid var(--v-glass-border);
+  background: var(--v-glass-card);
+  color: var(--md-sys-color-on-surface, #ffffff);
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.vg-surface-pill:hover {
+  border-color: var(--v-dyn-border);
+  transform: translateY(-1px);
+}
+.vg-surface-pill.active {
+  background: color-mix(in srgb, var(--v-dyn) 16%, var(--v-glass-card));
+  border-color: var(--v-dyn);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 16px var(--v-dyn-glow);
+}
+.vg-surface-title {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.vg-surface-sub {
+  font-size: 11px;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Surface Style Parity Modes: Matte / Glossy / Liquid Glass */
+body[data-surface-style="matte"] {
+  --v-blur-strength: 0px;
+  --v-blur-float-strength: 0px;
+  --v-blur: none;
+  --v-blur-float: none;
+  --v-glass-blur-main: none;
+  --v-glass-blur-bar: none;
+  --v-glass-surface: color-mix(in srgb, var(--v-bg-surface) 96%, #14151E);
+  --v-glass-panel: color-mix(in srgb, var(--v-bg-elevated) 97%, #181924);
+  --v-glass-card: color-mix(in srgb, var(--v-bg-surface) 94%, #1A1B27);
+  --v-glass-overlay: color-mix(in srgb, var(--v-bg-elevated) 98%, #1C1D2A);
+  --v-glass-border: rgba(255, 255, 255, 0.10);
+  --v-glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+body[data-surface-style="glossy"] {
+  --v-blur-strength: 10px;
+  --v-blur-float-strength: 16px;
+  --v-blur: blur(10px) saturate(165%);
+  --v-blur-float: blur(16px) saturate(180%);
+  --v-glass-panel: color-mix(in srgb, var(--v-bg-elevated) 78%, rgba(255, 255, 255, 0.04));
+  --v-glass-card: color-mix(in srgb, var(--v-bg-surface) 74%, rgba(255, 255, 255, 0.03));
+  --v-glass-border: rgba(255, 255, 255, 0.18);
+  --v-glass-specular: inset 0 1.5px 0 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 0 rgba(0, 0, 0, 0.25);
+  --v-glass-shadow: 0 18px 42px rgba(0, 0, 0, 0.46), 0 0 20px color-mix(in srgb, var(--v-dyn) 12%, transparent);
+}
+body[data-surface-style="glossy"] :is(.sidebar, .right-panel, .playbar, .setting-item, .album-card, .home-chip) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.0) 48%);
+}
+
+/* Desktop Compact Mini-Pill-Mode */
+body:not(.mini) #btn-mini-expand {
+  display: none !important;
+}
+body.mini:not(.mini-lyrics-on) {
+  padding: 6px !important;
+  box-sizing: border-box !important;
+}
+body.mini:not(.mini-lyrics-on) .titlebar {
+  position: fixed !important;
+  top: 6px !important;
+  left: 6px !important;
+  right: 6px !important;
+  height: 22px !important;
+  padding: 0 10px !important;
+  z-index: 10002 !important;
+  background: transparent !important;
+  border: none !important;
+  opacity: 0.72;
+  transition: opacity 0.16s ease;
+}
+body.mini:not(.mini-lyrics-on):hover .titlebar {
+  opacity: 1;
+}
+body.mini:not(.mini-lyrics-on) .playbar {
+  inset: 6px !important;
+  width: calc(100% - 12px) !important;
+  height: calc(100vh - 12px) !important;
+  border-radius: 22px !important;
+  padding: 12px 14px 10px 12px !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  grid-template-rows: 1fr auto !important;
+  column-gap: 12px !important;
+  row-gap: 6px !important;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 55%),
+    var(--v-glass-panel) !important;
+  backdrop-filter: var(--v-blur-float) !important;
+  -webkit-backdrop-filter: var(--v-blur-float) !important;
+  border: 1px solid var(--v-dyn-border) !important;
+  box-shadow: var(--v-glass-specular), 0 12px 34px rgba(0, 0, 0, 0.52), 0 0 22px color-mix(in srgb, var(--v-dyn) 16%, transparent) !important;
+  overflow: hidden !important;
+}
+body.mini:not(.mini-lyrics-on) .artwork-wrapper,
+body.mini:not(.mini-lyrics-on) .playbar-left .artwork-wrapper,
+body.mini:not(.mini-lyrics-on) .m3c-wrap,
+body.mini:not(.mini-lyrics-on) .m3c-wrap > img,
+body.mini:not(.mini-lyrics-on) .m3c-canvas {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  max-width: 48px !important;
+  min-height: 48px !important;
+  max-height: 48px !important;
+  border-radius: 13px !important;
+}
+body.mini:not(.mini-lyrics-on) .artwork-wrapper {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 calc(10px + var(--v-cover-bass, 0) * 16px) var(--v-dyn-glow) !important;
+}
+body.mini:not(.mini-lyrics-on) .track-title,
+body.mini:not(.mini-lyrics-on) .playbar-left .track-title {
+  font-size: 13.5px !important;
+  line-height: 1.2 !important;
+}
+body.mini:not(.mini-lyrics-on) .track-artist,
+body.mini:not(.mini-lyrics-on) .playbar-left .track-artist {
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+}
+body.mini:not(.mini-lyrics-on) .playback-controls {
+  gap: 5px !important;
+}
+body.mini:not(.mini-lyrics-on) .playback-controls .control-btn {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  border-radius: 9999px !important;
+}
+body.mini:not(.mini-lyrics-on) .playback-controls .btn-play-pause {
+  width: 38px !important;
+  height: 34px !important;
+  min-width: 38px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+}
+body.mini:not(.mini-lyrics-on) #btn-mini-expand {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--v-dyn) 14%, rgba(255, 255, 255, 0.06)) !important;
+  border: 1px solid var(--v-glass-border) !important;
+}
+body.mini:not(.mini-lyrics-on) .scrubber-bar-wrapper {
+  padding-bottom: 0 !important;
+}
+body.mini:not(.mini-lyrics-on) .scrubber-track-container,
+body.mini:not(.mini-lyrics-on) .scrubber-track-container canvas,
+body.mini:not(.mini-lyrics-on) .squiggly-canvas {
+  height: 10px !important;
+  border-radius: 9999px !important;
+}
+
+/* Vengeance Link LAN QR Card */
+.v-link-badge-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--v-dyn);
+  background: var(--v-dyn-soft);
+  border: 1px solid var(--v-dyn-border);
+}
+.v-link-pair-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: var(--v-radius-sm);
+  background: color-mix(in srgb, var(--v-bg-base) 56%, transparent);
+  border: 1px solid var(--v-glass-border);
+}
+.v-link-qr-wrap {
+  width: 148px;
+  height: 148px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  flex-shrink: 0;
+}
+.v-link-qr-wrap canvas {
+  display: block;
+  width: 148px;
+  height: 148px;
+  image-rendering: pixelated;
+}
+.v-link-details {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.v-link-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.v-link-kv-row span {
+  opacity: 0.72;
+}
+.v-link-kv-row code {
+  font-family: 'Consolas', 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--v-dyn);
+  background: var(--v-dyn-soft);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.v-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
 }

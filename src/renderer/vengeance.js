@@ -1569,7 +1569,11 @@
     applyCurrentVideoCover();
   }
 
-  function pushGamingHudUpdate() {
+  let lastHudCover = '';
+  let lastHudTrackKey = '';
+  let lastHudSig = '';
+
+  function pushGamingHudUpdate(force = false) {
     if (!window.electronAPI?.gamingHudUpdate) return;
     const track = window.state?.currentTrack;
     const audio = document.getElementById('native-audio');
@@ -1577,22 +1581,41 @@
     const dur = typeof window.getReliableTrackDuration === 'function'
       ? window.getReliableTrackDuration()
       : (track?.duration || 0);
-    const cover = (typeof getTrackThumbUrl === 'function' && track ? getTrackThumbUrl(track) : '')
+    const fullCover = (typeof getTrackThumbUrl === 'function' && track ? getTrackThumbUrl(track) : '')
       || track?.thumbnail
       || track?.cover
       || '';
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--md-sys-color-primary').trim() || '#9b7bff';
+    const title = track?.title || 'No track playing';
+    const artist = track?.artist || 'Vengeance Desktop';
+    const isPlaying = Boolean(window.state?.isPlaying && audio && !audio.paused);
+    const bpm = vState.bpm || 0;
+    const key = vState.key || '';
+    const progress = dur > 0 ? Math.min(1, cur / dur) : 0;
+    const trackKey = `${track?.id || ''}::${title}::${artist}`;
+    const coverChanged = force || trackKey !== lastHudTrackKey || fullCover !== lastHudCover;
+    const sig = `${trackKey}|${isPlaying ? 1 : 0}|${bpm}|${key}|${progress.toFixed(3)}|${accent}|${coverChanged ? 'C' : ''}`;
+    if (!force && sig === lastHudSig) return;
+    lastHudSig = sig;
+    lastHudTrackKey = trackKey;
+    if (coverChanged) lastHudCover = fullCover;
 
-    window.electronAPI.gamingHudUpdate({
-      title: track?.title || 'No track playing',
-      artist: track?.artist || 'Vengeance Desktop',
-      cover,
-      isPlaying: Boolean(window.state?.isPlaying && audio && !audio.paused),
-      bpm: vState.bpm || 0,
-      key: vState.key || '',
-      progress: dur > 0 ? Math.min(1, cur / dur) : 0,
+    const payload = {
+      title,
+      artist,
+      isPlaying,
+      bpm,
+      key,
+      progress,
       accent
-    });
+    };
+    if (coverChanged) {
+      payload.cover = fullCover;
+    } else {
+      payload.keepCover = true;
+    }
+
+    window.electronAPI.gamingHudUpdate(payload);
   }
 
   function initGamingHudControls() {
@@ -1615,7 +1638,8 @@
     const syncHudBtn = (enabled) => {
       vState.hudEnabled = Boolean(enabled);
       hudBtn.classList.toggle('active', vState.hudEnabled);
-      if (vState.hudEnabled) pushGamingHudUpdate();
+      if (typeof syncAnalyzerLoop === 'function') syncAnalyzerLoop();
+      if (vState.hudEnabled) pushGamingHudUpdate(true);
     };
 
     hudBtn.addEventListener('click', async () => {
@@ -1635,13 +1659,14 @@
 
     const audio = document.getElementById('native-audio');
     if (audio) {
-      audio.addEventListener('play', pushGamingHudUpdate);
-      audio.addEventListener('pause', pushGamingHudUpdate);
-      audio.addEventListener('seeked', pushGamingHudUpdate);
-      audio.addEventListener('loadedmetadata', pushGamingHudUpdate);
+      const forcePush = () => { if (vState.hudEnabled) pushGamingHudUpdate(true); };
+      audio.addEventListener('play', forcePush);
+      audio.addEventListener('pause', forcePush);
+      audio.addEventListener('seeked', () => { if (vState.hudEnabled) pushGamingHudUpdate(false); });
+      audio.addEventListener('loadedmetadata', forcePush);
     }
     setInterval(() => {
-      if (vState.hudEnabled) pushGamingHudUpdate();
+      if (vState.hudEnabled) pushGamingHudUpdate(false);
     }, 1000);
   }
 
@@ -2163,8 +2188,230 @@
     initVideoCovers();
     initSpecular3DHover();
     initGamingHudControls();
+    initVengeanceLinkBridge();
     initPerfDiagnostics();
     enhanceDiscordRpcBridge();
+  }
+
+  function renderVengeanceQrCanvas(canvas, qr) {
+    if (!canvas || !qr || !Array.isArray(qr.matrix)) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const size = qr.size || qr.matrix.length;
+    const quiet = 3;
+    const total = size + quiet * 2;
+    const px = canvas.width;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, px, px);
+    const cell = px / total;
+    ctx.fillStyle = '#0a0a0f';
+    for (let r = 0; r < size; r++) {
+      const row = qr.matrix[r];
+      for (let c = 0; c < size; c++) {
+        if (row[c] === 1) {
+          const x0 = Math.floor((c + quiet) * cell);
+          const y0 = Math.floor((r + quiet) * cell);
+          const x1 = Math.ceil((c + quiet + 1) * cell);
+          const y1 = Math.ceil((r + quiet + 1) * cell);
+          ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+        }
+      }
+    }
+  }
+
+  function initVengeanceLinkBridge() {
+    if (!window.electronAPI?.vengeanceLinkGetStatus) return;
+    const toggleBtn = document.getElementById('btn-vengeance-link-toggle');
+    const panel = document.getElementById('vengeance-link-panel');
+    const qrCanvas = document.getElementById('vengeance-link-qr');
+    const hostPortEl = document.getElementById('vlink-host-port');
+    const pinEl = document.getElementById('vlink-pin');
+    const tokenEl = document.getElementById('vlink-token');
+    const subEl = document.getElementById('vengeance-link-subtitle');
+    const copyBtn = document.getElementById('btn-vlink-copy');
+    const regenBtn = document.getElementById('btn-vlink-regen');
+
+    let latestStatus = null;
+    let pushTimer = null;
+
+    const pushCurrentPlayerState = () => {
+      if (!latestStatus?.enabled || !window.electronAPI?.vengeanceLinkPushState) return;
+      const track = window.state?.currentTrack || null;
+      const audio = document.getElementById('native-audio');
+      const pos = audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+      const vol = window.state && typeof window.state.volume === 'number' ? Math.round(window.state.volume * 100) : 85;
+      window.electronAPI.vengeanceLinkPushState({
+        track: track ? {
+          id: track.id || '',
+          title: track.title || 'Unknown track',
+          artist: track.artist || '',
+          album: track.album || '',
+          duration: Number(track.duration) || 0,
+          thumbnail: (typeof getTrackThumbUrl === 'function' ? getTrackThumbUrl(track) : '') || track.thumbnail || track.cover || '',
+          platform: track.platform || 'youtube'
+        } : null,
+        isPlaying: Boolean(window.state?.isPlaying && audio && !audio.paused),
+        position: pos,
+        volume: vol,
+        isMuted: Boolean(window.state?.isMuted)
+      });
+    };
+
+    const syncPushLoop = (enabled) => {
+      if (pushTimer) { clearInterval(pushTimer); pushTimer = null; }
+      if (enabled) {
+        pushCurrentPlayerState();
+        pushTimer = setInterval(pushCurrentPlayerState, 1250);
+      }
+    };
+
+    const applyStatusUI = (st) => {
+      if (!st) return;
+      latestStatus = st;
+      if (toggleBtn) toggleBtn.classList.toggle('active', Boolean(st.enabled));
+      if (panel) panel.classList.toggle('hidden', !st.enabled);
+      if (hostPortEl) hostPortEl.textContent = `${st.host || '127.0.0.1'}:${st.port || 38474}`;
+      if (pinEl) pinEl.textContent = st.pin || '------';
+      if (tokenEl) tokenEl.textContent = st.token || '--------';
+      if (subEl) {
+        subEl.textContent = st.enabled
+          ? `Listening on ${st.host}:${st.port} — scan QR or enter PIN ${st.pin} in Vengeance Player`
+          : 'Pair Vengeance Player on Android over local Wi-Fi without an account';
+      }
+      if (qrCanvas && st.qr) renderVengeanceQrCanvas(qrCanvas, st.qr);
+      syncPushLoop(Boolean(st.enabled));
+    };
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', async () => {
+        const next = !toggleBtn.classList.contains('active');
+        const st = await window.electronAPI.vengeanceLinkSetEnabled(next).catch(() => null);
+        if (st) {
+          applyStatusUI(st);
+          if (typeof showToast === 'function') {
+            showToast(st.enabled ? `Vengeance Link active (${st.host}:${st.port})` : 'Vengeance Link disabled', 'info');
+          }
+        }
+      });
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        if (!latestStatus?.pairUrl) return;
+        navigator.clipboard?.writeText(latestStatus.pairUrl).then(() => {
+          if (typeof showToast === 'function') showToast('Pairing link copied', 'success');
+        }).catch(() => {});
+      });
+    }
+
+    if (regenBtn) {
+      regenBtn.addEventListener('click', async () => {
+        const st = await window.electronAPI.vengeanceLinkRegenerate().catch(() => null);
+        if (st) {
+          applyStatusUI(st);
+          if (typeof showToast === 'function') showToast(`New PIN: ${st.pin}`, 'info');
+        }
+      });
+    }
+
+    if (window.electronAPI.onVengeanceLinkStatus) {
+      window.electronAPI.onVengeanceLinkStatus(applyStatusUI);
+    }
+
+    if (window.electronAPI.onVengeanceLinkControl) {
+      window.electronAPI.onVengeanceLinkControl((cmd) => {
+        if (!cmd || !cmd.action) return;
+        if (cmd.action === 'volume') {
+          const pct = Math.max(0, Math.min(100, Number(cmd.value) || 0));
+          const normalized = Math.round(pct) / 100;
+          if (window.state) {
+            window.state.volume = normalized;
+            window.state.isMuted = normalized <= 0;
+          }
+          const slider = document.getElementById('volume-slider');
+          if (slider) {
+            slider.value = String(normalized);
+            slider.dispatchEvent(new Event('input'));
+          } else if (typeof applyAudioSettings === 'function') {
+            applyAudioSettings();
+          }
+          pushCurrentPlayerState();
+        } else if (cmd.action === 'seek') {
+          const audio = document.getElementById('native-audio');
+          if (audio && Number.isFinite(cmd.value)) {
+            audio.currentTime = Math.max(0, Number(cmd.value));
+          }
+          pushCurrentPlayerState();
+        }
+      });
+    }
+
+    if (window.electronAPI.onVengeanceLinkHandoff) {
+      window.electronAPI.onVengeanceLinkHandoff(async (payload) => {
+        if (!payload || (!payload.videoId && !payload.title)) return;
+        const vid = String(payload.videoId || '').trim();
+        const title = String(payload.title || '').trim();
+        const artist = String(payload.artist || '').trim();
+        const posSec = Math.max(0, (Number(payload.positionMs) || 0) / 1000);
+        const port = window.state?.serverPort;
+        let track = null;
+
+        if (port) {
+          const q = (vid && /^[a-zA-Z0-9_-]{11}$/.test(vid)) ? vid : `${artist} ${title}`.trim();
+          try {
+            const res = await fetch(`http://127.0.0.1:${port}/api/search?q=${encodeURIComponent(q)}&platform=ytmusic&limit=5`);
+            if (res.ok) {
+              const data = await res.json();
+              const hits = Array.isArray(data?.tracks) ? data.tracks : [];
+              track = (vid && hits.find(t => t.id === vid)) || hits[0] || null;
+            }
+          } catch (_) {}
+        }
+
+        if (!track && vid) {
+          track = {
+            id: vid,
+            title: title || 'Transferred Track',
+            artist: artist || 'Unknown Artist',
+            album: payload.album || '',
+            duration: Number(payload.duration) || 0,
+            thumbnail: payload.thumbnail || '',
+            platform: 'youtube'
+          };
+        }
+
+        if (!track || typeof window.playTrack !== 'function') {
+          if (typeof showToast === 'function') showToast('Could not resolve track from Android', 'error');
+          return;
+        }
+
+        const audio = document.getElementById('native-audio');
+        if (audio && posSec > 1) {
+          const onReady = () => {
+            try {
+              if (Number.isFinite(audio.duration) && posSec < audio.duration) {
+                audio.currentTime = posSec;
+              }
+            } catch (_) {}
+          };
+          audio.addEventListener('loadedmetadata', onReady, { once: true });
+        }
+        await window.playTrack(track, [track], 0, 'handoff');
+        if (typeof showToast === 'function') {
+          showToast(`Playing from phone: ${track.title}`, 'success');
+        }
+        pushCurrentPlayerState();
+      });
+    }
+
+    const audioEl = document.getElementById('native-audio');
+    if (audioEl) {
+      ['play', 'pause', 'loadedmetadata', 'seeked'].forEach((ev) => {
+        audioEl.addEventListener(ev, () => pushCurrentPlayerState());
+      });
+    }
+
+    window.electronAPI.vengeanceLinkGetStatus().then(applyStatusUI).catch(() => {});
   }
 
   if (document.readyState === 'loading') {

@@ -2531,16 +2531,21 @@ window.updateCustomBg = updateCustomBg;
 
   (function initVengeanceThemeAndRpcUI() {
     function applyCustomAppName(rawName) {
-      const name = String(rawName || '').trim() || 'Vengeance';
-      document.title = name;
-      document.querySelectorAll('.sb-home-banner-title, .vengeance-hero-title, .vengeance-brand-name').forEach(node => {
-        node.textContent = name;
+      const custom = String(rawName || '').trim();
+      const titleName = custom || 'Vengeance Desktop';
+      const bannerName = custom || 'Vengeance';
+      document.title = titleName;
+      document.querySelectorAll('.sb-home-banner-title').forEach(node => {
+        node.textContent = bannerName;
+      });
+      document.querySelectorAll('.vengeance-hero-title, .vengeance-brand-name').forEach(node => {
+        node.textContent = titleName;
       });
       const logo = document.querySelector('.titlebar .app-logo');
-      if (logo) logo.setAttribute('aria-label', name);
+      if (logo) logo.setAttribute('aria-label', titleName);
     }
     window.applyCustomAppName = applyCustomAppName;
-    applyCustomAppName(localStorage.getItem('vengeance_custom_app_name') || 'Vengeance');
+    applyCustomAppName(localStorage.getItem('vengeance_custom_app_name') || '');
 
     let starsRaf = null;
     function setNebulaStars(enabled) {
@@ -2664,36 +2669,38 @@ window.updateCustomBg = updateCustomBg;
         stars: false
       },
       {
-        id: 'ocean-glass',
-        name: 'Ocean Glass',
-        subtitle: 'Abyssal Blue & Teal',
-        preview: 'linear-gradient(135deg, #06101B 0%, #0EA5E9 55%, #2DD4BF 100%)',
+        id: 'obsidian-emerald',
+        name: 'Obsidian Emerald',
+        subtitle: 'Deep #050C09 & Jade Glow',
+        preview: 'linear-gradient(135deg, #050C09 0%, #059669 55%, #1EE89A 100%)',
+        bgBase: '#050C09',
         mode: 'dark',
-        accent: '#38BDF8',
-        accent2: '#2DD4BF',
-        paletteStyle: 'tonal-spot',
-        intensity: 86,
+        accent: '#1EE89A',
+        accent2: '#34D399',
+        paletteStyle: 'vibrant',
+        intensity: 88,
         brightness: 10,
         intensityBg: true,
         meshGradient: true,
-        meshBrightness: 70,
+        meshBrightness: 74,
         amoled: false,
         stars: false
       },
       {
-        id: 'monochrome-oled',
-        name: 'Monochrome Dark',
-        subtitle: 'Pure Silver Contrast',
-        preview: 'linear-gradient(135deg, #0A0A0F 0%, #27272A 60%, #E4E4E7 100%)',
+        id: 'solar-amber',
+        name: 'Solar Amber',
+        subtitle: 'Warm #0C0804 & Gold Glow',
+        preview: 'linear-gradient(135deg, #0C0804 0%, #B45309 55%, #FFB84D 100%)',
+        bgBase: '#0C0804',
         mode: 'dark',
-        accent: '#E4E4E7',
-        accent2: '#A1A1AA',
-        paletteStyle: 'neutral',
-        intensity: 0,
-        brightness: 8,
-        intensityBg: false,
-        meshGradient: false,
-        meshBrightness: 0,
+        accent: '#FFB84D',
+        accent2: '#F59E0B',
+        paletteStyle: 'expressive',
+        intensity: 90,
+        brightness: 10,
+        intensityBg: true,
+        meshGradient: true,
+        meshBrightness: 76,
         amoled: false,
         stars: false
       }
@@ -2705,8 +2712,10 @@ window.updateCustomBg = updateCustomBg;
       'cyber-crimson': 'crimson-night',
       'blood-moon': 'crimson-night',
       'oled-midnight': 'amoled-pure',
-      'mono-oled': 'monochrome-oled',
-      'ocean-deep': 'ocean-glass'
+      'mono-oled': 'liquid-dark-purple',
+      'monochrome-oled': 'liquid-dark-purple',
+      'ocean-deep': 'obsidian-emerald',
+      'ocean-glass': 'obsidian-emerald'
     };
 
     function resolveSavedThemePresetId() {
@@ -2747,6 +2756,7 @@ window.updateCustomBg = updateCustomBg;
       localStorage.setItem('vengeance_active_theme_preset', preset.id);
 
       document.body.classList.toggle('theme-amoled', !!preset.amoled);
+      document.body.dataset.themePreset = preset.id;
 
       syncSwitchVisuals('intensity_bg', !!preset.intensityBg);
       syncSwitchVisuals('mesh_gradient', !!preset.meshGradient);
@@ -2772,10 +2782,48 @@ window.updateCustomBg = updateCustomBg;
       if (typeof showToast === 'function') showToast(`Theme preset: ${preset.name}`, 'success');
     }
 
+    const SURFACE_STYLES = [
+      { id: 'matte', name: 'Matte', desc: 'Crisp opaque contrast' },
+      { id: 'glossy', name: 'Glossy', desc: 'Crisp highlight sheen' },
+      { id: 'liquid-glass', name: 'Liquid Glass', desc: 'Refractive frosted blur' }
+    ];
+
+    function normalizeSurfaceStyle(raw) {
+      const s = String(raw || '').toLowerCase();
+      if (s === 'matte' || s === 'glossy' || s === 'liquid-glass') return s;
+      return 'liquid-glass';
+    }
+
+    function applyVengeanceSurfaceStyle(rawStyle, notify) {
+      const style = normalizeSurfaceStyle(rawStyle);
+      localStorage.setItem('vengeance_surface_style', style);
+      document.body.dataset.surfaceStyle = style;
+      document.querySelectorAll('#setting-vengeance-surface-style .vg-surface-pill').forEach(btn => {
+        const active = btn.dataset.surfaceStyle === style;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      if (notify && typeof showToast === 'function') {
+        const found = SURFACE_STYLES.find(x => x.id === style);
+        showToast(`Surface style: ${found ? found.name : style}`, 'success');
+      }
+      return style;
+    }
+
+    window.VENGEANCE_THEME_PRESETS = VENGEANCE_THEME_PRESETS;
+    window.applyVengeanceSurfaceStyle = (style) => applyVengeanceSurfaceStyle(style, false);
+    window.applyVengeanceThemePresetById = (id) => {
+      const mapped = LEGACY_PRESET_MAP[id] || id;
+      const p = VENGEANCE_THEME_PRESETS.find(x => x.id === mapped);
+      if (p) applyThemePreset(p);
+    };
+
     const initialPresetId = resolveSavedThemePresetId();
+    document.body.dataset.themePreset = initialPresetId;
     if (initialPresetId === 'amoled-pure' || localStorage.getItem('vengeance_amoled') === '1') {
       document.body.classList.add('theme-amoled');
     }
+    const initialSurfaceStyle = applyVengeanceSurfaceStyle(localStorage.getItem('vengeance_surface_style') || 'liquid-glass', false);
 
     const themeGroup = document.querySelector('#view-settings .settings-section[data-cat="theme"] .m3-group');
     if (themeGroup && !document.getElementById('setting-vengeance-presets')) {
@@ -2787,7 +2835,7 @@ window.updateCustomBg = updateCustomBg;
         <div class="setting-item-top" style="align-items:center;justify-content:space-between;">
           <div style="display:flex;flex-direction:column;gap:2px;">
             <span class="setting-name">Theme presets</span>
-            <span class="setting-hint">Instant Heliox dark themes &amp; live album accent (persists automatically)</span>
+            <span class="setting-hint">Instant Vengeance Utilities dark themes &amp; live album accent (persists automatically)</span>
           </div>
         </div>
         <div id="vengeance-presets-grid" class="vg-presets-grid">
@@ -2803,6 +2851,31 @@ window.updateCustomBg = updateCustomBg;
         </div>
       `;
       themeGroup.insertBefore(presetItem, themeGroup.firstChild);
+
+      const surfaceItem = document.createElement('div');
+      surfaceItem.className = 'setting-item';
+      surfaceItem.id = 'setting-vengeance-surface-style';
+      surfaceItem.style.cssText = 'flex-direction:column;align-items:stretch;gap:10px;';
+      surfaceItem.innerHTML = `
+        <div class="setting-item-top" style="align-items:center;justify-content:space-between;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <span class="setting-name">Surface style</span>
+            <span class="setting-hint">Choose Matte, Glossy, or Liquid Glass across cards, bars, and overlays</span>
+          </div>
+        </div>
+        <div class="vg-surface-segmented" role="group" aria-label="Surface style">
+          ${SURFACE_STYLES.map(s => `
+            <button type="button" class="vg-surface-pill ${initialSurfaceStyle === s.id ? 'active' : ''}" data-surface-style="${s.id}" aria-pressed="${initialSurfaceStyle === s.id ? 'true' : 'false'}">
+              <span class="vg-surface-title">${s.name}</span>
+              <span class="vg-surface-sub">${s.desc}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+      themeGroup.insertBefore(surfaceItem, presetItem.nextSibling);
+      surfaceItem.querySelectorAll('.vg-surface-pill').forEach(btn => {
+        btn.addEventListener('click', () => applyVengeanceSurfaceStyle(btn.dataset.surfaceStyle, true));
+      });
 
       presetItem.querySelectorAll('.vg-preset-card').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2821,6 +2894,7 @@ window.updateCustomBg = updateCustomBg;
             syncPresetCardsActive('dynamic-album');
           } else {
             localStorage.setItem('vengeance_active_theme_preset', 'custom');
+            document.body.dataset.themePreset = 'custom';
             syncPresetCardsActive('');
           }
         });
@@ -2924,9 +2998,13 @@ window.updateCustomBg = updateCustomBg;
         if (!cfg) return;
         const isGw = cfg.mode === 'gateway';
         if (modeHint) {
-          modeHint.textContent = isGw
-            ? `Discord connected (Gateway) · Platform: ${cfg.platform}`
-            : 'Local IPC mode active (connect Discord for Xbox / PS5 / Streaming / Custom Name)';
+          if (isGw) {
+            modeHint.textContent = `Discord connected (Gateway) · Platform: ${cfg.platform}`;
+          } else if (cfg.warning) {
+            modeHint.textContent = `${cfg.warning} (connect Discord again to re-enable Xbox / PS5 / Streaming)`;
+          } else {
+            modeHint.textContent = 'Local IPC mode active (connect Discord for Xbox / PS5 / Streaming / Custom Name)';
+          }
         }
         if (btnLogin) btnLogin.classList.toggle('hidden', isGw);
         if (btnLogout) btnLogout.classList.toggle('hidden', !isGw);
