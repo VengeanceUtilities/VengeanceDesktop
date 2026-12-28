@@ -38,7 +38,7 @@
 
 ## Ecosystem Matrix (Vengeance Utilities)
 
-| Feature | Vengeance Desktop (`v1.3.0`) | Vengeance Player Android (`5.4`) | Cross-Device |
+| Feature | [Vengeance Desktop](https://github.com/VengeanceUtilities/VengeanceDesktop) (`v1.3.0`) | [Vengeance Player](https://github.com/VengeanceUtilities/VengeancePlayer) Android (`5.4`) | Cross-Device |
 | :--- | :---: | :---: | :---: |
 | **Zero Telemetry & Ad-Free** | Yes | Yes | Yes |
 | **Unified Vengeance Star Brand & Theme Presets (6 Presets)** | Yes | Yes | Yes |
@@ -56,32 +56,42 @@
 
 <table>
   <tr>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/33a1c3b1-25d5-4291-b93c-3107a101667f" width="100%" alt="Vengeance Desktop - Liked Songs & Liquid Glass UI" />
+    <td width="50%" align="center">
+      <img src="docs/screenshots/home.jpg" width="100%" alt="Vengeance Desktop - Home View & Floating Glass Playbar" />
+      <br />
+      <sub><b>Home &amp; Liquid Glass Shell</b><br />For You, Trending &amp; Top Charts over cosmic ambient blur</sub>
     </td>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/0be42c8a-1d0c-4237-8c12-0b6dabeb7119" width="100%" alt="Vengeance Desktop - Lyrics & Cover Stage" />
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/024652cc-ec97-46e9-879b-4b05887b2514" width="100%" alt="Vengeance Desktop - Synced Lyrics View" />
-    </td>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/e957dab8-c9f4-4205-a5a3-52238e3f09b9" width="100%" alt="Vengeance Desktop - Click-Through Gaming HUD" />
+    <td width="50%" align="center">
+      <img src="docs/screenshots/now-playing-split.jpg" width="100%" alt="Vengeance Desktop - Sidebar, Home & Now Playing Credits" />
+      <br />
+      <sub><b>Split Workspace &amp; Live Credits</b><br />Library rail, adaptive home cards &amp; Now Playing metadata</sub>
     </td>
   </tr>
   <tr>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/148c1b9e-8d80-4201-9d4d-61cad0d7f9d0" width="100%" alt="Vengeance Desktop - Multi-Platform Playlist Import" />
+    <td width="50%" align="center">
+      <img src="docs/screenshots/lyrics-fullscreen.jpg" width="100%" alt="Vengeance Desktop - Fullscreen Synced Lyrics & DSP Stage" />
+      <br />
+      <sub><b>Fullscreen Synced Lyrics &amp; Audio Stage</b><br />Karaoke line glow, codec badge, BPM/Key detection &amp; cover backdrop</sub>
     </td>
-    <td width="50%">
-      <img src="https://github.com/user-attachments/assets/ca221eb7-4bea-4ac4-b2d9-9cf26b6a259b" width="100%" alt="Vengeance Desktop - Settings & Integrations" />
+    <td width="50%" align="center">
+      <img src="docs/screenshots/themes-surfaces.jpg" width="100%" alt="Vengeance Desktop - Theme Presets & Matte/Glossy/Liquid Glass Switcher" />
+      <br />
+      <sub><b>Theme Presets &amp; Surface Switcher</b><br />6 shared Vengeance presets with live Matte / Glossy / Liquid Glass modes</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/listening-recap.jpg" width="100%" alt="Vengeance Desktop - Listening Recap & Statistics" />
+      <br />
+      <sub><b>Listening Recap &amp; Insights</b><br />Listening time charts, streaks, top artists &amp; most played tracks</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/gaming-hud.jpg" width="100%" alt="Vengeance Desktop - Click-Safe In-Game Gaming HUD Overlay" />
+      <br />
+      <sub><b>Gaming HUD 2.0 In-Game Overlay</b><br />Focus-free borderless overlay with hover controls &amp; auto-hide on pause</sub>
     </td>
   </tr>
 </table>
-
-> *Tip: Updated screenshots for v1.3.0 (Compact Mini-Pill, Surface Switcher, Obsidian Emerald / Solar Amber & Vengeance Link QR) can be placed under `docs/screenshots/`.*
 
 ---
 
