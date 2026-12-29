@@ -8,6 +8,23 @@ const DEFAULT_CLIENT_ID = '1573181641017397278';
 const DEFAULT_WEBSITE_URL = 'https://vengeanceutilities.de';
 const DEFAULT_LARGE_IMAGE_KEY = 'vengeance';
 
+function resolveRuntimeAppVersion() {
+  try {
+    const { app } = require('electron');
+    if (app && typeof app.getVersion === 'function') {
+      const ver = String(app.getVersion() || '').trim();
+      if (ver) return ver;
+    }
+  } catch (_) {}
+  try {
+    const pkg = require(path.join(__dirname, '..', '..', 'package.json'));
+    if (pkg && pkg.version) return String(pkg.version).trim();
+  } catch (_) {}
+  return '1.3.0';
+}
+
+const RUNTIME_APP_VERSION = resolveRuntimeAppVersion();
+
 /**
  * Source-specific Discord Rich Presence icon/label/button presets.
  * Swap any `smallImageKey` to a Discord Developer Portal asset name or direct `https://` URL.
@@ -62,7 +79,7 @@ let config = {
   enabled: true,
   clientId: DEFAULT_CLIENT_ID,
   appName: 'Vengeance Desktop',
-  appVersion: '1.3.0',
+  appVersion: RUNTIME_APP_VERSION,
   activityType: 2,
   platform: 'desktop',
   userToken: '',
@@ -106,10 +123,11 @@ async function loadConfig() {
     const saved = JSON.parse(raw);
     if (saved && typeof saved === 'object') {
       for (const [k, v] of Object.entries(saved)) {
-        if (k === 'clientId' || preLoadOverrides.has(k)) continue;
+        if (k === 'clientId' || k === 'appVersion' || preLoadOverrides.has(k)) continue;
         config[k] = v;
       }
       config.clientId = DEFAULT_CLIENT_ID;
+      config.appVersion = RUNTIME_APP_VERSION;
       if (!preLoadOverrides.has('enabled')) {
         isEnabled = config.enabled !== false;
       }
@@ -642,6 +660,7 @@ async function _setActivity(trackInfo, force = false, revision = activityRevisio
   const candidates = [];
   if (showArtistStatus) {
     candidates.push({ ...enhancedBase, status_display_type: 1 });
+    candidates.push(enhancedBase);
     candidates.push({ ...compatBase, status_display_type: 1 });
   } else {
     candidates.push(enhancedBase);
@@ -734,7 +753,7 @@ function setConfig(partial = {}) {
   if (partial && typeof partial === 'object' && !configLoaded) {
     for (const k of Object.keys(partial)) preLoadOverrides.add(k);
   }
-  config = { ...config, ...partial, clientId: DEFAULT_CLIENT_ID };
+  config = { ...config, ...partial, clientId: DEFAULT_CLIENT_ID, appVersion: RUNTIME_APP_VERSION };
   if (typeof partial.enabled === 'boolean') {
     isEnabled = partial.enabled;
     if (!configLoaded) preLoadOverrides.add('enabled');

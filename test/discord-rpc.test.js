@@ -246,3 +246,57 @@ test('safely falls back when IPC SET_ACTIVITY rejects clickable URL or status fi
     env.restore();
   }
 });
+
+test('ignores stale appVersion in saved discord-rpc-config.json and uses runtime package version', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const origLoad = Module._load;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vd-rpc-cfg-'));
+  fs.writeFileSync(path.join(tmpDir, 'discord-rpc-config.json'), JSON.stringify({
+    enabled: true,
+    clientId: '999999',
+    appVersion: '0.7.6',
+    appName: 'Vengeance Desktop'
+  }));
+
+  class StubClient extends EventEmitter {
+    login() { return Promise.resolve(this); }
+    request() { return Promise.resolve({}); }
+    clearActivity() { return Promise.resolve(); }
+    destroy() { return Promise.resolve(); }
+  }
+
+  Module._load = function patchedLoad(request, parent, isMain) {
+    if (request === 'electron') {
+      return {
+        app: {
+          getPath: () => tmpDir,
+          getVersion: () => '1.3.0'
+        }
+      };
+    }
+    if (request === 'discord-rpc') {
+      return { Client: StubClient };
+    }
+    return origLoad.apply(this, arguments);
+  };
+
+  try {
+    delete require.cache[require.resolve('../src/main/discord')];
+    const discord = require('../src/main/discord');
+    const cfg = await discord.ensureLoaded();
+    assert.equal(cfg.appVersion, '1.3.0');
+    const payload = discord.buildActivityPayload({
+      title: 'Tekknophobie',
+      artist: 'Sitte',
+      album: 'Tekknophobie',
+      platform: 'spotify',
+      duration: 180
+    });
+    assert.equal(payload.assets.large_text, 'Tekknophobie — Vengeance Player 1.3.0');
+  } finally {
+    Module._load = origLoad;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
