@@ -6,6 +6,47 @@ const RPC = require('discord-rpc');
 
 const DEFAULT_CLIENT_ID = '1573181641017397278';
 const DEFAULT_WEBSITE_URL = 'https://vengeanceutilities.de';
+const DEFAULT_LARGE_IMAGE_KEY = 'vengeance';
+
+/**
+ * Source-specific Discord Rich Presence icon/label/button presets.
+ * Swap any `smallImageKey` to a Discord Developer Portal asset name or direct `https://` URL.
+ */
+const SOURCE_RPC_PRESETS = Object.freeze({
+  ytmusic: {
+    id: 'ytmusic',
+    name: 'YouTube Music',
+    smallImageKey: 'ytmusic',
+    smallImageText: 'Streamed via YouTube Music',
+    buttonLabel: 'Auf YouTube Music öffnen',
+    homepageUrl: 'https://music.youtube.com'
+  },
+  spotify: {
+    id: 'spotify',
+    name: 'Spotify',
+    smallImageKey: 'spotify',
+    smallImageText: 'Streamed via Spotify',
+    buttonLabel: 'Auf Spotify öffnen',
+    homepageUrl: 'https://open.spotify.com'
+  },
+  soundcloud: {
+    id: 'soundcloud',
+    name: 'SoundCloud',
+    smallImageKey: 'soundcloud',
+    smallImageText: 'Streamed via SoundCloud',
+    buttonLabel: 'Auf SoundCloud öffnen',
+    homepageUrl: 'https://soundcloud.com'
+  },
+  vengeance: {
+    id: 'vengeance',
+    name: 'Vengeance Player',
+    smallImageKey: 'vengeance',
+    smallImageText: 'Played via Vengeance Player',
+    buttonLabel: 'In Vengeance öffnen',
+    homepageUrl: DEFAULT_WEBSITE_URL
+  }
+});
+
 const RECONNECT_DELAY_MS = 5000;
 const MANUAL_RECONNECT_DELAY_MS = 350;
 const GATEWAY_READY_TIMEOUT_MS = 10000;
@@ -162,20 +203,114 @@ function shouldUseGateway() {
   return !gatewayFallbackActive && Boolean(config.userToken && String(config.userToken).trim().length > 20);
 }
 
-function buildActivityPayload(trackInfo, forGateway = false, resolvedGatewayImg = '') {
+function isValidHttpsUrl(url, maxLen = 512) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed.startsWith('https://') || trimmed.length > maxLen) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost';
+  } catch (_) {
+    return false;
+  }
+}
+
+function resolveSourcePreset(trackInfo = {}) {
+  const candidates = [
+    trackInfo.source,
+    trackInfo.importedFrom,
+    trackInfo.platform
+  ]
+    .map(v => String(v || '').trim().toLowerCase())
+    .filter(Boolean);
+
+  const trackUrl = String(trackInfo.url || '').trim().toLowerCase();
+  const trackId = String(trackInfo.id || '').trim();
+  const spotifyUrl = String(trackInfo.spotifyUrl || '').trim().toLowerCase();
+  const spotifyId = String(trackInfo.spotifyId || '').trim();
+
+  if (
+    candidates.includes('spotify') ||
+    trackId.startsWith('sp_') ||
+    Boolean(spotifyId) ||
+    spotifyUrl.includes('open.spotify.com') ||
+    trackUrl.includes('open.spotify.com')
+  ) {
+    return SOURCE_RPC_PRESETS.spotify;
+  }
+
+  if (candidates.includes('soundcloud') || trackUrl.includes('soundcloud.com')) {
+    return SOURCE_RPC_PRESETS.soundcloud;
+  }
+
+  if (
+    candidates.includes('ytmusic') ||
+    candidates.includes('youtube') ||
+    candidates.includes('yt') ||
+    trackUrl.includes('music.youtube.com') ||
+    trackUrl.includes('youtube.com') ||
+    trackUrl.includes('youtu.be')
+  ) {
+    return SOURCE_RPC_PRESETS.ytmusic;
+  }
+
+  return SOURCE_RPC_PRESETS.vengeance;
+}
+
+function resolveTrackUrl(trackInfo = {}, sourcePreset = SOURCE_RPC_PRESETS.vengeance) {
+  if (sourcePreset.id === 'spotify') {
+    if (isValidHttpsUrl(trackInfo.spotifyUrl, 512)) return String(trackInfo.spotifyUrl).trim();
+    const spIdMatch = String(trackInfo.spotifyId || '').trim() ||
+      (String(trackInfo.id || '').startsWith('sp_') ? String(trackInfo.id).slice(3) : '');
+    if (/^[A-Za-z0-9]{22}$/.test(spIdMatch)) {
+      return `https://open.spotify.com/track/${spIdMatch}`;
+    }
+  }
+
+  if (isValidHttpsUrl(trackInfo.url, 512)) {
+    return String(trackInfo.url).trim();
+  }
+
+  const rawId = String(trackInfo.id || '').trim();
+  if (sourcePreset.id === 'ytmusic' && /^[A-Za-z0-9_-]{11}$/.test(rawId)) {
+    return `https://music.youtube.com/watch?v=${rawId}`;
+  }
+
+  return '';
+}
+
+function buildActivityPayload(trackInfo, forGateway = false, resolvedGatewayImg = '', options = {}) {
+  const {
+    includeClickableUrls = true,
+    resolvedGatewaySmallImg = ''
+  } = options;
   const isPaused = Boolean(trackInfo.isPaused);
   const nowSec = Math.floor(Date.now() / 1000);
-  const startSec = trackInfo.startTimestamp || nowSec;
-  const endSec = (trackInfo.duration && trackInfo.duration > 0)
-    ? startSec + Math.floor(trackInfo.duration)
+  const parsedStart = Number(trackInfo.startTimestamp);
+  const startSec = Number.isFinite(parsedStart) && parsedStart > 0
+    ? Math.floor(parsedStart)
+    : nowSec;
+  const parsedDur = Number(trackInfo.duration);
+  const endSec = (Number.isFinite(parsedDur) && parsedDur > 0)
+    ? startSec + Math.floor(parsedDur)
     : undefined;
+
+  const sourcePreset = resolveSourcePreset(trackInfo);
+  const trackUrl = resolveTrackUrl(trackInfo, sourcePreset);
+  const siteUrl = String(config.websiteUrl || DEFAULT_WEBSITE_URL).trim();
+  const safeSiteUrl = isValidHttpsUrl(siteUrl, 512) ? siteUrl : DEFAULT_WEBSITE_URL;
 
   const title = String(trackInfo.title || 'Unknown Track').trim().substring(0, 128).padEnd(2, ' ');
   const baseArtist = String(trackInfo.artist || 'Unknown Artist').trim();
   const artist = (isPaused ? `${baseArtist} (Paused)` : baseArtist).substring(0, 128).padEnd(2, ' ');
   const appLabel = String(config.appName || 'Vengeance Desktop').trim().substring(0, 128);
+  const versionTag = String(config.appVersion || '1.3.0').trim();
+  const playerBrand = `Vengeance Player ${versionTag}`.trim();
   const album = String(trackInfo.album || '').trim();
-  const largeText = (album ? `${album} — ${appLabel}` : appLabel).substring(0, 128);
+  const largeTextBase = album
+    ? `${album} — ${playerBrand}`
+    : (sourcePreset.id === 'vengeance' ? playerBrand : `${sourcePreset.name} — ${playerBrand}`);
+  const largeText = largeTextBase.substring(0, 128);
   const coverUrl = upgradeCoverUrl(trackInfo.thumbnail || trackInfo.cover || '');
   let type = Number.isInteger(Number(config.activityType)) ? Number(config.activityType) : 2;
 
@@ -185,22 +320,51 @@ function buildActivityPayload(trackInfo, forGateway = false, resolvedGatewayImg 
 
   const assets = {};
   if (forGateway) {
-    if (resolvedGatewayImg) {
-      assets.large_image = resolvedGatewayImg;
-      assets.large_text = largeText;
-    }
-  } else if (coverUrl && coverUrl.startsWith('https://') && coverUrl.length <= 256) {
-    assets.large_image = coverUrl;
+    assets.large_image = resolvedGatewayImg || DEFAULT_LARGE_IMAGE_KEY;
     assets.large_text = largeText;
+  } else {
+    assets.large_image = isValidHttpsUrl(coverUrl, 256) ? coverUrl : DEFAULT_LARGE_IMAGE_KEY;
+    assets.large_text = largeText;
+  }
+
+  const smallKey = String(sourcePreset.smallImageKey || DEFAULT_LARGE_IMAGE_KEY).trim();
+  const smallText = String(sourcePreset.smallImageText || '').trim().substring(0, 128);
+  if (forGateway) {
+    if (smallKey.startsWith('https://')) {
+      if (resolvedGatewaySmallImg) assets.small_image = resolvedGatewaySmallImg;
+    } else if (smallKey) {
+      assets.small_image = smallKey;
+    }
+  } else if (smallKey && (!smallKey.startsWith('https://') || isValidHttpsUrl(smallKey, 256))) {
+    assets.small_image = smallKey;
+  }
+  if (assets.small_image && smallText) {
+    assets.small_text = smallText;
+  }
+
+  if (includeClickableUrls) {
+    if (trackUrl && assets.large_image) {
+      assets.large_url = trackUrl;
+    }
+    const smallUrl = isValidHttpsUrl(sourcePreset.homepageUrl, 512)
+      ? sourcePreset.homepageUrl
+      : safeSiteUrl;
+    if (assets.small_image && smallUrl) {
+      assets.small_url = smallUrl;
+    }
   }
 
   const activity = {
     type,
     details: title,
     state: artist,
-    ...(Object.keys(assets).length ? { assets } : {}),
+    assets,
     instance: false
   };
+
+  if (includeClickableUrls && trackUrl) {
+    activity.details_url = trackUrl;
+  }
 
   if (!isPaused) {
     activity.timestamps = forGateway
@@ -220,12 +384,11 @@ function buildActivityPayload(trackInfo, forGateway = false, resolvedGatewayImg 
     }
   } else if (config.showButtons !== false) {
     const buttons = [];
-    if (trackInfo.url && typeof trackInfo.url === 'string' && trackInfo.url.startsWith('https://') && trackInfo.url.length <= 512) {
-      buttons.push({ label: 'Listen to Track', url: trackInfo.url });
+    if (trackUrl) {
+      buttons.push({ label: String(sourcePreset.buttonLabel || 'Open Track').substring(0, 32), url: trackUrl });
     }
-    const siteUrl = String(config.websiteUrl || DEFAULT_WEBSITE_URL).trim();
-    if (config.showWebsiteButton !== false && siteUrl.startsWith('https://') && siteUrl.length <= 512) {
-      buttons.push({ label: 'Vengeance Utilities', url: siteUrl });
+    if (config.showWebsiteButton !== false && safeSiteUrl) {
+      buttons.push({ label: 'Vengeance Player', url: safeSiteUrl });
     }
     if (buttons.length > 0) {
       activity.buttons = buttons.slice(0, 2);
@@ -423,30 +586,43 @@ function scheduleReconnect(delayMs = RECONNECT_DELAY_MS) {
 async function _setActivity(trackInfo, force = false, revision = activityRevision) {
   if (!isConnected || !trackInfo || revision !== activityRevision || trackInfo !== lastTrackInfo) return;
 
+  const sourcePreset = resolveSourcePreset(trackInfo);
+  const trackUrl = resolveTrackUrl(trackInfo, sourcePreset);
   const coverUrl = upgradeCoverUrl(trackInfo.thumbnail || trackInfo.cover || '');
   const dedupeKey = [
     trackInfo.title,
     trackInfo.artist,
     trackInfo.album || '',
-    Math.floor((trackInfo.startTimestamp || 0) / 2),
+    sourcePreset.id,
+    trackUrl,
+    trackInfo.isPaused ? 0 : Math.floor(trackInfo.startTimestamp || 0),
     Math.floor(trackInfo.duration || 0),
     Boolean(trackInfo.isPaused),
     coverUrl,
     config.activityType,
     config.platform,
     config.appName,
+    config.appVersion,
     config.showButtons,
-    config.showWebsiteButton
+    config.showWebsiteButton,
+    trackInfo.artistInStatus !== false
   ].join('|');
 
   if (!force && dedupeKey === lastSentKey) return;
 
   if (shouldUseGateway() && gwSocket && gwSocket.readyState === 1) {
     const socket = gwSocket;
-    const resolvedImg = await resolveGatewayImage(coverUrl);
+    const smallUrlCandidate = String(sourcePreset.smallImageKey || '');
+    const [resolvedImg, resolvedSmallImg] = await Promise.all([
+      isValidHttpsUrl(coverUrl, 512) ? resolveGatewayImage(coverUrl) : Promise.resolve(''),
+      isValidHttpsUrl(smallUrlCandidate, 512) ? resolveGatewayImage(smallUrlCandidate) : Promise.resolve('')
+    ]);
     if (!isConnected || socket !== gwSocket || socket.readyState !== 1 || revision !== activityRevision || lastTrackInfo !== trackInfo) return;
 
-    const activity = buildActivityPayload(trackInfo, true, resolvedImg);
+    const activity = buildActivityPayload(trackInfo, true, resolvedImg, {
+      includeClickableUrls: true,
+      resolvedGatewaySmallImg: resolvedSmallImg
+    });
     try {
       socket.send(JSON.stringify({
         op: 3,
@@ -459,23 +635,33 @@ async function _setActivity(trackInfo, force = false, revision = activityRevisio
 
   const client = rpcClient;
   if (!client) return;
-  const baseActivity = buildActivityPayload(trackInfo, false);
-  const showArtistStatus = trackInfo.artistInStatus !== false && baseActivity.type === 2;
-  const primaryActivity = showArtistStatus ? { ...baseActivity, status_display_type: 1 } : baseActivity;
-  const request = { pid: process.pid, activity: primaryActivity };
-  const isCurrent = () => client === rpcClient && isConnected && revision === activityRevision && lastTrackInfo === trackInfo;
+  const enhancedBase = buildActivityPayload(trackInfo, false, '', { includeClickableUrls: true });
+  const compatBase = buildActivityPayload(trackInfo, false, '', { includeClickableUrls: false });
+  const showArtistStatus = trackInfo.artistInStatus !== false && enhancedBase.type === 2;
 
-  try {
-    await client.request('SET_ACTIVITY', request);
-    if (isCurrent()) lastSentKey = dedupeKey;
-  } catch (primaryError) {
+  const candidates = [];
+  if (showArtistStatus) {
+    candidates.push({ ...enhancedBase, status_display_type: 1 });
+    candidates.push({ ...compatBase, status_display_type: 1 });
+  } else {
+    candidates.push(enhancedBase);
+  }
+  candidates.push(compatBase);
+
+  const isCurrent = () => client === rpcClient && isConnected && revision === activityRevision && lastTrackInfo === trackInfo;
+  let lastErr = null;
+  for (const activityCandidate of candidates) {
     if (!isCurrent()) return;
     try {
-      await client.request('SET_ACTIVITY', { pid: process.pid, activity: baseActivity });
+      await client.request('SET_ACTIVITY', { pid: process.pid, activity: activityCandidate });
       if (isCurrent()) lastSentKey = dedupeKey;
+      return;
     } catch (err) {
-      console.warn('[Discord RPC] SET_ACTIVITY error:', err?.message || primaryError?.message || err);
+      lastErr = err;
     }
+  }
+  if (lastErr) {
+    console.warn('[Discord RPC] SET_ACTIVITY error:', lastErr?.message || lastErr);
   }
 }
 
@@ -604,6 +790,12 @@ function reconnectRPC(force = false) {
 }
 
 module.exports = {
+  DEFAULT_LARGE_IMAGE_KEY,
+  SOURCE_RPC_PRESETS,
+  resolveSourcePreset,
+  resolveTrackUrl,
+  buildActivityPayload,
+  _setActivity,
   initRPC,
   ensureLoaded,
   flushConfigWrite,

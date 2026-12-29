@@ -210,7 +210,7 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
 
   function sendDiscordRpcUpdate(track, isPlaying) {
     if (!window.electronAPI || !window.electronAPI.discordRpcUpdate) return;
-    if (!track || !isPlaying) {
+    if (!track) {
       if (window.electronAPI.discordRpcClear) window.electronAPI.discordRpcClear();
       return;
     }
@@ -222,17 +222,42 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
     if (customArt && isHttpUrl(customArt.cover)) rpcThumb = customArt.cover;
     else if (isHttpUrl(track.thumbnail)) rpcThumb = track.thumbnail;
     else if (isHttpUrl(track.cover)) rpcThumb = track.cover;
-    const shareUrl = buildVengeanceShareUrl(track, '', '', 500);
+
+    const platformInfo = typeof getTrackPlatformInfo === 'function' ? getTrackPlatformInfo(track) : null;
+    const sourceId = (platformInfo && platformInfo.id) || track.source || track.importedFrom || track.platform || state.platform;
+    let directUrl = '';
+    if (sourceId === 'spotify') {
+      if (typeof track.spotifyUrl === 'string' && track.spotifyUrl.startsWith('https://')) directUrl = track.spotifyUrl;
+      else if (track.spotifyId && /^[A-Za-z0-9]{22}$/.test(track.spotifyId)) directUrl = `https://open.spotify.com/track/${track.spotifyId}`;
+      else if (String(track.id || '').startsWith('sp_') && /^[A-Za-z0-9]{22}$/.test(String(track.id).slice(3))) directUrl = `https://open.spotify.com/track/${String(track.id).slice(3)}`;
+    }
+    if (!directUrl && typeof track.url === 'string' && /^https:\/\//i.test(track.url) && !track.url.includes('127.0.0.1')) {
+      directUrl = track.url;
+    } else if (!directUrl && (sourceId === 'ytmusic' || sourceId === 'youtube') && track.id && /^[a-zA-Z0-9_-]{11}$/.test(track.id)) {
+      directUrl = `https://music.youtube.com/watch?v=${track.id}`;
+    }
+
+    const playing = Boolean(isPlaying);
     const curSec = (el.nativeAudio && Number.isFinite(el.nativeAudio.currentTime)) ? el.nativeAudio.currentTime : 0;
+    const reliableDur = typeof window.getReliableTrackDuration === 'function'
+      ? window.getReliableTrackDuration()
+      : (track.duration || 0);
     window.electronAPI.discordRpcUpdate({
       title: track.title || 'Unknown Track',
       artist: track.artist || 'Unknown Artist',
+      album: track.album || '',
       artistInStatus: localStorage.getItem('vengeance_discord_artist_status') !== '0',
-      duration: track.duration || 0,
+      duration: reliableDur || track.duration || 0,
       thumbnail: rpcThumb,
-      url: shareUrl,
+      url: directUrl,
+      spotifyUrl: track.spotifyUrl || '',
+      spotifyId: track.spotifyId || '',
+      id: track.id || '',
+      source: sourceId,
+      importedFrom: track.importedFrom || '',
       platform: track.platform || state.platform,
-      startTimestamp: Math.floor(Date.now() / 1000 - curSec)
+      isPaused: !playing,
+      startTimestamp: playing ? Math.round(Date.now() / 1000 - curSec) : undefined
     });
   }
 
@@ -1026,6 +1051,7 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
             track.thumbnail = data.cover;
             if (!state.currentTrack || state.currentTrack === track || state.currentTrack.id === track.id) {
               updateNowPlayingUI(track);
+              if (state.currentTrack) sendDiscordRpcUpdate(state.currentTrack, Boolean(state.isPlaying));
             }
           }
         })
@@ -1314,7 +1340,7 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
     if ('mediaSession' in navigator) {
       navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
     }
-    sendDiscordRpcUpdate(null, false);
+    sendDiscordRpcUpdate(state.currentTrack || null, false);
     sendStateToServer();
     updateMediaSession();
 
@@ -2232,7 +2258,7 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
         if ('mediaSession' in navigator) {
           navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
         }
-        sendDiscordRpcUpdate(null, false);
+        sendDiscordRpcUpdate(state.currentTrack || null, false);
         sendStateToServer();
         updateMediaSession();
       }
@@ -2316,7 +2342,7 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
       if (state.isRightPanelOpen || state.isTvKaraokeOpen) {
         updateSyncedLyricsHighlight(el.nativeAudio.currentTime || 0);
       }
-      sendDiscordRpcUpdate(state.currentTrack, true);
+      sendDiscordRpcUpdate(state.currentTrack, Boolean(state.isPlaying));
     });
 
     var lastTimeupdateSec = -1;

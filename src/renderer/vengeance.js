@@ -2124,7 +2124,7 @@
 
     window.sendDiscordRpcUpdate = function sendDiscordRpcUpdateEnhanced(track, isPlaying) {
       if (!window.electronAPI || !window.electronAPI.discordRpcUpdate) return;
-      if (!track || !isPlaying) {
+      if (!track) {
         if (window.electronAPI.discordRpcClear) window.electronAPI.discordRpcClear();
         return;
       }
@@ -2143,10 +2143,21 @@
       else if (isHttpUrl(track.thumbnail)) rpcThumb = track.thumbnail;
       else if (isHttpUrl(track.cover)) rpcThumb = track.cover;
 
-      const directUrl = (typeof track.url === 'string' && /^https?:\/\//i.test(track.url))
-        ? track.url
-        : (track.id && /^[a-zA-Z0-9_-]{11}$/.test(track.id) ? `https://music.youtube.com/watch?v=${track.id}` : 'https://vengeanceutilities.de');
-      const shareUrl = directUrl;
+      const platformInfo = typeof getTrackPlatformInfo === 'function' ? getTrackPlatformInfo(track) : null;
+      const sourceId = (platformInfo && platformInfo.id) || track.source || track.importedFrom || track.platform || (window.state ? window.state.platform : 'ytmusic');
+      let directUrl = '';
+      if (sourceId === 'spotify') {
+        if (typeof track.spotifyUrl === 'string' && /^https:\/\//i.test(track.spotifyUrl)) directUrl = track.spotifyUrl;
+        else if (track.spotifyId && /^[A-Za-z0-9]{22}$/.test(track.spotifyId)) directUrl = `https://open.spotify.com/track/${track.spotifyId}`;
+        else if (String(track.id || '').startsWith('sp_') && /^[A-Za-z0-9]{22}$/.test(String(track.id).slice(3))) directUrl = `https://open.spotify.com/track/${String(track.id).slice(3)}`;
+      }
+      if (!directUrl && typeof track.url === 'string' && /^https:\/\//i.test(track.url) && !track.url.includes('127.0.0.1')) {
+        directUrl = track.url;
+      } else if (!directUrl && (sourceId === 'ytmusic' || sourceId === 'youtube') && track.id && /^[a-zA-Z0-9_-]{11}$/.test(track.id)) {
+        directUrl = `https://music.youtube.com/watch?v=${track.id}`;
+      }
+
+      const playing = Boolean(isPlaying);
       const audio = document.getElementById('native-audio');
       const curSec = (audio && Number.isFinite(audio.currentTime)) ? audio.currentTime : 0;
       const reliableDur = typeof window.getReliableTrackDuration === 'function'
@@ -2160,10 +2171,15 @@
         artistInStatus: localStorage.getItem('vengeance_discord_artist_status') !== '0',
         duration: reliableDur || track.duration || 0,
         thumbnail: rpcThumb,
-        url: shareUrl,
+        url: directUrl,
+        spotifyUrl: track.spotifyUrl || '',
+        spotifyId: track.spotifyId || '',
+        id: track.id || '',
+        source: sourceId,
+        importedFrom: track.importedFrom || '',
         platform: track.platform || (window.state ? window.state.platform : 'ytmusic'),
-        isPaused: false,
-        startTimestamp: Math.floor(Date.now() / 1000 - curSec)
+        isPaused: !playing,
+        startTimestamp: playing ? Math.round(Date.now() / 1000 - curSec) : undefined
       });
     };
 
