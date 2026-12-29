@@ -639,7 +639,7 @@ function cacheSet(map, key, value, max = MAX_CACHE_ENTRIES) {
     map.delete(map.keys().next().value);
   }
   map.set(key, value);
-  boundMap(map, 35);
+  boundMap(map, max);
 }
 
 let currentAppState = {};
@@ -2981,7 +2981,7 @@ async function fetchTrackCredits(artist, title) {
 async function imageContentType(buf) {
   if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';
   if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50) return 'image/png';
-  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'Vengeance' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
   if (buf.length > 6 && buf.toString('ascii', 0, 3) === 'GIF') return 'image/gif';
   return 'image/jpeg';
 }
@@ -12625,7 +12625,7 @@ const activeRequests = new Map();
 let activeReqSeq = 0;
 const LONG_LIVED_ROUTES = new Set([
   '/api/audio-proxy', '/api/lyrics-stream', '/api/local-track', '/api/downloaded-track',
-  '/api/library-file', '/api/download', '/api/encode',
+  '/api/library-file', '/api/download', '/api/encode', '/api/stream-info',
   '/api/playlist-import', '/api/spotify-import', '/api/spotify-auth-start', '/api/spotify-library',
   '/api/apple-import', '/api/yandex-import', '/api/tiktok-import', '/api/vk-import'
 ]);
@@ -13616,7 +13616,7 @@ if (parsedUrl.pathname === '/api/spotify-auth-start') {
       res.writeHead(302, { Location: target });
       return res.end();
     }
-    res.writeHead(200, { 'Content-Type': imageContentType(buffer), 'Cache-Control': 'public, max-age=31536000' });
+    res.writeHead(200, { 'Content-Type': await imageContentType(buffer), 'Cache-Control': 'public, max-age=31536000' });
     return res.end(buffer);
   }
 

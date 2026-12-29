@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onVengeanceLinkStatus: (cb) => ipcRenderer.on('vengeance-link-status', (e, st) => cb(st)),
   onVengeanceLinkControl: (cb) => ipcRenderer.on('vengeance-link-control', (e, cmd) => cb(cmd)),
   onVengeanceLinkHandoff: (cb) => ipcRenderer.on('vengeance-link-handoff', (e, payload) => cb(payload)),
+  onVengeanceLinkRequestState: (cb) => ipcRenderer.on('vengeance-link-request-state', () => cb()),
   getCacheSize: () => ipcRenderer.invoke('get-cache-size'),
   clearCache: () => ipcRenderer.invoke('clear-cache'),
   getDataDir: () => ipcRenderer.invoke('get-data-dir'),

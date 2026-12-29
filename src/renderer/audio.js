@@ -242,7 +242,7 @@
           this.normLimiter.connect(this.analyserNode);
           this.analyserNode.connect(this.fadeGain);
           this.fadeGain.connect(this.ctx.destination);
-          this.eqHigh.connect(this.levelAnalyser);
+          this.masterGain.connect(this.levelAnalyser);
 
           this.graphInitialized = true;
           this._updateRouting();
@@ -806,7 +806,7 @@
         }
       };
 
-      writeString(0, 'Vengeance');
+      writeString(0, 'RIFF');
       view.setUint32(4, totalSize - 8, true);
       writeString(8, 'WAVE');
 

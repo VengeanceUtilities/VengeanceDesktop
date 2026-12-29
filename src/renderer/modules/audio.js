@@ -1218,6 +1218,11 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
             }
           }
         } catch (_) {}
+
+        if (state.currentTrack === track || (typeof isFavoriteMatch === 'function' && isFavoriteMatch(state.currentTrack, track))) {
+          if (typeof updateFavoriteIcon === 'function') updateFavoriteIcon();
+          if (typeof updateRpSaveButton === 'function') updateRpSaveButton();
+        }
       }
 
       if (hlsInstance) {
@@ -2623,7 +2628,9 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
           })
         }).catch(() => {});
         showToast(`${typeof t === 'function' ? t('Audio source updated!') : 'Audio source updated!'} (${chosen.platform === 'soundcloud' ? 'SoundCloud' : 'YouTube'}: ${chosen.title || ''})`);
-        if (state.currentTrack && isSameTrack(state.currentTrack, track)) {
+        if (state.currentTrack && (state.currentTrack === track || isSameTrack(state.currentTrack, track) || (typeof isFavoriteMatch === 'function' && isFavoriteMatch(state.currentTrack, track)))) {
+          if (typeof updateFavoriteIcon === 'function') updateFavoriteIcon();
+          if (typeof updateRpSaveButton === 'function') updateRpSaveButton();
           playTrack(track, state.queue, state.queueIndex, state.currentTrackContext);
         }
       } else {

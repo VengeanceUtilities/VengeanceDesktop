@@ -2646,7 +2646,10 @@ function renderSearchSongsList() {
       const selected = Array.from(state.selectedTracks.values());
       let added = 0;
       selected.forEach(track => {
-        if (!state.favorites.some(f => isSameTrack(f, track))) {
+        const alreadyFav = typeof isTrackFavorited === 'function'
+          ? isTrackFavorited(track)
+          : state.favorites.some(f => isSameTrack(f, track));
+        if (!alreadyFav) {
           state.favorites.unshift(stampAddedAt(track));
           added++;
         }
@@ -2657,8 +2660,14 @@ function renderSearchSongsList() {
       if (state.currentView === 'favorites') {
         selected.slice().reverse().forEach(t => animateAddFavoriteTrackRow(t));
       }
-      document.querySelectorAll('.track-row.track-selected .btn-row-fav svg').forEach(svg => {
-        svg.setAttribute('fill', 'currentColor');
+      document.querySelectorAll('.track-row.track-selected .btn-row-fav').forEach(btn => {
+        btn.classList.add('active', 'is-fav');
+        btn.setAttribute('aria-pressed', 'true');
+        const svg = btn.querySelector('svg');
+        if (svg) {
+          svg.setAttribute('fill', 'currentColor');
+          svg.querySelectorAll('path').forEach(p => p.setAttribute('fill', 'currentColor'));
+        }
       });
       showToast(typeof t === 'function' ? t(`Added ${selected.length} tracks to favorites`) : `Added ${selected.length} tracks to favorites`, 'success');
       clearTrackSelection();
@@ -2911,7 +2920,9 @@ function renderSearchSongsList() {
         }
       }
 
-      const isFav = state.favorites.some(f => isSameTrack(f, track));
+      const isFav = typeof isTrackFavorited === 'function'
+        ? isTrackFavorited(track)
+        : state.favorites.some(f => isSameTrack(f, track));
       const rowThumb = getTrackThumbUrl(track);
       const isAlbum = context === 'album' && !(state.currentAlbum && (state.currentAlbum.type === 'Daily Mix' || String(state.currentAlbum.id || '').startsWith('daily-mix') || String(state.currentAlbum.id || '').startsWith('dm_')));
       const index = (isAlbum && track.no) ? (Number(track.no) - 1) : idx;
@@ -2985,7 +2996,7 @@ function renderSearchSongsList() {
       </div>
       ${tableColsHtml}
       <div class="track-row-actions">
-        <button class="btn-icon-pill btn-row-fav btn-fav btn-fav-track" title="Favorite">
+        <button class="btn-icon-pill btn-row-fav btn-fav btn-fav-track${isFav ? ' active is-fav' : ''}" title="Favorite" aria-pressed="${isFav ? 'true' : 'false'}">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
         </button>
         <button class="btn-icon-pill btn-row-add-playlist" title="Add to playlist">
@@ -3121,9 +3132,18 @@ function renderSearchSongsList() {
           btnFav.addEventListener('click', (e) => {
             e.stopPropagation();
             toggleFavoriteTrack(track, row);
-            const isFavNow = state.favorites.some(f => isSameTrack(f, track));
+            const isFavNow = typeof isTrackFavorited === 'function'
+              ? isTrackFavorited(track)
+              : state.favorites.some(f => isSameTrack(f, track));
+            btnFav.classList.toggle('active', isFavNow);
+            btnFav.classList.toggle('is-fav', isFavNow);
+            btnFav.setAttribute('aria-pressed', isFavNow ? 'true' : 'false');
             const svg = btnFav.querySelector('svg');
-            if (svg) svg.setAttribute('fill', isFavNow ? 'currentColor' : 'none');
+            if (svg) {
+              const fillVal = isFavNow ? 'currentColor' : 'none';
+              svg.setAttribute('fill', fillVal);
+              svg.querySelectorAll('path').forEach(p => p.setAttribute('fill', fillVal));
+            }
           });
         }
 

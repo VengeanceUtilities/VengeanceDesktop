@@ -149,9 +149,49 @@ test('vengeance-link IPC and HTTP pairing/auth flow works under stubbed electron
     assert.equal(ctrlRes.status, 200);
     assert.ok(sentToRenderer.some(m => m.ch === 'vengeance-link-control' && m.data.action === 'volume' && m.data.value === 55));
 
+    const pauseRes = await httpRequest(st.port, 'POST', '/api/link/control', { 'X-Vengeance-Link-Token': st.token }, { action: 'pause' });
+    assert.equal(pauseRes.status, 200);
+    assert.equal(pauseRes.json.isPlaying, false);
+    assert.ok(sentToRenderer.some(m => m.ch === 'vengeance-link-control' && m.data.action === 'pause'));
+
+    // Verify lightweight live SSE handoff stream receives initial snapshot immediately
+    const sseFirstChunk = await new Promise((resolve, reject) => {
+      const req = http.request({
+        host: '127.0.0.1',
+        port: st.port,
+        method: 'GET',
+        path: '/api/link/events',
+        headers: { 'X-Vengeance-Link-Token': st.token }
+      }, (res) => {
+        res.once('data', (chunk) => {
+          const text = chunk.toString('utf8');
+          req.destroy();
+          resolve({ status: res.statusCode, text });
+        });
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(sseFirstChunk.status, 200);
+    assert.ok(sseFirstChunk.text.includes('event: handoff'));
+    assert.ok(sseFirstChunk.text.includes('Midnight Synth'));
+
     const handoffRes = await httpRequest(st.port, 'POST', '/api/link/handoff', { 'X-Vengeance-Link-Token': st.token }, { videoId: 'dQw4w9WgXcQ', title: 'Handoff Song', positionMs: 31000 });
     assert.equal(handoffRes.status, 200);
     assert.ok(sentToRenderer.some(m => m.ch === 'vengeance-link-handoff' && m.data.videoId === 'dQw4w9WgXcQ'));
+
+    // Verify PIN brute-force rate-limit / 429 lockout and credential reset
+    for (let i = 0; i < 4; i++) {
+      const failAttempt = await httpRequest(st.port, 'POST', '/api/link/pair', {}, { pin: '000000' });
+      assert.equal(failAttempt.status, 403);
+    }
+    const lockedAttempt = await httpRequest(st.port, 'POST', '/api/link/pair', {}, { pin: '000000' });
+    assert.equal(lockedAttempt.status, 429);
+    assert.ok(lockedAttempt.json.retryAfterSec >= 1);
+
+    const regen = await vlink.regenerateCredentials();
+    const okAfterReset = await httpRequest(st.port, 'POST', '/api/link/pair', {}, { pin: regen.pin });
+    assert.equal(okAfterReset.status, 200);
   } finally {
     Module._load = origLoad;
   }

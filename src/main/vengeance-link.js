@@ -13,12 +13,18 @@ const DEFAULT_LINK_PORT = 38474;
 const DISCOVERY_PORT = 38475;
 const DISCOVERY_MAGIC = 'VENGEANCE_LINK_DISCOVER';
 const MAX_BODY_BYTES = 64 * 1024;
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_WINDOW_MS = 120 * 1000;
+const PIN_LOCKOUT_MS = 60 * 1000;
 
 let httpServer = null;
 let udpSocket = null;
 let activePort = DEFAULT_LINK_PORT;
 let getMainWindowRef = null;
 let getGamingHudRef = null;
+const sseClients = new Set();
+const pairAttemptMap = new Map();
+let sseKeepaliveTimer = null;
 
 let linkState = {
   enabled: false,
@@ -141,6 +147,95 @@ function notifyRendererStatus() {
   } catch (_) {}
 }
 
+function requestRendererStatePush() {
+  try {
+    const win = typeof getMainWindowRef === 'function' ? getMainWindowRef() : null;
+    if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
+      win.webContents.send('vengeance-link-request-state');
+    }
+  } catch (_) {}
+}
+
+function buildStatePayload() {
+  const hud = typeof getGamingHudRef === 'function' ? getGamingHudRef().getHudStatus() : { enabled: false };
+  const basePos = Number(latestPlayerState.position) || 0;
+  const elapsedSec =
+    latestPlayerState.isPlaying && latestPlayerState.updatedAt > 0
+      ? Math.max(0, (Date.now() - latestPlayerState.updatedAt) / 1000)
+      : 0;
+  const durationSec = Number(latestPlayerState.track?.duration) || 0;
+  const livePos = durationSec > 0 ? Math.min(durationSec, basePos + elapsedSec) : basePos + elapsedSec;
+  return {
+    ok: true,
+    deviceName: os.hostname() || 'Vengeance Desktop',
+    track: latestPlayerState.track,
+    isPlaying: Boolean(latestPlayerState.isPlaying),
+    position: Number(livePos.toFixed(2)),
+    volume: Number(latestPlayerState.volume) || 0,
+    isMuted: Boolean(latestPlayerState.isMuted),
+    hud,
+    updatedAt: latestPlayerState.updatedAt || Date.now()
+  };
+}
+
+function broadcastHandoffEvent() {
+  if (!sseClients.size) return;
+  const frame = `event: handoff\ndata: ${JSON.stringify(buildStatePayload())}\n\n`;
+  for (const client of sseClients) {
+    try {
+      if (!client.writableEnded && !client.destroyed) {
+        client.write(frame);
+      } else {
+        sseClients.delete(client);
+      }
+    } catch (_) {
+      sseClients.delete(client);
+    }
+  }
+}
+
+function getClientKey(req) {
+  return String(req?.socket?.remoteAddress || 'unknown').trim() || 'unknown';
+}
+
+function checkPairLockout(clientKey, now = Date.now()) {
+  const rec = pairAttemptMap.get(clientKey);
+  if (!rec) return 0;
+  if (rec.lockedUntil > now) {
+    return Math.max(1, Math.ceil((rec.lockedUntil - now) / 1000));
+  }
+  if (now - rec.firstFailAt > PIN_WINDOW_MS) {
+    pairAttemptMap.delete(clientKey);
+  }
+  return 0;
+}
+
+function recordPairFailure(clientKey, now = Date.now()) {
+  if (pairAttemptMap.size > 256) {
+    for (const [k, v] of pairAttemptMap) {
+      if (v.lockedUntil <= now && now - v.firstFailAt > PIN_WINDOW_MS) {
+        pairAttemptMap.delete(k);
+      }
+    }
+  }
+  let rec = pairAttemptMap.get(clientKey);
+  if (!rec || now - rec.firstFailAt > PIN_WINDOW_MS) {
+    rec = { failures: 0, firstFailAt: now, lockedUntil: 0 };
+  }
+  rec.failures += 1;
+  if (rec.failures >= PIN_MAX_ATTEMPTS) {
+    rec.lockedUntil = now + PIN_LOCKOUT_MS;
+    pairAttemptMap.set(clientKey, rec);
+    return { locked: true, retryAfterSec: Math.ceil(PIN_LOCKOUT_MS / 1000), remainingAttempts: 0 };
+  }
+  pairAttemptMap.set(clientKey, rec);
+  return { locked: false, retryAfterSec: 0, remainingAttempts: Math.max(0, PIN_MAX_ATTEMPTS - rec.failures) };
+}
+
+function clearPairFailures(clientKey) {
+  pairAttemptMap.delete(clientKey);
+}
+
 function safeTimingEqual(a, b) {
   const ba = Buffer.from(String(a || ''), 'utf8');
   const bb = Buffer.from(String(b || ''), 'utf8');
@@ -221,11 +316,28 @@ function handleHttpRequest(req, res) {
   }
 
   if (req.method === 'POST' && pathname === '/api/link/pair') {
+    const clientKey = getClientKey(req);
+    const lockoutSec = checkPairLockout(clientKey);
+    if (lockoutSec > 0) {
+      res.writeHead(429, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Retry-After': String(lockoutSec),
+        'Access-Control-Allow-Origin': '*'
+      });
+      res.end(JSON.stringify({
+        ok: false,
+        error: `Too many invalid PIN attempts — try again in ${lockoutSec}s`,
+        retryAfterSec: lockoutSec
+      }));
+      return;
+    }
     readJsonBody(req)
       .then((body) => {
         const candidatePin = String(body.pin || '').trim();
         const candidateToken = String(body.token || '').trim();
         if (safeTimingEqual(candidatePin, linkState.pin) || safeTimingEqual(candidateToken, linkState.token)) {
+          clearPairFailures(clientKey);
           writeJson(res, 200, {
             ok: true,
             token: linkState.token,
@@ -234,7 +346,26 @@ function handleHttpRequest(req, res) {
             deviceName: os.hostname() || 'Vengeance Desktop'
           });
         } else {
-          writeJson(res, 403, { ok: false, error: 'Invalid pairing PIN or token' });
+          const outcome = recordPairFailure(clientKey);
+          if (outcome.locked) {
+            res.writeHead(429, {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+              'Retry-After': String(outcome.retryAfterSec),
+              'Access-Control-Allow-Origin': '*'
+            });
+            res.end(JSON.stringify({
+              ok: false,
+              error: `Too many invalid PIN attempts — locked for ${outcome.retryAfterSec}s`,
+              retryAfterSec: outcome.retryAfterSec
+            }));
+          } else {
+            writeJson(res, 403, {
+              ok: false,
+              error: 'Invalid pairing PIN or token',
+              remainingAttempts: outcome.remainingAttempts
+            });
+          }
         }
       })
       .catch((err) => writeJson(res, 400, { ok: false, error: err.message || 'Bad request' }));
@@ -246,19 +377,25 @@ function handleHttpRequest(req, res) {
     return;
   }
 
-  if (req.method === 'GET' && pathname === '/api/link/state') {
-    const hud = typeof getGamingHudRef === 'function' ? getGamingHudRef().getHudStatus() : { enabled: false };
-    writeJson(res, 200, {
-      ok: true,
-      deviceName: os.hostname() || 'Vengeance Desktop',
-      track: latestPlayerState.track,
-      isPlaying: Boolean(latestPlayerState.isPlaying),
-      position: Number(latestPlayerState.position) || 0,
-      volume: Number(latestPlayerState.volume) || 0,
-      isMuted: Boolean(latestPlayerState.isMuted),
-      hud,
-      updatedAt: latestPlayerState.updatedAt || Date.now()
+  if (req.method === 'GET' && pathname === '/api/link/events') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*'
     });
+    sseClients.add(res);
+    req.on('close', () => sseClients.delete(res));
+    res.on('close', () => sseClients.delete(res));
+    res.on('error', () => sseClients.delete(res));
+    res.write(`event: handoff\ndata: ${JSON.stringify(buildStatePayload())}\n\n`);
+    requestRendererStatePush();
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/link/state') {
+    requestRendererStatePush();
+    writeJson(res, 200, buildStatePayload());
     return;
   }
 
@@ -267,8 +404,23 @@ function handleHttpRequest(req, res) {
       .then(async (body) => {
         const action = String(body.action || '').trim();
         const win = typeof getMainWindowRef === 'function' ? getMainWindowRef() : null;
+        if (action === 'pause' || action === 'play') {
+          latestPlayerState.isPlaying = action === 'play';
+          latestPlayerState.updatedAt = Date.now();
+          if (win && !win.isDestroyed()) {
+            win.webContents.send('vengeance-link-control', { action });
+          }
+          broadcastHandoffEvent();
+          writeJson(res, 200, { ok: true, action, isPlaying: latestPlayerState.isPlaying });
+          return;
+        }
         if (action === 'play-pause' || action === 'next' || action === 'prev' || action === 'seek-forward' || action === 'seek-back') {
+          if (action === 'play-pause') {
+            latestPlayerState.isPlaying = !latestPlayerState.isPlaying;
+            latestPlayerState.updatedAt = Date.now();
+          }
           if (win && !win.isDestroyed()) win.webContents.send('media-control', action);
+          broadcastHandoffEvent();
           writeJson(res, 200, { ok: true, action });
           return;
         }
@@ -276,12 +428,16 @@ function handleHttpRequest(req, res) {
           const val = Math.max(0, Math.min(100, Number(body.value) || 0));
           latestPlayerState.volume = val;
           if (win && !win.isDestroyed()) win.webContents.send('vengeance-link-control', { action: 'volume', value: val });
+          broadcastHandoffEvent();
           writeJson(res, 200, { ok: true, action, value: val });
           return;
         }
         if (action === 'seek') {
           const pos = Math.max(0, Number(body.value) || 0);
+          latestPlayerState.position = pos;
+          latestPlayerState.updatedAt = Date.now();
           if (win && !win.isDestroyed()) win.webContents.send('vengeance-link-control', { action: 'seek', value: pos });
+          broadcastHandoffEvent();
           writeJson(res, 200, { ok: true, action, value: pos });
           return;
         }
@@ -290,6 +446,7 @@ function handleHttpRequest(req, res) {
           if (!hudMod) { writeJson(res, 500, { ok: false, error: 'Gaming HUD unavailable' }); return; }
           const cur = hudMod.getHudStatus().enabled;
           const next = await hudMod.setHudEnabled(!cur, getMainWindowRef);
+          broadcastHandoffEvent();
           writeJson(res, 200, { ok: true, hud: hudMod.getHudStatus(), enabled: next });
           return;
         }
@@ -297,6 +454,7 @@ function handleHttpRequest(req, res) {
           const hudMod = typeof getGamingHudRef === 'function' ? getGamingHudRef() : null;
           if (!hudMod) { writeJson(res, 500, { ok: false, error: 'Gaming HUD unavailable' }); return; }
           const nextCfg = hudMod.applyHudConfigUpdate(body.config);
+          broadcastHandoffEvent();
           writeJson(res, 200, { ok: true, hud: nextCfg });
           return;
         }
@@ -345,6 +503,22 @@ function handleHttpRequest(req, res) {
 
 function startLanServers() {
   if (httpServer) return Promise.resolve(getStatusSnapshot());
+  if (!sseKeepaliveTimer) {
+    sseKeepaliveTimer = setInterval(() => {
+      for (const client of sseClients) {
+        try {
+          if (!client.writableEnded && !client.destroyed) {
+            client.write(': keepalive\n\n');
+          } else {
+            sseClients.delete(client);
+          }
+        } catch (_) {
+          sseClients.delete(client);
+        }
+      }
+    }, 15000);
+    if (typeof sseKeepaliveTimer.unref === 'function') sseKeepaliveTimer.unref();
+  }
   return new Promise((resolve) => {
     const server = http.createServer(handleHttpRequest);
     const tryListen = (port) => {
@@ -394,6 +568,15 @@ function startUdpDiscovery() {
 }
 
 function stopLanServers() {
+  if (sseKeepaliveTimer) {
+    clearInterval(sseKeepaliveTimer);
+    sseKeepaliveTimer = null;
+  }
+  for (const client of sseClients) {
+    try { client.end(); } catch (_) {}
+  }
+  sseClients.clear();
+  pairAttemptMap.clear();
   if (udpSocket) {
     try { udpSocket.close(); } catch (_) {}
     udpSocket = null;
@@ -402,13 +585,25 @@ function stopLanServers() {
   return new Promise((resolve) => {
     const srv = httpServer;
     httpServer = null;
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      notifyRendererStatus();
+      resolve();
+    };
+    const safety = setTimeout(finish, 400);
+    if (typeof safety.unref === 'function') safety.unref();
     try {
       srv.close(() => {
-        notifyRendererStatus();
-        resolve();
+        clearTimeout(safety);
+        finish();
       });
+      if (typeof srv.closeIdleConnections === 'function') srv.closeIdleConnections();
+      if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
     } catch (_) {
-      resolve();
+      clearTimeout(safety);
+      finish();
     }
   });
 }
@@ -428,6 +623,7 @@ async function setEnabled(enabled) {
 async function regenerateCredentials() {
   linkState.token = generateShortToken();
   linkState.pin = generatePin();
+  pairAttemptMap.clear();
   await saveConfigAsync();
   notifyRendererStatus();
   return getStatusSnapshot();
@@ -448,14 +644,33 @@ function register(getMainWindow, getGamingHud) {
   ipcMain.handle('vengeance-link-regenerate', () => regenerateCredentials());
   ipcMain.on('vengeance-link-push-state', (_e, payload) => {
     if (!payload || typeof payload !== 'object') return;
+    const prev = latestPlayerState;
+    const nextTrack = payload.track || null;
+    const nextIsPlaying = Boolean(payload.isPlaying);
+    const nextPos = Number(payload.position) || 0;
+    const nextVol = Number(payload.volume) || 0;
+    const nextMuted = Boolean(payload.isMuted);
+    const prevTrackKey = prev.track ? `${prev.track.id || ''}::${prev.track.title || ''}` : '';
+    const nextTrackKey = nextTrack ? `${nextTrack.id || ''}::${nextTrack.title || ''}` : '';
+    const significantChange =
+      Boolean(payload.forceEvent) ||
+      prevTrackKey !== nextTrackKey ||
+      prev.isPlaying !== nextIsPlaying ||
+      prev.volume !== nextVol ||
+      prev.isMuted !== nextMuted ||
+      Math.abs(nextPos - (Number(prev.position) || 0)) >= 1.8;
+
     latestPlayerState = {
-      track: payload.track || null,
-      isPlaying: Boolean(payload.isPlaying),
-      position: Number(payload.position) || 0,
-      volume: Number(payload.volume) || 0,
-      isMuted: Boolean(payload.isMuted),
+      track: nextTrack,
+      isPlaying: nextIsPlaying,
+      position: nextPos,
+      volume: nextVol,
+      isMuted: nextMuted,
       updatedAt: Date.now()
     };
+    if (significantChange) {
+      broadcastHandoffEvent();
+    }
   });
 
   if (linkState.enabled) {

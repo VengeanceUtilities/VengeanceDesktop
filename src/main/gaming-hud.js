@@ -566,9 +566,7 @@ function buildHudHtml() {
       if (!btn) return;
       btn.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
-        e.preventDefault();
         e.stopPropagation();
-        triggerAction(action);
       });
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -593,27 +591,29 @@ function buildHudHtml() {
     }
 
     document.querySelectorAll('.hud-mode-btn[data-hud-layout]').forEach((btn) => {
-      const selectLayout = (e) => {
-        if (e.button !== undefined && e.button !== 0) return;
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+      });
+      btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         ipcRenderer.send('gaming-hud-set-config', { layout: btn.dataset.hudLayout });
-      };
-      btn.addEventListener('pointerdown', selectLayout);
-      btn.addEventListener('click', selectLayout);
+      });
     });
 
     const ahBtn = document.getElementById('btn-auto-hide');
     if (ahBtn) {
-      const toggleAh = (e) => {
-        if (e.button !== undefined && e.button !== 0) return;
+      ahBtn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+      });
+      ahBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         const nextAh = !ahBtn.classList.contains('active');
         ipcRenderer.send('gaming-hud-set-config', { autoHideOnPause: nextAh });
-      };
-      ahBtn.addEventListener('pointerdown', toggleAh);
-      ahBtn.addEventListener('click', toggleAh);
+      });
     }
 
     window.addEventListener('contextmenu', (e) => {
@@ -689,10 +689,27 @@ function buildHudHtml() {
       window.__vHudUpdate(payload);
     });
 
-    ipcRenderer.send('gaming-hud-heartbeat');
-    setInterval(() => {
-      ipcRenderer.send('gaming-hud-heartbeat');
-    }, 2500);
+    let heartbeatTimer = null;
+    function setHeartbeatActive(active) {
+      if (active) {
+        if (heartbeatTimer) return;
+        ipcRenderer.send('gaming-hud-heartbeat');
+        heartbeatTimer = setInterval(() => {
+          ipcRenderer.send('gaming-hud-heartbeat');
+        }, 2500);
+      } else if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    }
+
+    ipcRenderer.on('gaming-hud-heartbeat-active', (_e, active) => {
+      setHeartbeatActive(Boolean(active));
+    });
+    document.addEventListener('visibilitychange', () => {
+      setHeartbeatActive(!document.hidden);
+    });
+    setHeartbeatActive(!document.hidden);
   </script>
 </body>
 </html>`;
@@ -752,6 +769,8 @@ function evaluateAutoHideOnPause() {
       hudWindow.setAlwaysOnTop(true, 'screen-saver');
       hudWindow.showInactive();
       lastHeartbeatAt = Date.now();
+      startHudTimers();
+      try { hudWindow.webContents.send('gaming-hud-heartbeat-active', true); } catch (_) {}
     }
     return;
   }
@@ -763,6 +782,8 @@ function evaluateAutoHideOnPause() {
       hudWindow.setAlwaysOnTop(true, 'screen-saver');
       hudWindow.showInactive();
       lastHeartbeatAt = Date.now();
+      startHudTimers();
+      try { hudWindow.webContents.send('gaming-hud-heartbeat-active', true); } catch (_) {}
       pushPayload();
     }
   } else if (isPlaying === false && !autoHiddenByPause && hudWindow.isVisible()) {
@@ -770,6 +791,8 @@ function evaluateAutoHideOnPause() {
       autoHideTimer = null;
       if (hudEnabled && hudConfig.autoHideOnPause && lastPayload?.isPlaying === false && hudWindow && !hudWindow.isDestroyed()) {
         autoHiddenByPause = true;
+        stopHudTimers();
+        try { hudWindow.webContents.send('gaming-hud-heartbeat-active', false); } catch (_) {}
         try { hudWindow.hide(); } catch (_) {}
       }
     }, AUTO_HIDE_DELAY_MS);
@@ -902,6 +925,9 @@ async function createHudWindow() {
         win.setAlwaysOnTop(true, 'screen-saver');
         win.showInactive();
         startHudTimers();
+        try { win.webContents.send('gaming-hud-heartbeat-active', true); } catch (_) {}
+      } else {
+        try { win.webContents.send('gaming-hud-heartbeat-active', false); } catch (_) {}
       }
     });
 
@@ -980,12 +1006,15 @@ async function setHudEnabled(enabled, getMainWindow) {
       win.setAlwaysOnTop(true, 'screen-saver');
       win.showInactive();
       startHudTimers();
+      try { win.webContents.send('gaming-hud-heartbeat-active', true); } catch (_) {}
       if (lastPayload) pushPayload(lastPayload);
     }
   } else {
     stopHudDrag(true);
     stopHudTimers();
+    lastHeartbeatAt = 0;
     if (hudWindow && !hudWindow.isDestroyed()) {
+      try { hudWindow.webContents.send('gaming-hud-heartbeat-active', false); } catch (_) {}
       hudWindow.hide();
     }
   }

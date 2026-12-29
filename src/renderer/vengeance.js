@@ -534,7 +534,7 @@
         this.reset();
       }
 
-      let analyser = vState.analyser || window.audioEngine?.analyser || vState.fallbackAnalyser || null;
+      let analyser = vState.analyser || window.audioEngine?.analyserNode || window.audioEngine?.analyser || vState.fallbackAnalyser || null;
       if (isPlaying && !analyser) {
         analyser = ensureCaptureStreamAnalyser(audio);
       }
@@ -2234,7 +2234,7 @@
     let latestStatus = null;
     let pushTimer = null;
 
-    const pushCurrentPlayerState = () => {
+    const pushCurrentPlayerState = (forceEvent = false) => {
       if (!latestStatus?.enabled || !window.electronAPI?.vengeanceLinkPushState) return;
       const track = window.state?.currentTrack || null;
       const audio = document.getElementById('native-audio');
@@ -2253,15 +2253,16 @@
         isPlaying: Boolean(window.state?.isPlaying && audio && !audio.paused),
         position: pos,
         volume: vol,
-        isMuted: Boolean(window.state?.isMuted)
+        isMuted: Boolean(window.state?.isMuted),
+        forceEvent: Boolean(forceEvent)
       });
     };
 
     const syncPushLoop = (enabled) => {
       if (pushTimer) { clearInterval(pushTimer); pushTimer = null; }
       if (enabled) {
-        pushCurrentPlayerState();
-        pushTimer = setInterval(pushCurrentPlayerState, 1250);
+        pushCurrentPlayerState(true);
+        pushTimer = setInterval(() => pushCurrentPlayerState(false), 1250);
       }
     };
 
@@ -2318,10 +2319,28 @@
       window.electronAPI.onVengeanceLinkStatus(applyStatusUI);
     }
 
+    if (window.electronAPI.onVengeanceLinkRequestState) {
+      window.electronAPI.onVengeanceLinkRequestState(() => pushCurrentPlayerState(true));
+    }
+
     if (window.electronAPI.onVengeanceLinkControl) {
       window.electronAPI.onVengeanceLinkControl((cmd) => {
         if (!cmd || !cmd.action) return;
-        if (cmd.action === 'volume') {
+        if (cmd.action === 'pause') {
+          const audio = document.getElementById('native-audio');
+          if (window.state?.isPlaying || (audio && !audio.paused)) {
+            if (typeof window.pauseSmooth === 'function') window.pauseSmooth();
+            else if (audio) audio.pause();
+          }
+          pushCurrentPlayerState(true);
+        } else if (cmd.action === 'play') {
+          const audio = document.getElementById('native-audio');
+          if (!window.state?.isPlaying || (audio && audio.paused)) {
+            if (typeof window.playSmooth === 'function') window.playSmooth();
+            else if (audio) audio.play().catch(() => {});
+          }
+          pushCurrentPlayerState(true);
+        } else if (cmd.action === 'volume') {
           const pct = Math.max(0, Math.min(100, Number(cmd.value) || 0));
           const normalized = Math.round(pct) / 100;
           if (window.state) {
@@ -2335,13 +2354,13 @@
           } else if (typeof applyAudioSettings === 'function') {
             applyAudioSettings();
           }
-          pushCurrentPlayerState();
+          pushCurrentPlayerState(true);
         } else if (cmd.action === 'seek') {
           const audio = document.getElementById('native-audio');
           if (audio && Number.isFinite(cmd.value)) {
             audio.currentTime = Math.max(0, Number(cmd.value));
           }
-          pushCurrentPlayerState();
+          pushCurrentPlayerState(true);
         }
       });
     }
@@ -2406,9 +2425,20 @@
 
     const audioEl = document.getElementById('native-audio');
     if (audioEl) {
-      ['play', 'pause', 'loadedmetadata', 'seeked'].forEach((ev) => {
-        audioEl.addEventListener(ev, () => pushCurrentPlayerState());
+      ['play', 'pause', 'loadedmetadata', 'durationchange', 'seeked', 'ended', 'volumechange'].forEach((ev) => {
+        audioEl.addEventListener(ev, () => pushCurrentPlayerState(true));
       });
+    }
+
+    if (typeof window.playTrack === 'function' && !window.playTrack.__vLinkWrapped) {
+      const origPlayTrack = window.playTrack;
+      const wrappedPlayTrack = async function (...args) {
+        const res = await origPlayTrack.apply(this, args);
+        pushCurrentPlayerState(true);
+        return res;
+      };
+      wrappedPlayTrack.__vLinkWrapped = true;
+      window.playTrack = wrappedPlayTrack;
     }
 
     window.electronAPI.vengeanceLinkGetStatus().then(applyStatusUI).catch(() => {});

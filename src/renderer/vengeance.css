@@ -1,9 +1,9 @@
-/* Heliox / Vengeance Desktop Phase 1 + Phase 2 — Design Tokens, Layout Hierarchy, Overlays & Skeletons */
+/* Heliox / Vengeance Desktop Phase 1 + Phase 2 + OLED Parity — Design Tokens, Layout Hierarchy, Overlays & Skeletons */
 
 :root {
-  /* Core Depth & Surface Tokens (#0A0A0F - #12121A) */
-  --v-bg-base: #0A0A0F;
-  --v-bg-surface: #0E0F17;
+  /* Core OLED Depth & Surface Tokens (#07070D - #12121A) */
+  --v-bg-base: #07070D;
+  --v-bg-surface: #0B0C14;
   --v-bg-elevated: #12121A;
 
   /* Consistent Radius Scale (12 / 20 / 24 px) */
@@ -20,34 +20,36 @@
   --v-dyn-soft: color-mix(in srgb, var(--v-dyn) 18%, transparent);
   --v-dyn-border: color-mix(in srgb, var(--v-dyn) 42%, rgba(255, 255, 255, 0.12));
 
-  /* Glassmorphism Surfaces & 1px Borders */
-  --v-glass-surface: rgba(12, 13, 22, 0.40);
-  --v-glass-panel: rgba(16, 17, 28, 0.56);
-  --v-glass-card: rgba(18, 19, 30, 0.50);
-  --v-glass-overlay: rgba(16, 17, 28, 0.78);
+  /* Glassmorphism Surfaces & Unified 1px Top-Left-Rim (0.14 -> 0.04) */
+  --v-glass-surface: rgba(7, 8, 15, 0.44);
+  --v-glass-panel: rgba(11, 12, 20, 0.58);
+  --v-glass-card: rgba(14, 15, 25, 0.52);
+  --v-glass-overlay: rgba(12, 13, 22, 0.80);
+  --v-glass-rim-top: rgba(255, 255, 255, 0.14);
+  --v-glass-rim-bottom: rgba(255, 255, 255, 0.04);
   --v-glass-border: rgba(255, 255, 255, 0.08);
-  --v-glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
-  --v-glass-shadow: 0 16px 38px rgba(0, 0, 0, 0.38);
+  --v-glass-specular: inset 1px 1px 0 0 rgba(255, 255, 255, 0.14), inset -1px -1px 0 0 rgba(255, 255, 255, 0.04);
+  --v-glass-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
 
-  /* Blur Strengths */
-  --v-blur-strength: 14px;
-  --v-blur-float-strength: 22px;
-  --v-blur: blur(var(--v-blur-strength)) saturate(150%);
+  /* Unified Blur Strengths (18px Main / 24px Bar) */
+  --v-blur-strength: 18px;
+  --v-blur-float-strength: 24px;
+  --v-blur: blur(var(--v-blur-strength)) saturate(160%);
   --v-blur-float: blur(var(--v-blur-float-strength)) saturate(175%);
-  --v-glass-dark-rgb: 14 15 24;
+  --v-glass-dark-rgb: 9 10 18;
   --v-glass-panel-alpha: min(var(--ui-alpha, 48%), 54%);
   --v-glass-bar-alpha: min(var(--ui-alpha, 58%), 64%);
   --v-glass-overlay-alpha: min(calc(var(--ui-alpha, 68%) + 14%), 86%);
-  --v-glass-blur-main: blur(min(var(--panel-blur, 14px), 14px)) saturate(160%);
-  --v-glass-blur-bar: blur(min(var(--panel-blur, 22px), 22px)) saturate(175%);
+  --v-glass-blur-main: blur(min(var(--panel-blur, 18px), 18px)) saturate(160%);
+  --v-glass-blur-bar: blur(min(var(--panel-blur, 24px), 24px)) saturate(175%);
 
   /* Keep Material surface tokens translucent over depth mesh even after inline theme writes */
   --md-sys-color-background: transparent !important;
   --md-sys-color-surface: var(--v-glass-panel) !important;
-  --md-sys-color-surface-dim: rgba(10, 10, 15, 0.42) !important;
+  --md-sys-color-surface-dim: rgba(7, 7, 13, 0.42) !important;
   --md-sys-color-surface-bright: rgba(34, 34, 54, 0.52) !important;
-  --md-sys-color-surface-container-lowest: rgba(10, 11, 18, 0.32) !important;
-  --md-sys-color-surface-container-low: rgba(16, 17, 26, 0.38) !important;
+  --md-sys-color-surface-container-lowest: rgba(7, 7, 13, 0.34) !important;
+  --md-sys-color-surface-container-low: rgba(12, 13, 22, 0.40) !important;
   --md-sys-color-surface-container: var(--v-glass-card) !important;
   --md-sys-color-surface-container-high: rgba(255, 255, 255, 0.075) !important;
   --md-sys-color-surface-container-highest: rgba(255, 255, 255, 0.12) !important;
@@ -92,18 +94,20 @@ body.light {
 
 body.theme-amoled {
   --v-bg-base: #000000;
-  --v-bg-surface: #050508;
-  --v-bg-elevated: #0A0B10;
-  --v-glass-dark-rgb: 6 6 9;
-  --v-glass-panel-alpha: 86%;
-  --v-glass-bar-alpha: 90%;
-  --v-glass-overlay-alpha: 94%;
-  --v-glass-surface: rgba(4, 4, 6, 0.88);
-  --v-glass-panel: rgba(8, 9, 13, 0.90);
-  --v-glass-card: rgba(11, 12, 17, 0.88);
-  --v-glass-overlay: rgba(8, 9, 13, 0.95);
+  --v-bg-surface: #030306;
+  --v-bg-elevated: #07070D;
+  --v-glass-dark-rgb: 4 4 8;
+  --v-glass-panel-alpha: 88%;
+  --v-glass-bar-alpha: 92%;
+  --v-glass-overlay-alpha: 95%;
+  --v-glass-surface: rgba(0, 0, 0, 0.90);
+  --v-glass-panel: rgba(3, 3, 7, 0.92);
+  --v-glass-card: rgba(7, 7, 13, 0.88);
+  --v-glass-overlay: rgba(5, 5, 10, 0.96);
+  --v-glass-rim-top: rgba(255, 255, 255, 0.14);
+  --v-glass-rim-bottom: rgba(255, 255, 255, 0.04);
   --v-glass-border: rgba(255, 255, 255, 0.08);
-  --v-glass-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
+  --v-glass-specular: inset 1px 1px 0 0 rgba(255, 255, 255, 0.14), inset -1px -1px 0 0 rgba(255, 255, 255, 0.04);
 }
 
 html {
@@ -119,7 +123,7 @@ body {
     radial-gradient(ellipse 68% 48% at 72% 14%, color-mix(in srgb, var(--v-dyn) 20%, rgba(255, 244, 220, 0.08)) 0%, transparent 64%),
     radial-gradient(ellipse 82% 54% at 18% 18%, color-mix(in srgb, var(--v-dyn) 18%, rgba(72, 54, 148, 0.16)) 0%, transparent 62%),
     radial-gradient(ellipse 90% 48% at 50% 94%, color-mix(in srgb, var(--v-dyn) 12%, rgba(22, 20, 34, 0.28)) 0%, transparent 70%),
-    linear-gradient(170deg, #0A0A0F 0%, #0E0F18 52%, #12121A 100%) !important;
+    linear-gradient(170deg, #07070D 0%, #0B0C14 52%, #12121A 100%) !important;
 }
 
 body.theme-amoled {
@@ -271,8 +275,12 @@ body.v-is-light #cover-bg {
 .search-box, .top-search-home-btn, .platform-pill-switch {
   border-radius: var(--v-radius-pill);
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%), var(--v-glass-panel) !important;
-  backdrop-filter: var(--v-blur); -webkit-backdrop-filter: var(--v-blur);
+  backdrop-filter: var(--v-glass-blur-bar); -webkit-backdrop-filter: var(--v-glass-blur-bar);
   border: 1px solid var(--v-glass-border) !important;
+  border-top-color: var(--v-glass-rim-top) !important;
+  border-left-color: var(--v-glass-rim-top) !important;
+  border-right-color: var(--v-glass-rim-bottom) !important;
+  border-bottom-color: var(--v-glass-rim-bottom) !important;
   box-shadow: var(--v-glass-specular), 0 8px 24px rgba(0, 0, 0, 0.24) !important;
 }
 .search-box:focus-within {
@@ -283,8 +291,12 @@ body.v-is-light #cover-bg {
 .app-layout { gap: 10px; padding: 4px 12px 10px 12px; }
 .sidebar, .main-content, .right-panel, .rail-drawer, .settings-card, .dialog-card, .modal-card {
   background: linear-gradient(165deg, rgba(255, 255, 255, 0.07) 0%, color-mix(in srgb, var(--v-dyn) 4%, transparent) 48%, rgba(255, 255, 255, 0.01) 100%), var(--v-glass-surface) !important;
-  backdrop-filter: var(--v-blur); -webkit-backdrop-filter: var(--v-blur);
+  backdrop-filter: var(--v-glass-blur-main); -webkit-backdrop-filter: var(--v-glass-blur-main);
   border: 1px solid var(--v-glass-border) !important;
+  border-top-color: var(--v-glass-rim-top) !important;
+  border-left-color: var(--v-glass-rim-top) !important;
+  border-right-color: var(--v-glass-rim-bottom) !important;
+  border-bottom-color: var(--v-glass-rim-bottom) !important;
   box-shadow: var(--v-glass-specular), var(--v-glass-shadow) !important;
   border-radius: var(--v-radius-lg) !important;
 }
@@ -334,6 +346,10 @@ body.v-is-light #cover-bg {
 .sp-card, .mix-card, .sp-quick-card, .m3-group, .customizer-box, .rp-credits-card, .search-album-card, .search-artist-card {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 100%), var(--v-glass-card) !important;
   border: 1px solid var(--v-glass-border) !important;
+  border-top-color: var(--v-glass-rim-top) !important;
+  border-left-color: var(--v-glass-rim-top) !important;
+  border-right-color: var(--v-glass-rim-bottom) !important;
+  border-bottom-color: var(--v-glass-rim-bottom) !important;
   box-shadow: var(--v-glass-specular), 0 8px 20px rgba(0, 0, 0, 0.16);
   border-radius: var(--v-radius-md) !important;
   transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
@@ -1253,6 +1269,10 @@ body:not(.classic-sidebar):not(.mini) .right-panel:not(.hidden) {
   backdrop-filter: var(--v-glass-blur-main) !important;
   -webkit-backdrop-filter: var(--v-glass-blur-main) !important;
   border: 1px solid var(--v-glass-border) !important;
+  border-top-color: var(--v-glass-rim-top) !important;
+  border-left-color: var(--v-glass-rim-top) !important;
+  border-right-color: var(--v-glass-rim-bottom) !important;
+  border-bottom-color: var(--v-glass-rim-bottom) !important;
   box-shadow: var(--v-glass-specular), var(--v-glass-shadow) !important;
   border-radius: var(--v-radius-lg) !important;
 }
@@ -1278,12 +1298,36 @@ body:not(.classic-sidebar):not(.mini) .playbar {
   padding: 0 14px !important;
   border-radius: var(--v-radius-md) !important;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, color-mix(in srgb, var(--v-dyn) 7%, transparent) 55%, rgba(8, 9, 18, 0.14) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, color-mix(in srgb, var(--v-dyn) 7%, transparent) 55%, rgba(7, 7, 13, 0.14) 100%),
     color-mix(in srgb, rgb(var(--v-glass-dark-rgb)) var(--v-glass-bar-alpha), transparent) !important;
   backdrop-filter: var(--v-glass-blur-bar) !important;
   -webkit-backdrop-filter: var(--v-glass-blur-bar) !important;
   border: 1px solid var(--v-glass-border) !important;
+  border-top-color: var(--v-glass-rim-top) !important;
+  border-left-color: var(--v-glass-rim-top) !important;
+  border-right-color: var(--v-glass-rim-bottom) !important;
+  border-bottom-color: var(--v-glass-rim-bottom) !important;
   box-shadow: var(--v-glass-specular), var(--v-glass-shadow) !important;
+}
+
+body.theme-amoled:not(.mini) :is(.sp-card, .mix-card, .sp-quick-card, .m3-group, .customizer-box, .rp-credits-card, .search-album-card, .search-artist-card, .setting-item) {
+  background:
+    radial-gradient(120% 90% at 12% 8%, color-mix(in srgb, var(--v-dyn) 8%, transparent) 0%, transparent 66%),
+    rgba(0, 0, 0, 0.92) !important;
+  border-top-color: var(--v-glass-rim-top) !important;
+  border-left-color: var(--v-glass-rim-top) !important;
+  border-right-color: var(--v-glass-rim-bottom) !important;
+  border-bottom-color: var(--v-glass-rim-bottom) !important;
+}
+
+body.theme-amoled:not(.mini) .playbar {
+  background:
+    radial-gradient(110% 100% at 18% 0%, color-mix(in srgb, var(--v-dyn) 9%, transparent) 0%, transparent 64%),
+    rgba(0, 0, 0, 0.94) !important;
+  border-top-color: var(--v-glass-rim-top) !important;
+  border-left-color: var(--v-glass-rim-top) !important;
+  border-right-color: var(--v-glass-rim-bottom) !important;
+  border-bottom-color: var(--v-glass-rim-bottom) !important;
 }
 
 body.classic-sidebar:not(.mini) .main-content,
@@ -1464,44 +1508,15 @@ body.perf .vengeance-toast {
   background-color: color-mix(in srgb, var(--md-sys-color-surface-container-highest-solid, #202334) 96%, transparent) !important;
 }
 
-/* Performance & Idle Throttling Hooks */
-body:is(.app-idle, .hidden-window, .v-window-minimized) {
-  --v-glass-blur-main: none;
-  --v-glass-blur-bar: none;
-  --v-blur: none;
-  --v-blur-float: none;
-}
-
+/* Performance & Idle Throttling Hooks — pause animations in background without dropping glass blur */
 body:is(.app-idle, .hidden-window, .v-window-minimized) *,
 body:is(.app-idle, .hidden-window, .v-window-minimized) *::before,
 body:is(.app-idle, .hidden-window, .v-window-minimized) *::after {
   animation-play-state: paused !important;
-  transition-duration: 0.01ms !important;
-}
-
-body:is(.app-idle, .hidden-window, .v-window-minimized):not(.v-keep-blur) :is(.sidebar, .main-content, #right-panel, .right-panel, .playbar, .now-playing-panel, .m3-dropdown-menu, .vengeance-toast, .search-box, .top-search-home-btn, .platform-pill-switch, .vengeance-output-popover, .perf-hud) {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-body:is(.app-unfocused, .unfocused, .v-window-unfocused) {
-  --v-glass-blur-main: blur(6px) saturate(112%);
-  --v-glass-blur-bar: blur(6px) saturate(115%);
-  --v-blur: blur(6px) saturate(112%);
-  --v-blur-float: blur(8px) saturate(115%);
 }
 
 body:is(.app-unfocused, .unfocused, .v-window-unfocused) :is([class*="mesh"], #mesh-gradient, .bg-mesh-layer, .cover-bg-blob, .tvk-ambient-blob, .vengeance-orbit-ring, .v-sky-band, .skeleton-shimmer::after) {
   animation-play-state: paused !important;
-}
-
-body:is(.app-unfocused, .unfocused, .v-window-unfocused):not(.v-keep-blur) :is(.sidebar, #right-panel, .right-panel, .playbar, .now-playing-panel, .m3-dropdown-menu, .vengeance-toast, .search-box, .top-search-home-btn, .platform-pill-switch) {
-  -webkit-backdrop-filter: blur(6px) saturate(112%) !important;
-  backdrop-filter: blur(6px) saturate(112%) !important;
-}
-
-body:is(.app-unfocused, .unfocused, .v-window-unfocused) :is(.home-ambient-layer, .cover-bg-layer, .bg-mesh-layer, #cover-bg, .tv-bg-layer, .right-panel-banner .banner-image) {
-  filter: blur(10px) saturate(1.1) brightness(0.6) !important;
 }
 
 body:is(.app-unfocused, .unfocused, .v-window-unfocused, .app-idle, .v-window-minimized) #right-panel-artwork-box::before {
@@ -1793,11 +1808,33 @@ body:not(.play-btn-nobg) :is(.playbar .playback-controls, .tvk-controls) .btn-pl
   color: color-mix(in srgb, var(--md-sys-color-on-surface, #ffffff) 86%, transparent);
 }
 :is(#btn-toggle-queue-panel, #btn-playbar-karaoke, #btn-toggle-lyrics-panel).active,
-#btn-toggle-fav.active {
+#btn-toggle-fav:is(.active, .is-fav),
+#btn-toggle-fav:has(#fav-icon[fill="currentColor"]) {
   background: var(--v-dyn-soft) !important;
   border-color: var(--v-dyn-border) !important;
   color: var(--v-dyn) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 14px var(--v-dyn-glow) !important;
+}
+
+#btn-toggle-fav:is(.active, .is-fav) :is(#fav-icon, #fav-icon path),
+#btn-toggle-fav #fav-icon[fill="currentColor"],
+#btn-toggle-fav #fav-icon[fill="currentColor"] path {
+  color: var(--v-dyn) !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+
+.track-row .track-row-actions .btn-row-fav:is(.active, .is-fav),
+.track-row .track-row-actions .btn-row-fav:has(svg[fill="currentColor"]) {
+  color: var(--v-dyn) !important;
+}
+
+.track-row .track-row-actions .btn-row-fav:is(.active, .is-fav) :is(svg, svg path),
+.track-row .track-row-actions .btn-row-fav svg[fill="currentColor"],
+.track-row .track-row-actions .btn-row-fav svg[fill="currentColor"] path {
+  color: var(--v-dyn) !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
 }
 
 /* Right-Panel Header & Action Pills Polish */
