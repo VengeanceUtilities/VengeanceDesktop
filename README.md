@@ -6,7 +6,7 @@
 
   **Liquid Glass Music Player for Windows — by [Vengeance Utilities](https://vengeanceutilities.de)**
 
-  [![Version](https://img.shields.io/badge/VERSION-v1.3.0-9B7BFF?style=for-the-badge)](https://github.com/VengeanceUtilities/VengeanceDesktop/releases/latest)
+  [![Version](https://img.shields.io/badge/VERSION-v1.3.5-9B7BFF?style=for-the-badge)](https://github.com/VengeanceUtilities/VengeanceDesktop/releases/latest)
   [![Platform](https://img.shields.io/badge/PLATFORM-WINDOWS%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/VengeanceUtilities/VengeanceDesktop/releases)
   [![Website](https://img.shields.io/badge/WEBSITE-vengeanceutilities.de-1EE89A?style=for-the-badge)](https://vengeanceutilities.de)
   [![Instagram](https://img.shields.io/badge/INSTAGRAM-@upperechelon.dev-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://instagram.com/upperechelon.dev)
@@ -31,6 +31,7 @@
   `Liquid Dark Purple` · `Crimson Night` · `AMOLED Pure` · `Dynamic Album Accent` · `Obsidian Emerald` · `Solar Amber`
 - **Custom Audio DSP & Limiter:** Web Audio API pipeline with multi-band EQ, Bass Boost Exciter, Sub-Harmonic FX, Wide Stereo Matrix, Soft Limiter, BPM/Key detection, and smooth focus/idle throttling.
 - **Gaming HUD 2.0 (`Ctrl+Shift+H`):** Focus-free, click-safe borderless game overlay with **3 live layouts** (`Pill`, `Standard`, `Streamer Strip` for OBS), right-click layout menu, hover controls, persistent coordinates, and **Auto-Hide on Pause**.
+- **Fullscreen Video Player:** Watch matching music videos directly in fullscreen/theater view with quality selector (`480p` / `720p` / `1080p`), transport & seek controls, live lyrics overlay, manual video search/picker, fit/fill toggle, and sync offset adjustments (or minimize back to cover video mode).
 - **Compact Mini-Pill Mode:** Floating translucent mini player with artwork glow, track metadata, thin progress rail, playback controls, optional synced lyrics, and 1-tap restore to full player.
 - **Vengeance Link (Opt-In LAN Remote & Handoff):** Built-in QR code & 6-digit PIN pairing over local Wi-Fi — control Desktop playback/volume/Gaming HUD and hand off tracks at their exact timestamp to/from **Vengeance Player** on Android without an account.
 
@@ -38,7 +39,7 @@
 
 ## Ecosystem Matrix (Vengeance Utilities)
 
-| Feature | [Vengeance Desktop](https://github.com/VengeanceUtilities/VengeanceDesktop) (`v1.3.0`) | [Vengeance Player](https://github.com/VengeanceUtilities/VengeancePlayer) Android (`5.4`) | Cross-Device |
+| Feature | [Vengeance Desktop](https://github.com/VengeanceUtilities/VengeanceDesktop) (`v1.3.5`) | [Vengeance Player](https://github.com/VengeanceUtilities/VengeancePlayer) Android (`5.4`) | Cross-Device |
 | :--- | :---: | :---: | :---: |
 | **Zero Telemetry & Ad-Free** | Yes | Yes | Yes |
 | **Unified Vengeance Star Brand & Theme Presets (6 Presets)** | Yes | Yes | Yes |
@@ -98,10 +99,10 @@
 ## Installation & SHA-256 Verification
 
 1. Open the [Latest Release](https://github.com/VengeanceUtilities/VengeanceDesktop/releases/latest) page or [vengeanceutilities.de](https://vengeanceutilities.de).
-2. Download `vengeance-1.3.0-win-x64.exe` (ignore `latest.yml` and `.blockmap` — those are auto-updater metadata files).
+2. Download `vengeance-1.3.5-win-x64.exe` (ignore `latest.yml` and `.blockmap` — those are auto-updater metadata files).
 3. Verify the installer's SHA-256 checksum against the release notes before running:
    ```powershell
-   Get-FileHash .\vengeance-1.3.0-win-x64.exe -Algorithm SHA256
+   Get-FileHash .\vengeance-1.3.5-win-x64.exe -Algorithm SHA256
    ```
    ```bash
    # Published SHA-256 checksums are attached per release in SHA256SUMS.txt

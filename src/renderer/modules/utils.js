@@ -1699,8 +1699,8 @@ window.verifyAndApplyPromocode = verifyAndApplyPromocode;
   (function initUpdateUI() {
     const api = window.electronAPI;
     const $ = (id) => document.getElementById(id);
-    let currentAppVersion = '1.3.0';
-    const formatDisplayVer = (v) => (!v || v.startsWith('44.')) ? '1.3.0' : v;
+    let currentAppVersion = '1.3.5';
+    const formatDisplayVer = (v) => (!v || v.startsWith('44.')) ? '1.3.5' : v;
     if (api && api.getAppVersion) {
       api.getAppVersion().then((v) => {
         if (v) {
@@ -1793,7 +1793,7 @@ let checkRunId = 0;
       if (!force && !manualUpdateCheck && rawVer && ignoredVer === rawVer) return;
 
       const displayVer = rawVer.endsWith('.0.0') ? ('v' + rawVer.slice(0, -4)) : (rawVer.endsWith('.0') ? ('v' + rawVer.slice(0, -2)) : ('v' + rawVer));
-      if (verEl) verEl.textContent = displayVer || 'v1.3.0';
+      if (verEl) verEl.textContent = displayVer || 'v1.3.5';
       if (timeEl) timeEl.textContent = formatRelativeReleaseTime(info?.publishedAt || info?.releaseDate || '');
 
       const { cleanText, bannerUrl } = parseGithubReleaseBodyAndBanner(info?.releaseNotes || '');

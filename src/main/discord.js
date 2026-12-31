@@ -20,7 +20,7 @@ function resolveRuntimeAppVersion() {
     const pkg = require(path.join(__dirname, '..', '..', 'package.json'));
     if (pkg && pkg.version) return String(pkg.version).trim();
   } catch (_) {}
-  return '1.3.0';
+  return '1.3.5';
 }
 
 const RUNTIME_APP_VERSION = resolveRuntimeAppVersion();
@@ -322,7 +322,7 @@ function buildActivityPayload(trackInfo, forGateway = false, resolvedGatewayImg 
   const baseArtist = String(trackInfo.artist || 'Unknown Artist').trim();
   const artist = (isPaused ? `${baseArtist} (Paused)` : baseArtist).substring(0, 128).padEnd(2, ' ');
   const appLabel = String(config.appName || 'Vengeance Desktop').trim().substring(0, 128);
-  const versionTag = String(config.appVersion || '1.3.0').trim();
+  const versionTag = String(config.appVersion || '1.3.5').trim();
   const playerBrand = `Vengeance Player ${versionTag}`.trim();
   const album = String(trackInfo.album || '').trim();
   const largeTextBase = album

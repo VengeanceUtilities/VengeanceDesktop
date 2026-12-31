@@ -69,7 +69,7 @@ test('maps dynamic small_image, small_text, cover fallback, large_text, buttons,
     });
     assert.equal(yt.type, 2);
     assert.equal(yt.assets.large_image, 'https://lh3.googleusercontent.com/test=w1000-h1000-l90-rj');
-    assert.equal(yt.assets.large_text, 'Whenever You Need Somebody — Vengeance Player 1.3.0');
+    assert.equal(yt.assets.large_text, 'Whenever You Need Somebody — Vengeance Player 1.3.5');
     assert.equal(yt.assets.small_image, 'ytmusic');
     assert.equal(yt.assets.small_text, 'Streamed via YouTube Music');
     assert.equal(yt.assets.large_url, 'https://music.youtube.com/watch?v=dQw4w9WgXcQ');
@@ -92,7 +92,7 @@ test('maps dynamic small_image, small_text, cover fallback, large_text, buttons,
       startTimestamp: 1767000100
     });
     assert.equal(sp.assets.large_image, 'vengeance');
-    assert.equal(sp.assets.large_text, 'Spotify — Vengeance Player 1.3.0');
+    assert.equal(sp.assets.large_text, 'Spotify — Vengeance Player 1.3.5');
     assert.equal(sp.assets.small_image, 'spotify');
     assert.equal(sp.assets.small_text, 'Streamed via Spotify');
     assert.equal(sp.details_url, 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC');
@@ -124,7 +124,7 @@ test('maps dynamic small_image, small_text, cover fallback, large_text, buttons,
       startTimestamp: 1767000300
     });
     assert.equal(local.assets.large_image, 'vengeance');
-    assert.equal(local.assets.large_text, 'Vengeance Player 1.3.0');
+    assert.equal(local.assets.large_text, 'Vengeance Player 1.3.5');
     assert.equal(local.assets.small_image, 'vengeance');
     assert.equal(local.assets.small_text, 'Played via Vengeance Player');
     assert.equal(local.details_url, undefined);
@@ -272,7 +272,7 @@ test('ignores stale appVersion in saved discord-rpc-config.json and uses runtime
       return {
         app: {
           getPath: () => tmpDir,
-          getVersion: () => '1.3.0'
+          getVersion: () => '1.3.5'
         }
       };
     }
@@ -286,7 +286,7 @@ test('ignores stale appVersion in saved discord-rpc-config.json and uses runtime
     delete require.cache[require.resolve('../src/main/discord')];
     const discord = require('../src/main/discord');
     const cfg = await discord.ensureLoaded();
-    assert.equal(cfg.appVersion, '1.3.0');
+    assert.equal(cfg.appVersion, '1.3.5');
     const payload = discord.buildActivityPayload({
       title: 'Tekknophobie',
       artist: 'Sitte',
@@ -294,7 +294,7 @@ test('ignores stale appVersion in saved discord-rpc-config.json and uses runtime
       platform: 'spotify',
       duration: 180
     });
-    assert.equal(payload.assets.large_text, 'Tekknophobie — Vengeance Player 1.3.0');
+    assert.equal(payload.assets.large_text, 'Tekknophobie — Vengeance Player 1.3.5');
   } finally {
     Module._load = origLoad;
     fs.rmSync(tmpDir, { recursive: true, force: true });

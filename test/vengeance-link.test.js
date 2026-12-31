@@ -85,7 +85,7 @@ test('vengeance-link IPC and HTTP pairing/auth flow works under stubbed electron
       return {
         app: {
           getPath: () => tmpDir,
-          getVersion: () => '1.3.0',
+          getVersion: () => '1.3.5',
           whenReady: () => Promise.resolve(),
           on: () => {}
         },
