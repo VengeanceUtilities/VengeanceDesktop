@@ -6462,8 +6462,11 @@ async function handleGoogleVideoChunkedProxy(req, res, targetUrl, initialUrl) {
   let parsed;
   try { parsed = new URL(targetUrl); } catch (_) { res.writeHead(400); return res.end('Invalid url'); }
   const ua = googleVideoUserAgent(parsed);
+  const cParam = (parsed.searchParams.get('c') || '').toUpperCase();
+  const extraAuth = ((cParam === 'WEB' || cParam === 'WEB_REMIX' || cParam === 'TVHTML5') && fs.existsSync(YT_COOKIES_FILE)) ? getYtAuthHeaders() : null;
   const CHUNK = 1536 * 1024;
-  const mime = (parsed.searchParams.get('mime') || 'audio/mp4').replace(/%2F/i, '/');
+  let mime = parsed.searchParams.get('mime') || 'audio/mp4';
+  try { mime = decodeURIComponent(mime); } catch (_) { mime = mime.replace(/%2F/i, '/'); }
   let total = parseInt(parsed.searchParams.get('clen') || '0', 10) || ytContentLengthByUrl.get(targetUrl) || 0;
 
   const rm = /bytes=(\d*)-(\d*)/i.exec(req.headers.range || '');
@@ -6478,6 +6481,7 @@ async function handleGoogleVideoChunkedProxy(req, res, targetUrl, initialUrl) {
   const fetchChunk = (pos, end, useQuery, urlStr) => new Promise((resolve, reject) => {
     let u = urlStr;
     const headers = { 'User-Agent': ua, 'Accept': '*/*', 'Accept-Language': 'en-US,en;q=0.9' };
+    if (extraAuth && extraAuth.Cookie) headers['Cookie'] = extraAuth.Cookie;
     if (useQuery) {
       const uu = new URL(urlStr);
       uu.searchParams.set('range', `${pos}-${end}`);
@@ -6551,11 +6555,30 @@ async function handleGoogleVideoChunkedProxy(req, res, targetUrl, initialUrl) {
       first = false;
       let got = 0;
       await new Promise((resolve) => {
-        pr.on('data', (d) => { got += d.length; if (!res.write(d)) { pr.pause(); res.once('drain', () => pr.resume()); } });
-        pr.on('end', resolve);
-        pr.on('error', resolve);
-        pr.on('aborted', resolve);
-        res.once('close', resolve);
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          res.removeListener('close', finish);
+          res.removeListener('drain', onDrain);
+          resolve();
+        };
+        const onDrain = () => { try { pr.resume(); } catch (_) {} };
+        pr.on('data', (d) => {
+          got += d.length;
+          if (!res.writableEnded && !aborted) {
+            if (!res.write(d)) {
+              pr.pause();
+              res.once('drain', onDrain);
+            }
+          } else {
+            try { pr.destroy(); } catch (_) {}
+          }
+        });
+        pr.once('end', finish);
+        pr.once('error', finish);
+        pr.once('aborted', finish);
+        res.once('close', finish);
       });
       if (got === 0) { evictStreamCache(initialUrl); evictStreamCache(targetUrl); break; }
       pos += got;
@@ -6604,13 +6627,21 @@ async function handleAudioProxy(req, res, targetUrl, redirectsLeft = 5, origUrl 
       return res.end('Blocked target');
     }
 
+    const isGv = hostLower.endsWith('googlevideo.com');
+    const mimeHint = (parsed.searchParams.get('mime') || '').toLowerCase();
+    // YouTube CDN nodes increasingly reject open-ended "Range: bytes=0-" on video streams with 403.
+    // Bounded 1.5MB chunked streaming avoids open-range 403s and keeps seeking crisp.
+    if (isGv && (req.method === 'GET' || req.method === 'HEAD') && mimeHint.includes('video')) {
+      return handleGoogleVideoChunkedProxy(req, res, targetUrl, initialUrl);
+    }
+
     const client = parsed.protocol === 'https:' ? https : http;
     const forward = { host: parsed.host };
     for (const key of ['range', 'accept', 'accept-language']) {
       if (req.headers[key] !== undefined) forward[key] = req.headers[key];
     }
 
-    if (hostLower.endsWith('googlevideo.com')) {
+    if (isGv) {
       if (!forward['range']) {
         forward['range'] = 'bytes=0-';
       }
@@ -6624,7 +6655,6 @@ async function handleAudioProxy(req, res, targetUrl, redirectsLeft = 5, origUrl 
       forward['user-agent'] = req.headers['user-agent'] || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
     }
 
-    const isGv = hostLower.endsWith('googlevideo.com');
     const proxyReq = client.request(targetUrl, {
       method: req.method,
       family: 4,
@@ -6644,6 +6674,10 @@ async function handleAudioProxy(req, res, targetUrl, redirectsLeft = 5, origUrl 
       }
       if (proxyRes.statusCode >= 400) {
         try { logger.log('warn', 'audio-proxy upstream ' + proxyRes.statusCode + ' host=' + parsed.hostname + ' c=' + (parsed.searchParams.get('c') || 'none')); } catch (_) {}
+        if (isGv && proxyRes.statusCode === 403 && (req.method === 'GET' || req.method === 'HEAD') && !res.headersSent) {
+          proxyRes.resume();
+          return handleGoogleVideoChunkedProxy(req, res, targetUrl, initialUrl);
+        }
         if (proxyRes.statusCode === 403 || proxyRes.statusCode === 410) {
           evictStreamCache(initialUrl);
           evictStreamCache(targetUrl);
