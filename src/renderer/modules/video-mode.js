@@ -32,6 +32,9 @@
   var idleTimer = null;
   var flashTimer = null;
   var driftTimer = null;
+  var loadWatchdogTimer = null;
+  var streamFetchController = null;
+  var sameVideoMidFails = 0;
   var revealSafetyTimer = null;
   var lastHardSeekAt = 0;
   var lastLyricText = '';
@@ -498,6 +501,7 @@
     v.__revealed = true;
     v.__pendingInitialSeek = false;
     if (revealSafetyTimer) { clearTimeout(revealSafetyTimer); revealSafetyTimer = null; }
+    if (loadWatchdogTimer) { clearTimeout(loadWatchdogTimer); loadWatchdogTimer = null; }
     if (v.id === 'v-fullscreen-video') {
       v.classList.add('is-ready');
       setLoadingOverlay(false);
@@ -610,10 +614,19 @@
     v.addEventListener('waiting', function () {
       if (v === getActiveVideoEl() && mode === 'fullscreen' && !v.__pendingInitialSeek) {
         setLoadingOverlay(true, 'Buffering video...');
+        if (loadWatchdogTimer) clearTimeout(loadWatchdogTimer);
+        var stallToken = loadToken;
+        loadWatchdogTimer = setTimeout(function () {
+          if (stallToken === loadToken && mode !== 'off' && v === getActiveVideoEl() && v.readyState < 3) {
+            sameVideoMidFails++;
+            handleVideoPlaybackError();
+          }
+        }, 12000);
       }
     });
 
     v.addEventListener('playing', function () {
+      if (loadWatchdogTimer) { clearTimeout(loadWatchdogTimer); loadWatchdogTimer = null; }
       if (v === getActiveVideoEl()) {
         if (v.__pendingInitialSeek) revealActiveVideoSurface(v);
         if (mode === 'fullscreen') {
@@ -625,25 +638,28 @@
 
     v.addEventListener('error', function () {
       if (v.__clearing || !v.getAttribute('src') || v !== getActiveVideoEl()) return;
+      if (loadWatchdogTimer) { clearTimeout(loadWatchdogTimer); loadWatchdogTimer = null; }
       try {
         console.warn('[video-mode] media error code=', v.error && v.error.code, v.error && v.error.message);
       } catch (_) {}
+      sameVideoMidFails++;
       handleVideoPlaybackError();
     });
   }
 
   function handleVideoPlaybackError() {
     if (!currentVideo || mode === 'off') return;
+    if (loadWatchdogTimer) { clearTimeout(loadWatchdogTimer); loadWatchdogTimer = null; }
     var token = loadToken;
     streamRetryCount++;
 
-    if (streamRetryCount === 1) {
+    if (streamRetryCount === 1 && sameVideoMidFails <= 1) {
       if (mode === 'fullscreen') setLoadingOverlay(true, 'Refreshing stream...');
       loadStreamForVideo(currentVideo, desiredHeight, true, token);
       return;
     }
 
-    if (streamRetryCount === 2 && desiredHeight > 480) {
+    if ((streamRetryCount === 2 || sameVideoMidFails === 2) && desiredHeight > 480) {
       if (mode === 'fullscreen') setLoadingOverlay(true, 'Switching to 480p fallback...');
       loadStreamForVideo(currentVideo, 480, true, token);
       return;
@@ -653,6 +669,7 @@
     if (idx !== -1 && idx + 1 < currentCandidates.length && streamRetryCount <= 4) {
       var nextCand = currentCandidates[idx + 1];
       currentVideo = nextCand;
+      sameVideoMidFails = 0;
       updateMetadataUI();
       if (mode === 'fullscreen') setLoadingOverlay(true, 'Trying alternate upload...');
       loadStreamForVideo(nextCand, 480, true, token);
@@ -691,17 +708,29 @@
     if (fsEl && fsEl !== targetEl) clearVideoSurface(fsEl);
 
     clearVideoSurface(targetEl);
+    if (loadWatchdogTimer) { clearTimeout(loadWatchdogTimer); loadWatchdogTimer = null; }
+    if (streamFetchController) { try { streamFetchController.abort(); } catch (_) {} streamFetchController = null; }
     if (mode === 'fullscreen') {
       setEmptyOverlay(false);
       setLoadingOverlay(true, 'Loading stream (' + height + 'p)...');
     }
+
+    streamFetchController = (typeof AbortController === 'function') ? new AbortController() : null;
+    var localCtrl = streamFetchController;
+    loadWatchdogTimer = setTimeout(function () {
+      if (token === loadToken && mode !== 'off') {
+        if (localCtrl) { try { localCtrl.abort(); } catch (_) {} }
+        sameVideoMidFails++;
+        handleVideoPlaybackError();
+      }
+    }, 15000);
 
     return ensureServerPort().then(function (port) {
       if (token !== loadToken || mode === 'off') return false;
       var url = 'http://127.0.0.1:' + port + '/api/video-stream?id=' + encodeURIComponent(video.id) +
         '&height=' + encodeURIComponent(height) + (bust ? '&bust=1' : '');
 
-      return fetch(url)
+      return fetch(url, localCtrl ? { signal: localCtrl.signal } : undefined)
         .then(function (r) { return r.json(); })
         .then(function (data) {
           if (token !== loadToken || mode === 'off') return false;
@@ -716,8 +745,10 @@
           targetEl.load();
           return true;
         });
-    }).catch(function () {
+    }).catch(function (err) {
       if (token !== loadToken || mode === 'off') return false;
+      if (err && err.name === 'AbortError') return false;
+      sameVideoMidFails++;
       handleVideoPlaybackError();
       return false;
     });
@@ -778,6 +809,7 @@
 
     var token = ++loadToken;
     streamRetryCount = 0;
+    sameVideoMidFails = 0;
     currentTrackKey = makeTrackKey(track);
     var override = getTrackOverride(currentTrackKey);
 
@@ -892,6 +924,8 @@
   function stopVideoMode() {
     mode = 'off';
     loadToken++;
+    if (loadWatchdogTimer) { clearTimeout(loadWatchdogTimer); loadWatchdogTimer = null; }
+    if (streamFetchController) { try { streamFetchController.abort(); } catch (_) {} streamFetchController = null; }
     stopDriftLoop();
     if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
     if (document.fullscreenElement && document.exitFullscreen) {
@@ -991,6 +1025,7 @@
     if (track) setTrackOverride(makeTrackKey(track), cand);
     currentVideo = cand;
     streamRetryCount = 0;
+    sameVideoMidFails = 0;
     loadToken++;
     closePickerDrawer();
     updateMetadataUI();

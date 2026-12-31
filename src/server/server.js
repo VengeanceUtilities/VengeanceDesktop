@@ -1169,7 +1169,7 @@ function refreshStreamUrlAsync(rawUrl) {
   }
 }
 
-function verifyStreamPlayable(streamUrl, userAgent, redirectsLeft = 3) {
+function verifyStreamPlayable(streamUrl, userAgent, redirectsLeft = 3, opts = {}) {
   return new Promise((resolve) => {
     if (!streamUrl || typeof streamUrl !== 'string') return resolve(false);
     if (streamUrl.includes('.m3u8')) return resolve(true);
@@ -1187,6 +1187,7 @@ function verifyStreamPlayable(streamUrl, userAgent, redirectsLeft = 3) {
         if (cParam === 'IOS') ua = 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)';
         else if (cParam === 'ANDROID_VR') ua = 'com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip';
       }
+      const reqRange = opts.range || 'bytes=0-1023';
       const req = https.request(streamUrl, {
         method: 'GET',
         agent: keepAliveHttpsAgent,
@@ -1194,7 +1195,7 @@ function verifyStreamPlayable(streamUrl, userAgent, redirectsLeft = 3) {
         timeout: 5000,
         headers: {
           'Host': parsed.host,
-          'Range': 'bytes=0-0',
+          'Range': reqRange,
           'User-Agent': ua,
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-us,en;q=0.5'
@@ -1203,10 +1204,18 @@ function verifyStreamPlayable(streamUrl, userAgent, redirectsLeft = 3) {
         if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirectsLeft > 0) {
           res.resume();
           const nextUrl = new URL(res.headers.location, streamUrl).toString();
-          return verifyStreamPlayable(nextUrl, ua, redirectsLeft - 1).then(done);
+          return verifyStreamPlayable(nextUrl, ua, redirectsLeft - 1, opts).then(done);
         }
         if (res.statusCode === 200 || res.statusCode === 206) {
+          const cr = String(res.headers['content-range'] || '');
+          const totalMatch = /\/(\d+)\s*$/.exec(cr);
+          const totalBytes = totalMatch ? parseInt(totalMatch[1], 10) : 0;
           res.destroy();
+          // PoToken-gated IOS URLs succeed for bytes 0..~3MB and 403 past ~3.1MB.
+          // Probe a mid-stream offset (>4.2MB) up front so long videos never stall at ~1 minute.
+          if (opts.deepCheck && totalBytes > 4200000 && reqRange === 'bytes=0-1023') {
+            return verifyStreamPlayable(streamUrl, ua, 3, { range: 'bytes=4200000-4201023', deepCheck: false }).then(done);
+          }
           return done(true);
         }
         res.destroy();
@@ -6448,7 +6457,7 @@ function googleVideoUserAgent(parsed) {
   if (c.startsWith('TVHTML5')) return GV_UA.TV;
   if (c === 'ANDROID_TESTSUITE') return GV_UA.ANDROID_TESTSUITE;
   if (c.startsWith('ANDROID')) return GV_UA.ANDROID;
-  if (c === 'WEB' || c === 'WEB_REMIX' || c === 'MWEB') return GV_UA.WEB;
+  if (c === 'WEB' || c === 'WEB_REMIX' || c === 'MWEB' || c === 'VISIONOS') return GV_UA.WEB;
   return GV_UA.IOS;
 }
 
@@ -6502,15 +6511,48 @@ async function handleGoogleVideoChunkedProxy(req, res, targetUrl, initialUrl) {
     r.end();
   });
 
+  const evictVideoCacheUrl = (u) => {
+    if (!u) return;
+    try {
+      for (const [k, v] of videoInfoCache.entries()) {
+        if (v && v.value && (v.value.rawStreamUrl === u || v.value.streamUrl === u)) {
+          videoInfoCache.delete(k);
+        }
+      }
+    } catch (_) {}
+  };
+
   const getChunk = async (pos, end, state) => {
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt > 0) {
+        state.url = targetUrl;
+        await new Promise(r => setTimeout(r, 150));
+      }
       for (const useQuery of [false, true]) {
         if (aborted) throw new Error('aborted');
-        let out;
-        try { out = await fetchChunk(pos, end, useQuery, state.url); } catch (e) { continue; }
-        if (out.redirect) { state.url = out.redirect; try { out = await fetchChunk(pos, end, useQuery, state.url); } catch (e) { continue; } }
-        if (out.pr && (out.pr.statusCode === 206 || out.pr.statusCode === 200)) return out.pr;
-        if (out.pr) out.pr.resume();
+        let curUrl = state.url;
+        let finalPr = null;
+        for (let hop = 0; hop < 5; hop++) {
+          let out;
+          try { out = await fetchChunk(pos, end, useQuery, curUrl); } catch (e) { break; }
+          if (out.redirect) {
+            curUrl = out.redirect;
+            continue;
+          }
+          finalPr = out.pr || null;
+          break;
+        }
+        if (finalPr && (finalPr.statusCode === 206 || finalPr.statusCode === 200)) {
+          state.url = curUrl;
+          return finalPr;
+        }
+        if (finalPr) {
+          if (finalPr.statusCode === 403 || finalPr.statusCode === 410) {
+            evictVideoCacheUrl(targetUrl);
+            evictVideoCacheUrl(initialUrl);
+          }
+          finalPr.resume();
+        }
       }
     }
     throw new Error('chunk refused');
@@ -9189,8 +9231,8 @@ async function fetchDirectYoutubeVideoStreamServer(videoId, maxHeight = 720) {
     const handlePlayerJson = async (data) => {
       const picked = pickVideoUrl(data);
       if (picked.isHls) return picked;
-      const ok = await verifyStreamPlayable(picked.url, c.userAgent);
-      if (!ok) throw new Error(c.clientName + ' video 403');
+      const ok = await verifyStreamPlayable(picked.url, c.userAgent, 3, { deepCheck: true });
+      if (!ok) throw new Error(c.clientName + ' video 403/poToken');
       return picked;
     };
 
@@ -9276,27 +9318,26 @@ async function handleVideoStream(res, videoId, rawHeight, bust = false) {
     lastError = String((e && e.message) || e).slice(0, 160);
   }
 
-  // 2. Fallback to yt-dlp (H.264 AVC1 MP4 preferred -> MP4 -> WebM -> progressive 18)
+  // 2. Fallback to yt-dlp (default VISIONOS/adaptive client without forcing broken clients first, then YT_EXTRACTOR_ARGS)
   if (!rawStreamUrl) {
-    const formats = [
-      'bv*[vcodec^=avc1][ext=mp4][height<=' + height + ']/bv*[ext=mp4][height<=' + height + ']/b[ext=mp4][height<=' + height + ']',
-      'bv*[height<=' + height + ']/18/b'
+    const attempts = [
+      { extArgs: null, format: 'bv*[vcodec^=avc1][ext=mp4][height<=' + height + ']/bv*[ext=mp4][height<=' + height + ']/b[ext=mp4][height<=' + height + ']' },
+      { extArgs: YT_EXTRACTOR_ARGS, format: 'bv*[vcodec^=avc1][ext=mp4][height<=' + height + ']/bv*[ext=mp4][height<=' + height + ']/b[ext=mp4][height<=' + height + ']' },
+      { extArgs: null, format: 'bv*[height<=' + height + ']/18/b' }
     ];
-    for (const format of formats) {
+    for (const att of attempts) {
       try {
-        const raw = await executeYtDlp([
-          '--no-config', '-g', '--no-warnings', '--no-playlist',
-          '--extractor-args', YT_EXTRACTOR_ARGS,
-          '-f', format,
-          'https://www.youtube.com/watch?v=' + id
-        ], 18000, { quiet: true, noCookies: true });
+        const dlpArgs = ['--no-config', '-g', '--no-warnings', '--no-playlist'];
+        if (att.extArgs) dlpArgs.push('--extractor-args', att.extArgs);
+        dlpArgs.push('-f', att.format, 'https://www.youtube.com/watch?v=' + id);
+        const raw = await executeYtDlp(dlpArgs, 18000, { quiet: true, noCookies: true });
         const urls = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('http'));
         const candidate = urls.find(u => u.includes('googlevideo.com')) || urls[0] || '';
         if (candidate) {
           let parsed = null;
           try { parsed = new URL(candidate); } catch (_) {}
           const ua = parsed && parsed.hostname.endsWith('googlevideo.com') ? googleVideoUserAgent(parsed) : GV_UA.WEB;
-          const ok = await verifyStreamPlayable(candidate, ua).catch(() => true);
+          const ok = await verifyStreamPlayable(candidate, ua, 3, { deepCheck: true }).catch(() => true);
           if (ok) {
             rawStreamUrl = candidate;
             break;
