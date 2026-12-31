@@ -20,7 +20,7 @@
   var currentTrackKey = '';
   var currentVideo = null;
   var currentCandidates = [];
-  var availCache = Object.create(null); // trackKey -> { available, video, candidates, rawCandidates }
+  var availCache = Object.create(null); // trackKey -> { available, video, candidates, rawCandidates, failedNet }
   var inflightAvail = Object.create(null);
   var loadToken = 0;
   var streamRetryCount = 0;
@@ -32,8 +32,9 @@
   var idleTimer = null;
   var flashTimer = null;
   var driftTimer = null;
+  var revealSafetyTimer = null;
+  var lastHardSeekAt = 0;
   var lastLyricText = '';
-  var activeSurfaceEl = null;
 
   function loadPrefStr(k, fallback) {
     try {
@@ -73,8 +74,21 @@
     } catch (_) {}
   }
 
+  function ensureServerPort() {
+    if (typeof state !== 'undefined' && state && state.serverPort > 0) {
+      return Promise.resolve(state.serverPort);
+    }
+    if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.getServerPort === 'function') {
+      return window.electronAPI.getServerPort().then(function (p) {
+        if (p && typeof state !== 'undefined' && state) state.serverPort = p;
+        return p || 38472;
+      }).catch(function () { return 38472; });
+    }
+    return Promise.resolve(38472);
+  }
+
   function getServerBase() {
-    var port = (typeof state !== 'undefined' && state && state.serverPort) ? state.serverPort : 38472;
+    var port = (typeof state !== 'undefined' && state && state.serverPort > 0) ? state.serverPort : 38472;
     return 'http://127.0.0.1:' + port;
   }
 
@@ -123,12 +137,12 @@
     if (!videoId) return 0;
     var map = loadJsonMap(STORAGE_OFFSETS);
     var v = Number(map[videoId]);
-    return Number.isFinite(v) ? Math.max(-15, Math.min(15, v)) : 0;
+    return Number.isFinite(v) ? Math.max(-45, Math.min(45, v)) : 0;
   }
 
   function setVideoOffset(videoId, sec) {
     if (!videoId) return;
-    var clamped = Math.round(Math.max(-15, Math.min(15, Number(sec) || 0)) * 100) / 100;
+    var clamped = Math.round(Math.max(-45, Math.min(45, Number(sec) || 0)) * 100) / 100;
     var map = loadJsonMap(STORAGE_OFFSETS);
     if (Math.abs(clamped) < 0.01) delete map[videoId];
     else map[videoId] = clamped;
@@ -167,6 +181,17 @@
     return (t && Number(t.duration)) || 0;
   }
 
+  function computeSuggestedIntroOffset() {
+    if (!currentVideo) return 0;
+    var vDur = Number(currentVideo.duration) || 0;
+    var fs = getFullscreenVideoEl();
+    if (vDur <= 0 && fs && Number.isFinite(fs.duration) && fs.duration > 0) vDur = fs.duration;
+    var tDur = getSafeDuration();
+    if (vDur <= 0 || tDur <= 0) return 0;
+    var diff = Math.round((vDur - tDur) * 2) / 2;
+    return (diff >= 2 && diff <= 75) ? diff : 0;
+  }
+
   function showHudFlash(text) {
     var elFlash = $('v-vp-hud-flash');
     if (!elFlash) return;
@@ -175,7 +200,7 @@
     if (flashTimer) clearTimeout(flashTimer);
     flashTimer = setTimeout(function () {
       elFlash.classList.add('hidden');
-    }, 900);
+    }, 950);
   }
 
   function setLoadingOverlay(show, message) {
@@ -216,13 +241,21 @@
     var tvBtn = getTvToggleBtn();
     if (tvBtn) {
       tvBtn.classList.toggle('hidden', !playable);
-      tvBtn.classList.toggle('active', mode === 'cover' || mode === 'fullscreen');
+      tvBtn.classList.toggle('active', mode !== 'off');
+      tvBtn.title = mode === 'fullscreen'
+        ? 'Close Fullscreen Video Player'
+        : 'Open Fullscreen Video Player (Right-click: Cover Video)';
     }
 
-    var rpExpand = $('btn-rp-expand-video');
     var rpVid = $('right-panel-cover-video');
-    var coverShowing = !!(rpVid && rpVid.__ready && !rpVid.classList.contains('hidden'));
-    if (rpExpand) rpExpand.classList.toggle('hidden', !coverShowing);
+    var rpExpand = $('btn-rp-expand-video');
+    var rpShowing = !!(rpVid && rpVid.__ready && !rpVid.classList.contains('hidden'));
+    if (rpExpand) rpExpand.classList.toggle('hidden', !rpShowing);
+
+    var tvVid = $('tv-cover-video');
+    var tvExpand = $('btn-tv-expand-video');
+    var tvShowing = !!(tvVid && tvVid.__ready && !tvVid.classList.contains('hidden'));
+    if (tvExpand) tvExpand.classList.toggle('hidden', !tvShowing);
   }
 
   function updateMetadataUI() {
@@ -318,21 +351,38 @@
     updateLiveLyricsStrip();
   }
 
+  function formatSignedSec(val, digits) {
+    var v = Number(val) || 0;
+    if (Math.abs(v) < 0.01) return digits === 2 ? '0.00s' : '0.0s';
+    return (v > 0 ? '+' : '') + v.toFixed(digits) + 's';
+  }
+
   function updateOffsetReadouts() {
     var vidId = currentVideo && currentVideo.id;
     var off = getVideoOffset(vidId);
     var lbl = $('v-vp-sync-label');
     var rd = $('v-vp-sync-readout');
-    var formatted = (off >= 0 ? '+' : '') + off.toFixed(1) + 's';
-    var formattedLong = (off >= 0 ? '+' : '') + off.toFixed(2) + 's';
-    if (Math.abs(off) < 0.01) {
-      formatted = '0.0s';
-      formattedLong = '0.00s';
+    if (lbl) lbl.textContent = formatSignedSec(off, 1);
+    if (rd) rd.textContent = formatSignedSec(off, 2);
+
+    var autoBtn = $('btn-vp-sync-auto');
+    if (autoBtn) {
+      var introEst = computeSuggestedIntroOffset();
+      if (introEst > 0) {
+        autoBtn.textContent = 'Intro +' + introEst.toFixed(1) + 's';
+        autoBtn.classList.remove('hidden');
+        autoBtn.classList.toggle('active', Math.abs(off - introEst) < 0.3);
+      } else {
+        autoBtn.classList.add('hidden');
+      }
     }
-    if (lbl) lbl.textContent = formatted;
-    if (rd) rd.textContent = formattedLong;
+
+    var lyrOff = (typeof window !== 'undefined' && window.VengeanceLyricsOffset) ? window.VengeanceLyricsOffset.get() : 0;
+    var lyrRd = $('v-vp-lyr-readout');
+    if (lyrRd) lyrRd.textContent = formatSignedSec(lyrOff, 2);
+
     var syncBtn = $('btn-vp-sync');
-    if (syncBtn) syncBtn.classList.toggle('active', Math.abs(off) >= 0.01);
+    if (syncBtn) syncBtn.classList.toggle('active', Math.abs(off) >= 0.01 || Math.abs(lyrOff) >= 0.01);
   }
 
   function updateProgressUI() {
@@ -368,7 +418,8 @@
       text = String(activeDom.innerText || activeDom.textContent || '').trim();
     } else if (typeof state !== 'undefined' && state && Array.isArray(state.syncedLyrics) && state.syncedLyrics.length) {
       var audio = getAudioEl();
-      var nowSec = audio ? (Number(audio.currentTime) || 0) : 0;
+      var lyrOff = (typeof window !== 'undefined' && window.VengeanceLyricsOffset) ? window.VengeanceLyricsOffset.get() : 0;
+      var nowSec = (audio ? (Number(audio.currentTime) || 0) : 0) + lyrOff;
       for (var i = state.syncedLyrics.length - 1; i >= 0; i--) {
         var line = state.syncedLyrics[i];
         if (line && typeof line.time === 'number' && line.time <= nowSec + 0.12) {
@@ -415,20 +466,22 @@
 
   function clearVideoSurface(v) {
     if (!v) return;
+    v.__clearing = true;
     v.__ready = false;
-    v.__loading = false;
     v.__revealed = false;
+    v.__pendingInitialSeek = false;
     try { v.pause(); } catch (_) {}
     v.removeAttribute('src');
     try { v.load(); } catch (_) {}
     v.classList.remove('is-ready');
     if (v.id !== 'v-fullscreen-video') v.classList.add('hidden');
+    setTimeout(function () { v.__clearing = false; }, 40);
   }
 
   function clearAllVideoSurfaces() {
+    if (revealSafetyTimer) { clearTimeout(revealSafetyTimer); revealSafetyTimer = null; }
     SURFACES.forEach(function (s) { clearVideoSurface($(s.video)); });
     clearVideoSurface(getFullscreenVideoEl());
-    activeSurfaceEl = null;
   }
 
   function getActiveVideoEl() {
@@ -439,10 +492,32 @@
     return null;
   }
 
+  function revealActiveVideoSurface(v) {
+    if (!v || v !== getActiveVideoEl()) return;
+    v.__ready = true;
+    v.__revealed = true;
+    v.__pendingInitialSeek = false;
+    if (revealSafetyTimer) { clearTimeout(revealSafetyTimer); revealSafetyTimer = null; }
+    if (v.id === 'v-fullscreen-video') {
+      v.classList.add('is-ready');
+      setLoadingOverlay(false);
+      setEmptyOverlay(false);
+    } else {
+      v.classList.remove('hidden');
+    }
+    var audio = getAudioEl();
+    if (audio && !audio.paused && v.paused && v.readyState >= 2) {
+      v.play().catch(function () {});
+    }
+    updateOffsetReadouts();
+    updateButtonsUI();
+  }
+
   function syncVideoToAudio(forceSeek) {
     var v = getActiveVideoEl();
     var audio = getAudioEl();
-    if (!v || !v.__ready || !audio) return;
+    if (!v || !audio || !v.getAttribute('src')) return;
+    if (v.readyState < 1) return;
 
     var off = currentVideo ? getVideoOffset(currentVideo.id) : 0;
     var rawTarget = (Number(audio.currentTime) || 0) + off;
@@ -458,25 +533,28 @@
 
     var baseRate = Number(audio.playbackRate) > 0 ? audio.playbackRate : 1;
     var drift = (Number(v.currentTime) || 0) - target;
+    var now = Date.now();
 
-    if (forceSeek || Math.abs(drift) > 0.42) {
-      try {
-        if (Math.abs(drift) > 0.08 && !v.seeking) {
-          v.currentTime = target;
-        }
-      } catch (_) {}
+    if (v.__pendingInitialSeek) return;
+
+    if (forceSeek || (Math.abs(drift) > 1.35 && !v.seeking && (now - lastHardSeekAt > 1600))) {
+      if (Math.abs(drift) > 0.12 && !v.seeking) {
+        lastHardSeekAt = now;
+        try { v.currentTime = target; } catch (_) {}
+      }
       v.playbackRate = baseRate;
-    } else if (!audio.paused && Math.abs(drift) > 0.09) {
-      // Soft rate nudge prevents micro-stutter from constant hard seeks
-      v.playbackRate = drift > 0 ? Math.max(0.92, baseRate * 0.96) : Math.min(1.08, baseRate * 1.04);
+    } else if (!audio.paused && !v.seeking && Math.abs(drift) > 0.08) {
+      // Smooth rate catch-up prevents keyframe decode stutters
+      var factor = Math.abs(drift) > 0.45 ? 0.14 : 0.06;
+      v.playbackRate = drift > 0 ? Math.max(0.85, baseRate * (1 - factor)) : Math.min(1.16, baseRate * (1 + factor));
     } else {
       v.playbackRate = baseRate;
     }
 
-    if (audio.paused) {
-      if (!v.paused) try { v.pause(); } catch (_) {}
-    } else {
-      if (v.paused && v.readyState >= 2) {
+    if (v.__revealed) {
+      if (audio.paused) {
+        if (!v.paused) try { v.pause(); } catch (_) {}
+      } else if (v.paused && v.readyState >= 2) {
         v.play().catch(function () {});
       }
     }
@@ -486,39 +564,70 @@
     if (!v || v.__vpBound) return;
     v.__vpBound = true;
 
-    v.addEventListener('canplay', function () {
-      if (!v.getAttribute('src')) return;
-      v.__ready = true;
-      v.__revealed = true;
+    v.addEventListener('loadeddata', function () {
+      if (v.__clearing || !v.getAttribute('src') || v !== getActiveVideoEl()) return;
       streamRetryCount = 0;
-      if (v === getActiveVideoEl()) {
-        if (v.id === 'v-fullscreen-video') {
-          v.classList.add('is-ready');
-          setLoadingOverlay(false);
-          setEmptyOverlay(false);
-        } else {
-          v.classList.remove('hidden');
+      var audio = getAudioEl();
+      var off = currentVideo ? getVideoOffset(currentVideo.id) : 0;
+      var target = Math.max(0, ((audio && Number(audio.currentTime)) || 0) + off);
+      var dur = Number(v.duration);
+      if (Number.isFinite(dur) && dur > 0.5) target = Math.min(dur - 0.15, target);
+
+      if (Math.abs((Number(v.currentTime) || 0) - target) > 0.35) {
+        // Seek silently while poster/dark stage stays visible so 0:00 intro never flashes
+        v.__pendingInitialSeek = true;
+        lastHardSeekAt = Date.now();
+        try { v.currentTime = target; } catch (_) {
+          revealActiveVideoSurface(v);
+          return;
         }
-        syncVideoToAudio(true);
-        updateButtonsUI();
+        if (revealSafetyTimer) clearTimeout(revealSafetyTimer);
+        revealSafetyTimer = setTimeout(function () {
+          if (v === getActiveVideoEl() && v.__pendingInitialSeek) {
+            revealActiveVideoSurface(v);
+          }
+        }, 1200);
+      } else {
+        revealActiveVideoSurface(v);
+      }
+    });
+
+    v.addEventListener('seeked', function () {
+      if (v.__clearing || v !== getActiveVideoEl()) return;
+      if (v.__pendingInitialSeek) {
+        revealActiveVideoSurface(v);
+      }
+    });
+
+    v.addEventListener('canplay', function () {
+      if (v.__clearing || !v.getAttribute('src') || v !== getActiveVideoEl()) return;
+      streamRetryCount = 0;
+      if (!v.__pendingInitialSeek && !v.__revealed) {
+        revealActiveVideoSurface(v);
       }
     });
 
     v.addEventListener('waiting', function () {
-      if (v === getActiveVideoEl() && mode === 'fullscreen') {
+      if (v === getActiveVideoEl() && mode === 'fullscreen' && !v.__pendingInitialSeek) {
         setLoadingOverlay(true, 'Buffering video...');
       }
     });
 
     v.addEventListener('playing', function () {
-      if (v === getActiveVideoEl() && mode === 'fullscreen') {
-        v.classList.add('is-ready');
-        setLoadingOverlay(false);
+      if (v === getActiveVideoEl()) {
+        if (v.__pendingInitialSeek) revealActiveVideoSurface(v);
+        if (mode === 'fullscreen') {
+          v.classList.add('is-ready');
+          setLoadingOverlay(false);
+        }
       }
     });
 
     v.addEventListener('error', function () {
-      if (!v.getAttribute('src') || v !== getActiveVideoEl()) return;
+      if (v.__clearing || !v.getAttribute('src') || v !== getActiveVideoEl()) return;
+      try {
+        console.warn('[video-mode] media error code=', v.error && v.error.code, v.error && v.error.message);
+      } catch (_) {}
       handleVideoPlaybackError();
     });
   }
@@ -528,21 +637,18 @@
     var token = loadToken;
     streamRetryCount++;
 
-    // 1. First failure -> bypass server URL cache (stale signed googlevideo URL)
     if (streamRetryCount === 1) {
       if (mode === 'fullscreen') setLoadingOverlay(true, 'Refreshing stream...');
       loadStreamForVideo(currentVideo, desiredHeight, true, token);
       return;
     }
 
-    // 2. Second failure -> step down to 480p MP4
     if (streamRetryCount === 2 && desiredHeight > 480) {
       if (mode === 'fullscreen') setLoadingOverlay(true, 'Switching to 480p fallback...');
       loadStreamForVideo(currentVideo, 480, true, token);
       return;
     }
 
-    // 3. Try next candidate in list if available
     var idx = currentCandidates.findIndex(function (c) { return c.id === currentVideo.id; });
     if (idx !== -1 && idx + 1 < currentCandidates.length && streamRetryCount <= 4) {
       var nextCand = currentCandidates[idx + 1];
@@ -554,16 +660,21 @@
     }
 
     setLoadingOverlay(false);
-    if (mode === 'fullscreen') {
+    if (mode !== 'fullscreen') {
+      // Instead of shutting down abruptly in cover mode, open Fullscreen Picker cleanly
+      openFullscreenVideo();
       setEmptyOverlay(
         true,
-        'Could not load this video stream',
-        'Try choosing another upload or lowering quality to 480p.'
+        'Stream could not play automatically',
+        'Pick another upload or adjust quality below.'
       );
-    } else {
-      if (typeof showToast === 'function') showToast('Video stream unavailable', 'error', 2400);
-      stopVideoMode();
+      return;
     }
+    setEmptyOverlay(
+      true,
+      'Could not load this video stream',
+      'Try choosing another upload or lowering quality to 480p.'
+    );
   }
 
   function loadStreamForVideo(video, height, bust, token) {
@@ -572,7 +683,6 @@
     if (!targetEl) return Promise.resolve(false);
     attachVideoSurfaceHandlers(targetEl);
 
-    // Pause non-active surfaces so Chromium decodes only one stream at a time
     SURFACES.forEach(function (s) {
       var elS = $(s.video);
       if (elS && elS !== targetEl) clearVideoSurface(elS);
@@ -581,34 +691,36 @@
     if (fsEl && fsEl !== targetEl) clearVideoSurface(fsEl);
 
     clearVideoSurface(targetEl);
-    activeSurfaceEl = targetEl;
     if (mode === 'fullscreen') {
       setEmptyOverlay(false);
       setLoadingOverlay(true, 'Loading stream (' + height + 'p)...');
     }
 
-    var url = getServerBase() + '/api/video-stream?id=' + encodeURIComponent(video.id) +
-      '&height=' + encodeURIComponent(height) + (bust ? '&bust=1' : '');
+    return ensureServerPort().then(function (port) {
+      if (token !== loadToken || mode === 'off') return false;
+      var url = 'http://127.0.0.1:' + port + '/api/video-stream?id=' + encodeURIComponent(video.id) +
+        '&height=' + encodeURIComponent(height) + (bust ? '&bust=1' : '');
 
-    return fetch(url)
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (token !== loadToken || mode === 'off') return false;
-        if (!data || !data.success || !data.streamUrl) {
-          throw new Error((data && data.error) || 'No video stream');
-        }
-        targetEl.muted = true;
-        targetEl.playsInline = true;
-        targetEl.preload = 'auto';
-        targetEl.src = data.streamUrl;
-        targetEl.load();
-        return true;
-      })
-      .catch(function () {
-        if (token !== loadToken || mode === 'off') return false;
-        handleVideoPlaybackError();
-        return false;
-      });
+      return fetch(url)
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (token !== loadToken || mode === 'off') return false;
+          if (!data || !data.success || !data.streamUrl) {
+            throw new Error((data && data.error) || 'No video stream');
+          }
+          targetEl.__clearing = false;
+          targetEl.muted = true;
+          targetEl.playsInline = true;
+          targetEl.preload = 'auto';
+          targetEl.src = data.streamUrl;
+          targetEl.load();
+          return true;
+        });
+    }).catch(function () {
+      if (token !== loadToken || mode === 'off') return false;
+      handleVideoPlaybackError();
+      return false;
+    });
   }
 
   function fetchAvailabilityForTrack(track, bust) {
@@ -616,37 +728,42 @@
     var key = makeTrackKey(track);
     if (!key) return Promise.resolve({ available: false, candidates: [] });
 
-    if (!bust && availCache[key]) return Promise.resolve(availCache[key]);
+    if (!bust && availCache[key] && !availCache[key].failedNet) return Promise.resolve(availCache[key]);
     if (!bust && inflightAvail[key]) return inflightAvail[key];
 
-    var dur = Number(track.duration) || getSafeDuration() || 0;
-    var qs = 'title=' + encodeURIComponent(track.title || '') +
-      '&artist=' + encodeURIComponent(track.artist || '') +
-      '&duration=' + encodeURIComponent(dur) +
-      (track.id ? '&id=' + encodeURIComponent(track.id) : '') +
-      (track.url ? '&url=' + encodeURIComponent(track.url) : '') +
-      (track.platform ? '&platform=' + encodeURIComponent(track.platform) : '') +
-      (bust ? '&bust=1' : '');
+    var p = ensureServerPort().then(function (port) {
+      var dur = Number(track.duration) || getSafeDuration() || 0;
+      var qs = 'title=' + encodeURIComponent(track.title || '') +
+        '&artist=' + encodeURIComponent(track.artist || '') +
+        '&duration=' + encodeURIComponent(dur) +
+        (track.id ? '&id=' + encodeURIComponent(track.id) : '') +
+        (track.url ? '&url=' + encodeURIComponent(track.url) : '') +
+        (track.platform ? '&platform=' + encodeURIComponent(track.platform) : '') +
+        (bust ? '&bust=1' : '');
 
-    var p = fetch(getServerBase() + '/api/video-available?' + qs)
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        var normalized = {
-          available: !!(data && data.available && data.video && data.video.id),
-          video: (data && data.video) || null,
-          candidates: (data && Array.isArray(data.candidates)) ? data.candidates : [],
-          rawCandidates: (data && Array.isArray(data.rawCandidates)) ? data.rawCandidates : []
-        };
-        availCache[key] = normalized;
-        if (key === currentTrackKey) updateButtonsUI();
-        return normalized;
-      })
-      .catch(function () {
-        return { available: false, video: null, candidates: [], rawCandidates: [] };
-      })
-      .finally(function () {
-        delete inflightAvail[key];
-      });
+      return fetch('http://127.0.0.1:' + port + '/api/video-available?' + qs)
+        .then(function (r) {
+          if (!r.ok) throw new Error('status ' + r.status);
+          return r.json();
+        })
+        .then(function (data) {
+          var normalized = {
+            available: !!(data && data.available && data.video && data.video.id),
+            video: (data && data.video) || null,
+            candidates: (data && Array.isArray(data.candidates)) ? data.candidates : [],
+            rawCandidates: (data && Array.isArray(data.rawCandidates)) ? data.rawCandidates : [],
+            failedNet: false
+          };
+          availCache[key] = normalized;
+          if (key === currentTrackKey) updateButtonsUI();
+          return normalized;
+        });
+    }).catch(function () {
+      // Do not permanently cache transient network/startup failures
+      return { available: false, video: null, candidates: [], rawCandidates: [], failedNet: true };
+    }).finally(function () {
+      delete inflightAvail[key];
+    });
 
     inflightAvail[key] = p;
     return p;
@@ -676,7 +793,6 @@
     if (override) {
       currentVideo = override;
       currentCandidates = [override];
-      // Warm candidate list in background so Switch drawer is populated
       fetchAvailabilityForTrack(track, false).then(function (res) {
         if (token !== loadToken) return;
         var extra = (res.candidates && res.candidates.length) ? res.candidates : (res.rawCandidates || []);
@@ -704,16 +820,14 @@
         clearAllVideoSurfaces();
         updateMetadataUI();
         setLoadingOverlay(false);
-        if (mode === 'fullscreen') {
-          setEmptyOverlay(
-            true,
-            'No automatic music video match',
-            'Search YouTube or paste a video link to pick the right video.'
-          );
-        } else {
-          if (typeof showToast === 'function') showToast('No automatic video match found for this track', 'info', 2200);
-          stopVideoMode();
+        if (mode !== 'fullscreen') {
+          openFullscreenVideo();
         }
+        setEmptyOverlay(
+          true,
+          'No automatic music video match',
+          'Search YouTube or paste a video link to pick the right video.'
+        );
         return;
       }
 
@@ -747,13 +861,14 @@
       if (typeof showToast === 'function') showToast('Play an online track to open Video Player', 'info', 2200);
       return;
     }
+    var wasSame = (mode === 'fullscreen');
     mode = 'fullscreen';
     var overlay = getOverlay();
     if (overlay) overlay.classList.remove('hidden');
     closePickerDrawer();
     closeSyncPopover();
     startDriftLoop();
-    activateForCurrentTrack(false);
+    if (!wasSame || !currentVideo) activateForCurrentTrack(false);
     resetIdleTimer();
   }
 
@@ -892,14 +1007,16 @@
     var list = $('v-vp-picker-list');
     if (list) list.innerHTML = '<div style="padding:18px;text-align:center;opacity:0.7;font-size:12.5px;">Searching YouTube...</div>';
 
-    var track = getCurrentTrack();
-    var dur = getSafeDuration() || (track && track.duration) || 0;
-    var qs = 'q=' + encodeURIComponent(q) +
-      (track && track.title ? '&title=' + encodeURIComponent(track.title) : '') +
-      (track && track.artist ? '&artist=' + encodeURIComponent(track.artist) : '') +
-      '&duration=' + encodeURIComponent(dur);
+    ensureServerPort().then(function (port) {
+      var track = getCurrentTrack();
+      var dur = getSafeDuration() || (track && track.duration) || 0;
+      var qs = 'q=' + encodeURIComponent(q) +
+        (track && track.title ? '&title=' + encodeURIComponent(track.title) : '') +
+        (track && track.artist ? '&artist=' + encodeURIComponent(track.artist) : '') +
+        '&duration=' + encodeURIComponent(dur);
 
-    fetch(getServerBase() + '/api/video-search?' + qs)
+      return fetch('http://127.0.0.1:' + port + '/api/video-search?' + qs);
+    })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         var res = (data && Array.isArray(data.results)) ? data.results : [];
@@ -949,29 +1066,39 @@
       });
     }
 
+    // Both Playbar camera & TV-Karaoke camera open the Fullscreen Video Player on click!
     var tvBtn = getTvToggleBtn();
     if (tvBtn && !tvBtn.__vpBound) {
       tvBtn.__vpBound = true;
       tvBtn.addEventListener('click', function () {
+        if (mode === 'fullscreen') stopVideoMode();
+        else openFullscreenVideo();
+      });
+      tvBtn.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
         if (mode === 'cover') stopVideoMode();
         else openCoverVideo();
       });
     }
 
-    var rpExpand = $('btn-rp-expand-video');
-    if (rpExpand && !rpExpand.__vpBound) {
-      rpExpand.__vpBound = true;
-      rpExpand.addEventListener('click', function (e) {
-        e.stopPropagation();
-        openFullscreenVideo();
-      });
-    }
+    ['btn-rp-expand-video', 'btn-tv-expand-video'].forEach(function (expId) {
+      var btnExp = $(expId);
+      if (btnExp && !btnExp.__vpBound) {
+        btnExp.__vpBound = true;
+        btnExp.addEventListener('click', function (e) {
+          e.stopPropagation();
+          openFullscreenVideo();
+        });
+      }
+    });
 
-    var rpVid = $('right-panel-cover-video');
-    if (rpVid && !rpVid.__vpDblBound) {
-      rpVid.__vpDblBound = true;
-      rpVid.addEventListener('dblclick', function () { openFullscreenVideo(); });
-    }
+    ['right-panel-cover-video', 'tv-cover-video'].forEach(function (vidId) {
+      var elV = $(vidId);
+      if (elV && !elV.__vpDblBound) {
+        elV.__vpDblBound = true;
+        elV.addEventListener('dblclick', function () { openFullscreenVideo(); });
+      }
+    });
 
     var overlay = getOverlay();
     if (!overlay || overlay.__vpBound) return;
@@ -1039,11 +1166,36 @@
     bind('btn-vp-sync-reset', function () {
       if (currentVideo) setVideoOffset(currentVideo.id, 0);
     });
+    bind('btn-vp-sync-auto', function () {
+      if (!currentVideo) return;
+      var est = computeSuggestedIntroOffset();
+      if (est > 0) {
+        setVideoOffset(currentVideo.id, est);
+        showHudFlash('Video Intro +' + est.toFixed(1) + 's');
+      }
+    });
     document.querySelectorAll('#v-vp-sync-popover [data-vp-offset-delta]').forEach(function (b) {
       b.addEventListener('click', function () {
         if (!currentVideo) return;
         var delta = parseFloat(b.getAttribute('data-vp-offset-delta')) || 0;
         setVideoOffset(currentVideo.id, getVideoOffset(currentVideo.id) + delta);
+      });
+    });
+
+    bind('btn-vp-lyr-reset', function () {
+      if (window.VengeanceLyricsOffset) {
+        window.VengeanceLyricsOffset.set(0);
+        updateOffsetReadouts();
+        updateLiveLyricsStrip();
+      }
+    });
+    document.querySelectorAll('#v-vp-sync-popover [data-vp-lyr-delta]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!window.VengeanceLyricsOffset) return;
+        var delta = parseFloat(b.getAttribute('data-vp-lyr-delta')) || 0;
+        window.VengeanceLyricsOffset.delta(delta);
+        updateOffsetReadouts();
+        updateLiveLyricsStrip();
       });
     });
 
@@ -1072,7 +1224,6 @@
       });
     }
 
-    // Transport controls
     bind('btn-vp-play', function () { if (typeof togglePlayPause === 'function') togglePlayPause(); });
     bind('btn-vp-prev', function () { if (typeof playPrev === 'function') playPrev(); });
     bind('btn-vp-next', function () { if (typeof playNext === 'function') playNext(); });
@@ -1116,7 +1267,6 @@
       seekSlider.addEventListener('change', stopDrag);
     }
 
-    // Observe main playbar buttons so shuffle/repeat/fav/mute stay in sync
     ['btn-shuffle', 'btn-repeat', 'btn-toggle-fav', 'volume-muted-icon'].forEach(function (id) {
       var target = $(id);
       if (target && typeof MutationObserver === 'function') {
@@ -1127,7 +1277,7 @@
       }
     });
 
-    // Observe TV Karaoke visibility so cover-mode smoothly swaps between right-panel and tv-karaoke surfaces
+    // Observe TV Karaoke visibility so cover-mode cleanly swaps surfaces without leaving #tv-cover-video orphaned
     var tvkEl = $('tv-karaoke');
     if (tvkEl && typeof MutationObserver === 'function') {
       var prevTvOpen = isTvOpen();
@@ -1143,7 +1293,6 @@
       }).observe(tvkEl, { attributes: true, attributeFilter: ['class'] });
     }
 
-    // Global keyboard shortcuts while Fullscreen Video Player is open (capture phase prevents double-toggles)
     window.addEventListener('keydown', function (e) {
       if (mode !== 'fullscreen') return;
       var activeTag = document.activeElement && document.activeElement.tagName;
@@ -1249,6 +1398,7 @@
         currentTrackKey = nextKey;
         currentVideo = null;
         currentCandidates = [];
+        if (window.VengeanceLyricsOffset) window.VengeanceLyricsOffset.syncUI();
 
         if (!isPlayableOnlineTrack(track)) {
           if (mode !== 'off') stopVideoMode();
@@ -1256,7 +1406,6 @@
           return;
         }
 
-        // Pre-warm availability lookup cleanly in background for current online track
         fetchAvailabilityForTrack(track, false);
         updateButtonsUI();
 
@@ -1266,7 +1415,6 @@
       }
     };
 
-    // React immediately via MutationObserver on playbar title AND low-cost safety poll
     var titleEl = $('playbar-title');
     if (titleEl && typeof MutationObserver === 'function') {
       new MutationObserver(poll).observe(titleEl, { childList: true, characterData: true, subtree: true });

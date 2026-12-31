@@ -1009,10 +1009,10 @@ window.updateLyricsBadge = updateLyricsBadge;
 
       if (line.time >= 0) {
         div.addEventListener('click', () => {
-          const seekTime = getLineStartTime(index);
-          if (el.nativeAudio && seekTime >= 0) el.nativeAudio.currentTime = seekTime;
+          const seekTime = Math.max(0, getLineStartTime(index) - getCurrentTrackLyricsOffset());
+          if (el.nativeAudio) el.nativeAudio.currentTime = seekTime;
           if (typeof updateSyncedLyricsHighlight === 'function') {
-            updateSyncedLyricsHighlight(seekTime >= 0 ? seekTime : (el.nativeAudio?.currentTime || 0));
+            updateSyncedLyricsHighlight(seekTime);
           }
         });
       }
@@ -1027,6 +1027,7 @@ window.updateLyricsBadge = updateLyricsBadge;
     if (el.nativeAudio) updateSyncedLyricsHighlight(el.nativeAudio.currentTime || 0);
     renderMiniLyrics();
     tagWrappedLyricRows(el.lyricsContainer);
+    syncLyricsOffsetUI();
     if (typeof updateTvkLyricsStatus === 'function') updateTvkLyricsStatus();
   }
   window.renderLyricsView = renderLyricsView;
@@ -1089,8 +1090,8 @@ window.updateLyricsBadge = updateLyricsBadge;
       }
       if (line.time >= 0) {
         div.addEventListener('click', () => {
-          const seekTime = getLineStartTime(index);
-          if (el.nativeAudio && seekTime >= 0) el.nativeAudio.currentTime = seekTime;
+          const seekTime = Math.max(0, getLineStartTime(index) - getCurrentTrackLyricsOffset());
+          if (el.nativeAudio) el.nativeAudio.currentTime = seekTime;
         });
       }
       container.appendChild(div);
@@ -1135,6 +1136,62 @@ window.updateLyricsBadge = updateLyricsBadge;
     return -1;
   }
 
+  var LYRICS_OFFSETS_KEY = 'vengeance_lyrics_offsets';
+  function getLyricsOffsetTrackKey() {
+    const t = state && state.currentTrack;
+    if (!t || !t.title) return '';
+    return String(t.artist || '').trim().toLowerCase() + '|' + String(t.title || '').trim().toLowerCase();
+  }
+  function loadLyricsOffsetsMap() {
+    try {
+      const m = JSON.parse(localStorage.getItem(LYRICS_OFFSETS_KEY) || '{}');
+      return m && typeof m === 'object' ? m : {};
+    } catch (_) { return {}; }
+  }
+  function getCurrentTrackLyricsOffset() {
+    const key = getLyricsOffsetTrackKey();
+    if (!key) return 0;
+    const val = Number(loadLyricsOffsetsMap()[key]);
+    return Number.isFinite(val) ? Math.max(-30, Math.min(30, val)) : 0;
+  }
+  function syncLyricsOffsetUI() {
+    const off = getCurrentTrackLyricsOffset();
+    const label = Math.abs(off) < 0.01 ? '0.0s' : ((off > 0 ? '+' : '') + off.toFixed(1) + 's');
+    const tvVal = document.getElementById('val-tvk-lyrics-offset');
+    if (tvVal) tvVal.textContent = label;
+    const tvReset = document.getElementById('btn-tvk-lyr-reset');
+    if (tvReset) tvReset.textContent = label;
+  }
+  function setCurrentTrackLyricsOffset(sec) {
+    const key = getLyricsOffsetTrackKey();
+    if (!key) return 0;
+    const clamped = Math.round(Math.max(-30, Math.min(30, Number(sec) || 0)) * 100) / 100;
+    const map = loadLyricsOffsetsMap();
+    if (Math.abs(clamped) < 0.01) delete map[key];
+    else map[key] = clamped;
+    try {
+      const keys = Object.keys(map);
+      if (keys.length > 200) {
+        const trimmed = {};
+        keys.slice(keys.length - 200).forEach(k => { trimmed[k] = map[k]; });
+        localStorage.setItem(LYRICS_OFFSETS_KEY, JSON.stringify(trimmed));
+      } else {
+        localStorage.setItem(LYRICS_OFFSETS_KEY, JSON.stringify(map));
+      }
+    } catch (_) {}
+    syncLyricsOffsetUI();
+    state.forceLyricsScroll = true;
+    state.forceSnapLyrics = true;
+    if (el.nativeAudio) updateSyncedLyricsHighlight(el.nativeAudio.currentTime || 0);
+    return clamped;
+  }
+  window.VengeanceLyricsOffset = {
+    get: getCurrentTrackLyricsOffset,
+    set: setCurrentTrackLyricsOffset,
+    delta: (d) => setCurrentTrackLyricsOffset(getCurrentTrackLyricsOffset() + (Number(d) || 0)),
+    syncUI: syncLyricsOffsetUI
+  };
+
   function updateMiniLyricsHighlight(currentTime) {
     if (state.isTvKaraokeOpen) return;
     if (!document.body.classList.contains('mini') || !document.body.classList.contains('mini-lyrics-on')) return;
@@ -1142,6 +1199,7 @@ window.updateLyricsBadge = updateLyricsBadge;
     const container = document.getElementById('mini-lyrics-container');
     if (!container || container.offsetParent === null) return;
 
+    currentTime = (Number(currentTime) || 0) + getCurrentTrackLyricsOffset();
     const validLines = getCachedValidLines();
     const lookAhead = state.isCustomLyrics ? 0.25 : 0.0;
     const matchTime = currentTime + lookAhead;
@@ -2351,6 +2409,7 @@ window.updateLyricsBadge = updateLyricsBadge;
     if (typeof updateMiniLyricsHighlight === 'function') updateMiniLyricsHighlight(currentTime);
     if (!state.syncedLyrics || state.syncedLyrics.length === 0 || !state.isWindowVisible) return;
 
+    currentTime = (Number(currentTime) || 0) + getCurrentTrackLyricsOffset();
     const validLines = getCachedValidLines();
     const lookAhead = state.isCustomLyrics ? 0.25 : 0.0;
     const matchTime = currentTime + lookAhead;
@@ -4152,9 +4211,22 @@ window.updateLyricsBadge = updateLyricsBadge;
       sliderBarVizSens.addEventListener('change', onSensInput);
     }
 
+    document.querySelectorAll('[data-tvk-lyr-delta]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = parseFloat(btn.getAttribute('data-tvk-lyr-delta')) || 0;
+        setCurrentTrackLyricsOffset(getCurrentTrackLyricsOffset() + delta);
+      });
+    });
+    const btnTvkLyrReset = document.getElementById('btn-tvk-lyr-reset');
+    if (btnTvkLyrReset) {
+      btnTvkLyrReset.addEventListener('click', () => setCurrentTrackLyricsOffset(0));
+    }
+    syncLyricsOffsetUI();
+
     if (btnReset) {
       btnReset.addEventListener('click', () => {
         saveTvk(TVK_DEFAULTS);
+        setCurrentTrackLyricsOffset(0);
         updateTvkVisualizerSetting(true);
         updateTvkVisualizerLyricsSetting(true);
         updateTvkVisualizerOpacity(85);

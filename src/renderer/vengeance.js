@@ -1453,6 +1453,7 @@
 
     const coverContainer = document.getElementById('cover-container');
     const tvCover = document.getElementById('tv-cover');
+    const tvCoverVideo = document.getElementById('tv-cover-video');
     let tvCoverWrap = null;
     if (tvCover && tvCover.parentElement) {
       tvCoverWrap = document.getElementById('v-tv-cover-stage');
@@ -1462,6 +1463,9 @@
         tvCoverWrap.className = 'v-tv-cover-stage';
         tvCover.parentElement.insertBefore(tvCoverWrap, tvCover);
         tvCoverWrap.appendChild(tvCover);
+      }
+      if (tvCoverVideo && tvCoverVideo.parentElement !== tvCoverWrap) {
+        tvCoverWrap.appendChild(tvCoverVideo);
       }
     }
 

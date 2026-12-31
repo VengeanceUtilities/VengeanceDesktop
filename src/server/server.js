@@ -9028,12 +9028,16 @@ async function fetchDirectYoutubeVideoStreamServer(videoId, maxHeight = 720) {
       const h = Number(f.height) || 0;
       const mime = (f.mimeType || '').toLowerCase();
       const isAvc = mime.includes('avc1');
+      const isVp9 = mime.includes('vp09') || mime.includes('vp9') || mime.includes('vp8');
+      const isUnsupportedOnWin = mime.includes('hev1') || mime.includes('hvc1') || mime.includes('av01');
       const isMp4 = mime.includes('video/mp4');
       const isWebm = mime.includes('video/webm');
       if (h > maxHeight + 40) return -10000 - h;
       let s = h * 2;
-      if (isAvc && isMp4) s += 6000;
-      else if (isMp4) s += 3500;
+      if (isAvc && isMp4) s += 8000;
+      else if (isVp9 && isWebm) s += 5500;
+      else if (isUnsupportedOnWin) s -= 4000;
+      else if (isMp4) s += 2500;
       else if (isWebm) s += 1800;
       if (f._muxed && h >= 360) s += 400;
       if (Number(f.fps) >= 50) s += 50;

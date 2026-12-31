@@ -5055,6 +5055,19 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
           </div>
           <input type="range" class="pill-range" id="tvk-bg-blur" min="0" max="60" step="2" value="22">
         </div>
+        <div class="tvk-row">
+          <div class="tvk-row-header">
+            <span class="tvk-label" data-i18n>Lyrics timing offset</span>
+            <span class="tvk-val" id="val-tvk-lyrics-offset">0.0s</span>
+          </div>
+          <div class="v-vp-sync-controls" style="margin-top:4px;">
+            <button type="button" class="v-vp-pill-btn" data-tvk-lyr-delta="-1">-1s</button>
+            <button type="button" class="v-vp-pill-btn" data-tvk-lyr-delta="-0.5">-0.5s</button>
+            <button type="button" class="v-vp-pill-btn" id="btn-tvk-lyr-reset" data-i18n>0.0s</button>
+            <button type="button" class="v-vp-pill-btn" data-tvk-lyr-delta="0.5">+0.5s</button>
+            <button type="button" class="v-vp-pill-btn" data-tvk-lyr-delta="1">+1s</button>
+          </div>
+        </div>
         <div class="tvk-actions">
           <button type="button" id="btn-tvk-reset">Reset</button>
         </div>
@@ -5065,8 +5078,13 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
     </div>
     <div class="tv-karaoke-layout">
       <div class="tv-side">
-        <img class="tv-cover" id="tv-cover" alt="">
-        <video class="tv-cover tv-cover-video hidden" id="tv-cover-video" muted playsinline preload="none"></video>
+        <div class="v-tv-cover-stage" id="v-tv-cover-stage">
+          <img class="tv-cover" id="tv-cover" alt="">
+          <video class="tv-cover tv-cover-video hidden" id="tv-cover-video" muted playsinline preload="none"></video>
+          <button type="button" class="rp-video-expand-btn hidden" id="btn-tv-expand-video" title="Open Fullscreen Video Player" aria-label="Open Fullscreen Video Player">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+        </div>
         <div class="tv-karaoke-meta" id="tv-karaoke-meta">
           <div class="tv-karaoke-title" id="tv-karaoke-title"></div>
           <div class="tv-karaoke-artist" id="tv-karaoke-artist"></div>
@@ -5185,16 +5203,34 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
     <div class="v-vp-sync-popover hidden" id="v-vp-sync-popover">
       <div class="v-vp-pop-head">
         <span data-i18n>Video Sync Offset</span>
-        <button type="button" class="v-vp-pill-btn" id="btn-vp-sync-reset" data-i18n>Reset</button>
+        <div style="display:flex;gap:4px;">
+          <button type="button" class="v-vp-pill-btn hidden" id="btn-vp-sync-auto" title="Match music video intro delay">Auto Intro</button>
+          <button type="button" class="v-vp-pill-btn" id="btn-vp-sync-reset" data-i18n>Reset</button>
+        </div>
       </div>
       <div class="v-vp-sync-controls">
+        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="-5">-5s</button>
         <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="-1">-1s</button>
-        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="-0.25">-0.25s</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="-0.25">-0.25</button>
         <span class="v-vp-sync-readout" id="v-vp-sync-readout">0.00s</span>
-        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="0.25">+0.25s</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="0.25">+0.25</button>
         <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="1">+1s</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="5">+5s</button>
       </div>
-      <div class="v-vp-sync-hint" data-i18n>Shifts video timing relative to audio (intro skits).</div>
+      <div class="v-vp-sync-hint" data-i18n>Shifts video timing relative to audio (for intro skits).</div>
+      <div class="v-vp-pop-head" style="margin-top:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+        <span data-i18n>Lyrics Sync Offset</span>
+        <button type="button" class="v-vp-pill-btn" id="btn-vp-lyr-reset" data-i18n>Reset</button>
+      </div>
+      <div class="v-vp-sync-controls">
+        <button type="button" class="v-vp-pill-btn" data-vp-lyr-delta="-5">-5s</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-lyr-delta="-1">-1s</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-lyr-delta="-0.25">-0.25</button>
+        <span class="v-vp-sync-readout" id="v-vp-lyr-readout">0.00s</span>
+        <button type="button" class="v-vp-pill-btn" data-vp-lyr-delta="0.25">+0.25</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-lyr-delta="1">+1s</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-lyr-delta="5">+5s</button>
+      </div>
     </div>
 
     <div class="v-vp-picker-drawer hidden" id="v-vp-picker-drawer">
