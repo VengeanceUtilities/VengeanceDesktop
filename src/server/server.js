@@ -15,6 +15,7 @@ const { spawn } = require("child_process");
 const { StringDecoder } = require("string_decoder");
 const dns = require('dns');
 const net = require('net');
+const videoMatch = require('./video-match');
 
 // Names used by builds before the Vengeance rename, kept for compatibility with
 // existing libraries and clients.
@@ -8544,165 +8545,259 @@ function videoCacheSet(key, value) {
 }
 
 function normalizeVideoText(value) {
-  return String(value || '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+  return videoMatch.normalizeVideoText(value);
 }
 
-const VIDEO_NEGATIVE_WORDS = [
-  'lyrics', 'lyric video', 'karaoke', 'instrumental', 'reaction', 'tutorial',
-  'nightcore', 'slowed', 'sped up', 'speed up', '8d audio', 'remix', 'mashup',
-  'cover', 'live at', 'concert', 'acapella', 'acoustic version', 'behind the scenes',
-  'sub espanol', 'espanol', 'spanish', 'subtitulado', 'letra', 'legendado', 'portugues',
-  'deutsch', 'francais', 'italiano', 'turkce', 'translation', 'translated', 'hindi',
-  'arabe', 'polskie', 'nederlands', 'svenska', 'suomi'
-];
-
-// Everything that makes a clip something other than the original music video:
-// lyric clips, anime/AMV edits, edits, slowed/nightcore versions, fan uploads.
-const VIDEO_REJECT_WORDS = VIDEO_NEGATIVE_WORDS.concat([
-  'amv', 'anime', 'edit', 'edits', 'fanmade', 'fan made', 'montage', 'type beat',
-  '8d', 'bass boosted', 'extended', 'reverb', 'loop', 'looped', '1 hour', '10 hours',
-  'teaser', 'trailer', 'snippet', 'preview', 'leak', 'unreleased', 'demo',
-  'vocal cover', 'ai cover', 'ai generated', 'spedup', 'slowed reverb',
-  'live', 'live performance', 'performance', 'vmas', 'coachella', 'remaster',
-  'vertical video', 'behind the scenes', 'recap', 'interview', 'unboxing'
-]);
-
-// Auto-generated topic channels upload the album audio, never the official video.
-const VIDEO_GENERIC_CHANNEL_WORDS = ['topic', 'vevo', 'records', 'music', 'label', 'release'];
-
-function videoWordHit(text, word) {
-  if (!text || !word) return false;
-  const padded = ' ' + text + ' ';
-  return padded.indexOf(' ' + word + ' ') !== -1;
+function extractVideoYtId(raw) {
+  const s = String(raw || '').trim()
+    .replace(/^(?:youtube_|yt_)/i, '')
+    .replace(/\/shorts\/([A-Za-z0-9_-]{11})(?:[?&#/]|$)/, '/watch?v=$1');
+  return extractYtIdFromAny(s);
 }
 
-function isRejectedVideoTitle(cTitle) {
-  for (const word of VIDEO_REJECT_WORDS) {
-    if (videoWordHit(cTitle, word)) return true;
-  }
-  return false;
+function stripYoutubeVideoOwner(rawOwner) {
+  return String(rawOwner || '').trim();
 }
 
-const VIDEO_ARTIST_STOPWORDS = new Set(['the', 'a', 'an', 'and', 'of', 'feat', 'ft', 'with', 'vs', 'dj', 'the', 'prod']);
+function searchRawYoutubeVideos(query, limit = 15) {
+  return new Promise((resolve) => {
+    const bodyPayload = JSON.stringify({
+      context: { client: { clientName: 'WEB', clientVersion: '2.20250108.00.00', hl: 'en', gl: 'US' } },
+      query
+    });
 
-// "Trippie Redd, Playboi Carti" must not require the whole credit string to match:
-// the official video lives on one of the artist channels.
-function videoArtistKeys(artist) {
-  const parts = String(artist || '')
-    .split(/\s*(?:,|&|\/|\+|;|\bfeat\.?\b|\bft\.?\b|\bwith\b|\sx\s)\s*/i)
-    .concat([String(artist || '')]);
-  const keys = [];
-  for (const part of parts) {
-    const compact = normalizeVideoText(part).replace(/ /g, '');
-    if (compact.length < 3 || VIDEO_ARTIST_STOPWORDS.has(compact) || keys.includes(compact)) continue;
-    keys.push(compact);
-  }
-  return keys;
+    const parseSearchJson = (raw) => {
+      try {
+        const json = JSON.parse(raw);
+        const contents =
+          json.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents ||
+          json.contents?.sectionListRenderer?.contents || [];
+        const out = [];
+        const seen = new Set();
+
+        const pushVideo = (id, title, channel, duration, thumbnail) => {
+          if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id) || seen.has(id)) return;
+          seen.add(id);
+          out.push({
+            id,
+            title: String(title || '').trim(),
+            channel: stripYoutubeVideoOwner(channel),
+            uploader: stripYoutubeVideoOwner(channel),
+            duration: Number(duration) || 0,
+            thumbnail: thumbnail || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+          });
+        };
+
+        outer:
+        for (const section of contents) {
+          const items = section.itemSectionRenderer?.contents || [];
+          for (const item of items) {
+            if (out.length >= limit) break outer;
+            const v = item.videoRenderer;
+            if (v && v.videoId) {
+              const title = (v.title?.runs?.map(r => r.text).join('') || v.title?.simpleText || '').trim();
+              const channel = (
+                v.ownerText?.runs?.[0]?.text ||
+                v.longBylineText?.runs?.[0]?.text ||
+                v.shortBylineText?.runs?.[0]?.text ||
+                ''
+              ).trim();
+              const durText = v.lengthText?.simpleText ||
+                v.thumbnailOverlays?.find(o => o.thumbnailOverlayTimeStatusRenderer)?.thumbnailOverlayTimeStatusRenderer?.text?.simpleText ||
+                '0:00';
+              const durSec = typeof parseDurationSeconds === 'function' ? parseDurationSeconds(durText) : 0;
+              const thumbs = v.thumbnail?.thumbnails || [];
+              const thumb = thumbs.length ? thumbs[thumbs.length - 1].url : '';
+              pushVideo(v.videoId, title, channel, durSec, thumb);
+              continue;
+            }
+            const lvm = item.lockupViewModel;
+            if (lvm && lvm.contentId && /^[A-Za-z0-9_-]{11}$/.test(lvm.contentId)) {
+              const md = lvm.metadata?.lockupMetadataViewModel;
+              const title = md?.title?.content || '';
+              const rows = md?.metadata?.contentMetadataViewModel?.metadataRows || [];
+              const channel = rows[0]?.metadataParts?.[0]?.text?.content || '';
+              pushVideo(lvm.contentId, title, channel, 0, '');
+            }
+          }
+        }
+        return out;
+      } catch (_) {
+        return [];
+      }
+    };
+
+    if (serverActiveProxy) {
+      const fetchOpts = {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': GV_UA.WEB
+        },
+        body: bodyPayload
+      };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchOpts.signal = AbortSignal.timeout(5500);
+      }
+      vengeanceFetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', fetchOpts)
+        .then(r => (r && r.ok ? r.text() : ''))
+        .then(txt => resolve(parseSearchJson(txt)))
+        .catch(() => resolve([]));
+      return;
+    }
+
+    const req = https.request({
+      hostname: 'www.youtube.com',
+      path: '/youtubei/v1/search?prettyPrint=false',
+      method: 'POST',
+      agent: keepAliveHttpsAgent,
+      family: 4,
+      timeout: 5500,
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(bodyPayload),
+        'User-Agent': GV_UA.WEB
+      }
+    }, (res) => {
+      let raw = '';
+      const dec = new StringDecoder('utf8');
+      res.on('data', chunk => { raw += dec.write(chunk); });
+      res.on('end', () => resolve(parseSearchJson(raw)));
+    });
+    req.on('error', () => resolve([]));
+    req.on('timeout', () => { req.destroy(); resolve([]); });
+    req.write(bodyPayload);
+    req.end();
+  });
 }
 
-// 2 = the artist's own channel, 1 = the name appears in the channel, 0 = no match.
-function channelArtistMatch(channel, artist) {
-  const compact = (value) => value.replace(/ /g, '');
-  const artistKey = compact(artist || '');
-  if (!artistKey) return 0;
-  const channelKey = compact(channel || '').replace(/vevo$/, '').replace(/topic$/, '');
-  if (!channelKey) return 0;
-  if (channelKey === artistKey) return 2;
-  // Small channels append or drop a word ("Trippie Redd Official", "TrippieReddMusic").
-  for (const word of VIDEO_GENERIC_CHANNEL_WORDS) {
-    if (channelKey.replace(new RegExp(word, 'g'), '') === artistKey) return 2;
-  }
-  if (channelKey.indexOf(artistKey) !== -1) return 1;
-  return 0;
-}
-const VIDEO_OFFICIAL_WORDS = [
-  'official video', 'official music video', 'official clip', 'video oficial',
-  'clip officiel', 'videoclip', 'video clip', 'official 4k', 'official hd'
-];
-
-function evaluateVideoCandidate(candidate, title, artist, duration) {
-  const tNorm = normalizeVideoText(title);
-  const cTitle = normalizeVideoText(candidate.title);
-  if (!tNorm || !cTitle) return null;
-
-  let score = 0;
-  if (cTitle.includes(tNorm)) {
-    score += 4;
-  } else {
-    const words = tNorm.split(' ').filter(w => w.length > 2);
-    if (!words.length) return null;
-    const hits = words.filter(w => cTitle.includes(w)).length;
-    if (hits / words.length < 0.75) return null;
-    score += 2;
-  }
-
- const cChannel = normalizeVideoText(candidate.channel || candidate.uploader || '');
- const artistKeys = videoArtistKeys(artist);
- const compactTitle = cTitle.replace(/ /g, '');
- const artistInTitle = artistKeys.some(key => compactTitle.indexOf(key) !== -1);
- let channelMatch = 0;
- for (const key of artistKeys) channelMatch = Math.max(channelMatch, channelArtistMatch(cChannel, key));
-  // If neither the title nor the channel mentions this artist, it is another artist's clip.
- if (artistKeys.length && !artistInTitle && !channelMatch) return null;
-
-  if (artistInTitle) score += 2;
-  if (channelMatch === 2) score += 4;
-  else if (channelMatch === 1) score += 2;
-  if (/vevo$/.test(cChannel)) score += 2;
-  if (/topic$/.test(cChannel)) score -= 5;
-
-  let hasMarker = false;
-  for (const word of VIDEO_OFFICIAL_WORDS) {
-    if (cTitle.includes(word)) { score += 2; hasMarker = true; break; }
-  }
-  if (!hasMarker && videoWordHit(cTitle, 'video')) { score += 1; hasMarker = true; }
-
-  // Only judge the words that are not part of the song title itself: a track called
-  // "Live And Let Die" must still find its own official video.
-  const cExtra = cTitle.includes(tNorm) ? cTitle.replace(tNorm, ' ').trim() : cTitle;
-  if (isRejectedVideoTitle(cExtra)) return null;
-  if (cExtra.includes('audio')) return null;
-
-  const candDuration = Number(candidate.duration) || 0;
-  const trackDuration = Number(duration) || 0;
-  if (candDuration > 0 && trackDuration > 0) {
-    const diff = Math.abs(candDuration - trackDuration);
-    if (diff <= 15) score += 3;
-    else if (diff <= 25) score += 1;
-    // A fan montage or a different song is usually minutes off. Anything past 45 s is not
-    // the thing we are looking for, no matter how official its title claims to be.
-    else if (diff > 45) return null;
-    else score -= 2;
-  }
-
-  return { score, hasMarker, ownChannel: channelMatch === 2 };
+function fetchYoutubeVideoMeta(videoId) {
+  const vid = extractVideoYtId(videoId);
+  if (!vid) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const bodyPayload = JSON.stringify({
+      videoId: vid,
+      context: { client: { clientName: 'IOS', clientVersion: '20.10.4', hl: 'en', gl: 'US' } }
+    });
+    const req = https.request({
+      hostname: 'www.youtube.com',
+      path: '/youtubei/v1/player?prettyPrint=false',
+      method: 'POST',
+      agent: keepAliveHttpsAgent,
+      family: 4,
+      timeout: 3500,
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(bodyPayload),
+        'User-Agent': GV_UA.IOS
+      }
+    }, (res) => {
+      let raw = '';
+      const dec = new StringDecoder('utf8');
+      res.on('data', chunk => { raw += dec.write(chunk); });
+      res.on('end', () => {
+        try {
+          const data = JSON.parse(raw);
+          const vd = data && data.videoDetails;
+          if (!vd || !vd.videoId) return resolve(null);
+          const thumbs = vd.thumbnail?.thumbnails || [];
+          resolve({
+            id: vd.videoId,
+            title: vd.title || '',
+            channel: vd.author || '',
+            uploader: vd.author || '',
+            duration: Number(vd.lengthSeconds) || 0,
+            thumbnail: thumbs.length ? thumbs[thumbs.length - 1].url : `https://i.ytimg.com/vi/${vd.videoId}/hqdefault.jpg`
+          });
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    });
+    req.on('error', () => resolve(null));
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.write(bodyPayload);
+    req.end();
+  });
 }
 
-function pickBestVideo(candidates, title, artist, duration) {
-  const ranked = [];
-  for (const candidate of candidates) {
-    const result = evaluateVideoCandidate(candidate, title, artist, duration);
-    if (!result || result.score < 6) continue;
-    // Only clips that call themselves a music video, or uploads from the artist's own channel.
-    if (!result.hasMarker && !result.ownChannel) continue;
-    ranked.push({ candidate, score: result.score, hasMarker: result.hasMarker });
-  }
-  ranked.sort((a, b) => b.score - a.score);
-  return ranked[0] || null;
+function resolveYtMusicVideoCounterpart(videoId) {
+  const vid = extractVideoYtId(videoId);
+  if (!vid) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const bodyPayload = JSON.stringify({
+      videoId: vid,
+      isAudioOnly: true,
+      context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20250108.01.00', hl: 'en', gl: 'US' } }
+    });
+    const handleJsonText = async (raw) => {
+      try {
+        const json = JSON.parse(raw);
+        const omvId = videoMatch.extractYtMusicVideoCounterpartId(json, vid);
+        if (!omvId) return resolve(null);
+        const meta = await fetchYoutubeVideoMeta(omvId);
+        if (!meta || videoMatch.isTopicChannelName(meta.channel)) return resolve(null);
+        resolve(Object.assign(meta, { isCounterpart: true }));
+      } catch (_) {
+        resolve(null);
+      }
+    };
+
+    if (serverActiveProxy) {
+      const fetchOpts = {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': GV_UA.WEB,
+          'Origin': 'https://music.youtube.com',
+          'Referer': 'https://music.youtube.com/'
+        },
+        body: bodyPayload
+      };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchOpts.signal = AbortSignal.timeout(3000);
+      }
+      vengeanceFetch('https://music.youtube.com/youtubei/v1/next?prettyPrint=false', fetchOpts)
+        .then(r => (r && r.ok ? r.text() : ''))
+        .then(handleJsonText)
+        .catch(() => resolve(null));
+      return;
+    }
+
+    const req = https.request({
+      hostname: 'music.youtube.com',
+      path: '/youtubei/v1/next?prettyPrint=false',
+      method: 'POST',
+      agent: keepAliveHttpsAgent,
+      family: 4,
+      timeout: 3000,
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(bodyPayload),
+        'User-Agent': GV_UA.WEB,
+        'Origin': 'https://music.youtube.com',
+        'Referer': 'https://music.youtube.com/'
+      }
+    }, (res) => {
+      let raw = '';
+      const dec = new StringDecoder('utf8');
+      res.on('data', chunk => { raw += dec.write(chunk); });
+      res.on('end', () => handleJsonText(raw));
+    });
+    req.on('error', () => resolve(null));
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.write(bodyPayload);
+    req.end();
+  });
 }
 
-async function searchVideoCandidates(query, limit) {
+async function searchVideoCandidatesYtDlp(query, limit) {
   const raw = await executeYtDlp([
     '--no-config', '--no-warnings', '--no-playlist', '--flat-playlist',
     '--extractor-args', YT_EXTRACTOR_ARGS,
     '--print', '%(id)s\t%(duration)s\t%(channel)j\t%(uploader)j\t%(title)j',
     'ytsearch' + limit + ':' + query
-  ], 20000, { quiet: true });
+  ], 14000, { quiet: true });
   const jsonField = (value) => {
     const text = String(value || '').trim();
     if (!text.startsWith('"')) return text;
@@ -8714,67 +8809,124 @@ async function searchVideoCandidates(query, limit) {
     const parts = line.split('\t');
     const id = (parts[0] || '').trim();
     if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
+    const ch = jsonField(parts[2]);
+    const up = jsonField(parts[3]);
     candidates.push({
       id,
       duration: Number(parts[1]) || 0,
-      channel: jsonField(parts[2]),
-      uploader: jsonField(parts[3]),
-      title: jsonField(parts[4])
+      channel: ch || up,
+      uploader: up || ch,
+      title: jsonField(parts[4]),
+      thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
     });
   }
   return candidates;
 }
 
-async function findTrackVideo(title, artist, duration) {
-  const base = ((artist ? artist + ' ' : '') + title).trim();
-  if (!base) return null;
-  // Plain query first: YouTube's own ranking beats keyword stuffing, which is what
-  // used to surface unrelated lyric/anime clips for popular songs.
-  const queries = [base, base + ' official video'];
-  const seen = new Set();
-  let best = null;
-  for (const query of queries) {
-    let candidates = [];
-    try {
-      candidates = await searchVideoCandidates(query, 10);
-    } catch (e) {
-      candidates = [];
-    }
-    const fresh = candidates.filter(candidate => !seen.has(candidate.id));
-    for (const candidate of fresh) seen.add(candidate.id);
-    const pick = pickBestVideo(fresh, title, artist, duration);
-    if (pick && (!best || pick.score > best.score)) best = pick;
-    if (best && best.score >= 9 && best.hasMarker) break;
+async function searchVideoCandidates(query, limit = 12) {
+  const direct = await searchRawYoutubeVideos(query, limit).catch(() => []);
+  if (direct && direct.length > 0) return direct;
+  return await searchVideoCandidatesYtDlp(query, limit).catch(() => []);
+}
+
+async function findTrackVideo(title, artist, duration, opts = {}) {
+  const cleanTitle = String(title || '').trim();
+  const cleanArtist = String(artist || '').trim();
+  if (!cleanTitle) return { video: null, candidates: [], rawCandidates: [] };
+
+  const queries = videoMatch.buildVideoSearchQueries(cleanTitle, cleanArtist);
+  const allCandidates = [];
+  const seenIds = new Set();
+  const addCandidate = (c) => {
+    if (!c || !c.id || seenIds.has(c.id)) return;
+    seenIds.add(c.id);
+    allCandidates.push(c);
+  };
+
+  // Run YT Music official-video counterpart lookup (when track has YT ID) alongside primary search
+  const ytId = extractVideoYtId(opts.id || opts.url || '');
+  const counterpartPromise = ytId ? resolveYtMusicVideoCounterpart(ytId).catch(() => null) : Promise.resolve(null);
+
+  if (queries.length > 0) {
+    const [cp, firstBatch] = await Promise.all([
+      counterpartPromise,
+      searchVideoCandidates(queries[0], 14).catch(() => [])
+    ]);
+    if (cp) addCandidate(cp);
+    for (const c of firstBatch) addCandidate(c);
+  } else {
+    const cp = await counterpartPromise;
+    if (cp) addCandidate(cp);
   }
-  if (!best) return null;
+
+  let ranked = videoMatch.rankVideoCandidates(allCandidates, cleanTitle, cleanArtist, Number(duration) || 0);
+  let best = videoMatch.pickBestVideo(allCandidates, cleanTitle, cleanArtist, Number(duration) || 0);
+
+  // If no strong official MV yet, try secondary cleaned queries
+  if ((!best || best.score < 32 || best.isLyricVideo) && queries.length > 1) {
+    for (let i = 1; i < queries.length; i++) {
+      const more = await searchVideoCandidates(queries[i], 12).catch(() => []);
+      for (const c of more) addCandidate(c);
+      ranked = videoMatch.rankVideoCandidates(allCandidates, cleanTitle, cleanArtist, Number(duration) || 0);
+      best = videoMatch.pickBestVideo(allCandidates, cleanTitle, cleanArtist, Number(duration) || 0);
+      if (best && best.score >= 34 && best.hasMarker && !best.isLyricVideo) break;
+    }
+  }
+
+  const formatItem = (c) => ({
+    id: c.id,
+    title: c.title,
+    channel: c.channel || '',
+    duration: c.duration || 0,
+    thumbnail: c.thumbnail || `https://i.ytimg.com/vi/${c.id}/hqdefault.jpg`,
+    url: 'https://www.youtube.com/watch?v=' + c.id,
+    score: c.score || 0,
+    isRecommended: true
+  });
+
+  const rawCandidates = videoMatch.filterManualSearchResults(allCandidates, cleanTitle, cleanArtist, Number(duration) || 0)
+    .slice(0, 10)
+    .map(c => Object.assign({}, c, { url: 'https://www.youtube.com/watch?v=' + c.id }));
+
+  const topList = ranked.slice(0, 8).map(formatItem);
   return {
-    id: best.candidate.id,
-    title: best.candidate.title,
-    channel: best.candidate.channel || best.candidate.uploader || '',
-    duration: best.candidate.duration,
-    url: 'https://www.youtube.com/watch?v=' + best.candidate.id
+    video: best ? formatItem(best) : null,
+    candidates: topList.length ? topList : rawCandidates.slice(0, 8),
+    rawCandidates
   };
 }
 
-async function handleVideoAvailable(res, title, artist, duration) {
+async function handleVideoAvailable(res, title, artist, duration, opts = {}) {
   res.writeHead(200, { 'Content-Type': 'application/json' });
-  if (!title) return res.end(JSON.stringify({ success: true, available: false }));
-  const key = normalizeVideoText(artist) + '|' + normalizeVideoText(title);
+  if (!title) return res.end(JSON.stringify({ success: true, available: false, candidates: [] }));
+  const ytId = extractVideoYtId(opts.id || opts.url || '');
+  const key = 'v2:' + videoMatch.normalizeVideoText(artist) + '|' + videoMatch.normalizeVideoText(videoMatch.stripTrackNoiseForVideo(title, artist)) + '|' + (ytId || '');
+  if (opts.bust) videoInfoCache.delete(key);
+
   const cached = videoCacheGet(key);
   if (cached) return res.end(JSON.stringify(cached));
 
   const inflight = videoPending.get(key);
   if (inflight) {
-    const shared = await inflight.catch(() => ({ success: true, available: false }));
+    const shared = await inflight.catch(() => ({ success: true, available: false, candidates: [] }));
     return res.end(JSON.stringify(shared));
   }
 
-  const task = findTrackVideo(title, artist, duration).then((video) => {
-    return video ? { success: true, available: true, video } : { success: true, available: false };
+  const task = findTrackVideo(title, artist, duration, opts).then((result) => {
+    const video = result && result.video ? result.video : null;
+    const candidates = (result && Array.isArray(result.candidates)) ? result.candidates : [];
+    const rawCandidates = (result && Array.isArray(result.rawCandidates)) ? result.rawCandidates : [];
+    return {
+      success: true,
+      available: Boolean(video),
+      video,
+      candidates,
+      rawCandidates
+    };
   });
   videoPending.set(key, task);
 
-  let payload = { success: true, available: false };
+  let payload = { success: true, available: false, candidates: [] };
   try {
     payload = await task;
     videoCacheSet(key, payload);
@@ -8786,45 +8938,271 @@ async function handleVideoAvailable(res, title, artist, duration) {
   return res.end(JSON.stringify(payload));
 }
 
-async function handleVideoStream(res, videoId, rawHeight) {
+async function handleVideoSearch(res, query, title = '', artist = '', duration = 0) {
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  const q = String(query || '').trim();
+  if (!q) return res.end(JSON.stringify({ success: true, results: [] }));
+  try {
+    const directId = extractVideoYtId(q);
+    if (directId && (q.includes('youtube.com') || q.includes('youtu.be') || /^[A-Za-z0-9_-]{11}$/.test(q))) {
+      const meta = await fetchYoutubeVideoMeta(directId);
+      if (meta) {
+        return res.end(JSON.stringify({
+          success: true,
+          results: [{
+            id: meta.id,
+            title: meta.title || directId,
+            channel: meta.channel || '',
+            duration: meta.duration || 0,
+            thumbnail: meta.thumbnail,
+            url: 'https://www.youtube.com/watch?v=' + meta.id,
+            isRecommended: true
+          }]
+        }));
+      }
+    }
+    const raw = await searchVideoCandidates(q, 15);
+    const filtered = videoMatch.filterManualSearchResults(raw, title, artist, Number(duration) || 0)
+      .slice(0, 14)
+      .map(c => Object.assign({}, c, { url: 'https://www.youtube.com/watch?v=' + c.id }));
+    return res.end(JSON.stringify({ success: true, results: filtered }));
+  } catch (e) {
+    return res.end(JSON.stringify({ success: false, error: String(e && e.message || e), results: [] }));
+  }
+}
+
+async function fetchDirectYoutubeVideoStreamServer(videoId, maxHeight = 720) {
+  const vid = extractVideoYtId(videoId);
+  if (!vid) return null;
+  const visitorData = await getYtVisitorData().catch(() => '');
+  const clients = [
+    {
+      clientName: 'ANDROID_VR',
+      clientVersion: '1.61.48',
+      androidSdkVersion: 32,
+      deviceMake: 'Oculus',
+      deviceModel: 'Quest 3',
+      osName: 'Android',
+      osVersion: '12L',
+      userAgent: GV_UA.ANDROID_VR
+    },
+    {
+      clientName: 'IOS',
+      clientVersion: '20.10.4',
+      deviceMake: 'Apple',
+      deviceModel: 'iPhone16,2',
+      userAgent: GV_UA.IOS,
+      osName: 'iOS',
+      osVersion: '18.3.2.22D60'
+    }
+  ];
+
+  const authHeaders = getYtAuthHeaders('https://www.youtube.com');
+  if (authHeaders) {
+    clients.unshift({
+      clientName: 'TVHTML5',
+      clientVersion: '7.20250312.16.00',
+      userAgent: GV_UA.TV,
+      extraHeaders: authHeaders
+    });
+  }
+
+  const pickVideoUrl = (data) => {
+    if (data.playabilityStatus && data.playabilityStatus.status !== 'OK') {
+      throw new Error('playability: ' + (data.playabilityStatus.status || 'UNPLAYABLE'));
+    }
+    const adaptive = (data.streamingData && data.streamingData.adaptiveFormats) || [];
+    const muxed = (data.streamingData && data.streamingData.formats) || [];
+    const all = [...muxed.map(f => Object.assign({ _muxed: true }, f)), ...adaptive];
+    const direct = all.filter(f =>
+      f && f.url && !f.signatureCipher && !f.cipher &&
+      typeof f.mimeType === 'string' && f.mimeType.startsWith('video/')
+    );
+    if (!direct.length) {
+      const hls = data.streamingData && data.streamingData.hlsManifestUrl;
+      if (hls) return { url: hls, isHls: true };
+      throw new Error('no video formats');
+    }
+
+    const scoreFmt = (f) => {
+      const h = Number(f.height) || 0;
+      const mime = (f.mimeType || '').toLowerCase();
+      const isAvc = mime.includes('avc1');
+      const isMp4 = mime.includes('video/mp4');
+      const isWebm = mime.includes('video/webm');
+      if (h > maxHeight + 40) return -10000 - h;
+      let s = h * 2;
+      if (isAvc && isMp4) s += 6000;
+      else if (isMp4) s += 3500;
+      else if (isWebm) s += 1800;
+      if (f._muxed && h >= 360) s += 400;
+      if (Number(f.fps) >= 50) s += 50;
+      return s;
+    };
+
+    const sorted = direct.slice().sort((a, b) => scoreFmt(b) - scoreFmt(a));
+    // Pick best matching format under maxHeight, else fallback to lowest available
+    const underMax = sorted.find(f => (Number(f.height) || 0) <= maxHeight + 40);
+    const chosen = underMax || sorted[0];
+    return { url: chosen.url, isHls: false, height: Number(chosen.height) || maxHeight };
+  };
+
+  const queryClient = async (c) => {
+    const clientPayload = {
+      clientName: c.clientName,
+      clientVersion: c.clientVersion,
+      hl: 'en',
+      gl: 'US'
+    };
+    if (visitorData && !c.extraHeaders) clientPayload.visitorData = visitorData;
+    if (c.androidSdkVersion) clientPayload.androidSdkVersion = c.androidSdkVersion;
+    if (c.deviceMake) clientPayload.deviceMake = c.deviceMake;
+    if (c.deviceModel) clientPayload.deviceModel = c.deviceModel;
+    if (c.osName) clientPayload.osName = c.osName;
+    if (c.osVersion) clientPayload.osVersion = c.osVersion;
+
+    const bodyPayload = JSON.stringify({
+      videoId: vid,
+      context: { client: clientPayload },
+      contentCheckOk: true,
+      racyCheckOk: true
+    });
+
+    const reqHeaders = Object.assign({
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(bodyPayload),
+      'User-Agent': c.userAgent,
+      'X-Goog-Api-Format-Version': '2'
+    }, c.extraHeaders || (visitorData ? { 'X-Goog-Visitor-Id': visitorData } : {}));
+
+    const handlePlayerJson = async (data) => {
+      const picked = pickVideoUrl(data);
+      if (picked.isHls) return picked;
+      const ok = await verifyStreamPlayable(picked.url, c.userAgent);
+      if (!ok) throw new Error(c.clientName + ' video 403');
+      return picked;
+    };
+
+    if (serverActiveProxy) {
+      const fetchOpts = { method: 'POST', headers: reqHeaders, body: bodyPayload };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchOpts.signal = AbortSignal.timeout(2800);
+      }
+      const r = await vengeanceFetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', fetchOpts);
+      if (!r || !r.ok) throw new Error('status ' + (r && r.status));
+      return await handlePlayerJson(await r.json());
+    }
+
+    return new Promise((resolve, reject) => {
+      const req = https.request({
+        hostname: 'www.youtube.com',
+        path: '/youtubei/v1/player?prettyPrint=false',
+        method: 'POST',
+        agent: keepAliveHttpsAgent,
+        family: 4,
+        timeout: 4000,
+        headers: reqHeaders
+      }, (res) => {
+        let raw = '';
+        res.setEncoding('utf8');
+        res.on('data', chunk => { raw += chunk; });
+        res.on('end', async () => {
+          if (res.statusCode !== 200) return reject(new Error('status ' + res.statusCode));
+          try {
+            resolve(await handlePlayerJson(JSON.parse(raw)));
+          } catch (e) {
+            reject(e);
+          }
+        });
+      });
+      req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+      req.on('error', reject);
+      req.write(bodyPayload);
+      req.end();
+    });
+  };
+
+  try {
+    return await Promise.any(clients.map(queryClient));
+  } catch (_) {
+    return null;
+  }
+}
+
+async function handleVideoStream(res, videoId, rawHeight, bust = false) {
   res.writeHead(200, { 'Content-Type': 'application/json' });
   const id = String(videoId || '').trim();
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) {
     return res.end(JSON.stringify({ success: false, error: 'Invalid video id' }));
   }
   const wanted = parseInt(rawHeight, 10);
-  const height = Math.max(240, Math.min(1080, isNaN(wanted) ? 480 : wanted));
-  const key = 'videostream:' + id + ':' + height;
+  const height = Math.max(240, Math.min(1080, isNaN(wanted) ? 720 : wanted));
+  const key = 'videostream:v2:' + id + ':' + height;
+  if (bust) videoInfoCache.delete(key);
+
   const cached = videoCacheGet(key, VIDEO_STREAM_TTL_MS);
   if (cached) return res.end(JSON.stringify(cached));
-  const formats = [
-    'bv*[vcodec^=avc1][ext=mp4][height<=' + height + ']',
-    'bv*[ext=mp4][height<=' + height + ']',
-    'b[ext=mp4][height<=' + height + ']',
-    'bv*[height<=' + height + ']',
-    '18/b'
-  ];
-  let streamUrl = '';
+
+  const toProxiedVideoUrl = (rawUrl) => {
+    if (!rawUrl || rawUrl.includes('.m3u8')) return rawUrl;
+    if (rawUrl.startsWith('http://127.0.0.1:')) return rawUrl;
+    const portVal = (typeof ACTIVE_PORT === 'number' && ACTIVE_PORT > 0) ? ACTIVE_PORT : PORT;
+    return 'http://127.0.0.1:' + portVal + '/api/audio-proxy?url=' + encodeURIComponent(rawUrl);
+  };
+
+  let rawStreamUrl = '';
+  let resolvedHeight = height;
   let lastError = '';
-  for (const format of formats) {
-    try {
-      const raw = await executeYtDlp([
-        '--no-config', '-g', '--no-warnings', '--no-playlist',
-        '--extractor-args', YT_EXTRACTOR_ARGS,
-        '-f', format,
-        'https://www.youtube.com/watch?v=' + id
-      ], 20000, { quiet: true, noCookies: true });
-      const urls = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('http'));
-      streamUrl = urls.find(u => u.includes('googlevideo.com')) || urls[0] || '';
-      if (streamUrl) break;
-    } catch (e) {
-      lastError = String((e && e.message) || e).slice(0, 160);
+
+  // 1. Fast direct InnerTube video format extraction (ANDROID_VR / IOS / TVHTML5)
+  try {
+    const direct = await fetchDirectYoutubeVideoStreamServer(id, height);
+    if (direct && direct.url && !direct.isHls) {
+      rawStreamUrl = direct.url;
+      if (direct.height) resolvedHeight = direct.height;
+    }
+  } catch (e) {
+    lastError = String((e && e.message) || e).slice(0, 160);
+  }
+
+  // 2. Fallback to yt-dlp (H.264 AVC1 MP4 preferred -> MP4 -> WebM -> progressive 18)
+  if (!rawStreamUrl) {
+    const formats = [
+      'bv*[vcodec^=avc1][ext=mp4][height<=' + height + ']/bv*[ext=mp4][height<=' + height + ']/b[ext=mp4][height<=' + height + ']',
+      'bv*[height<=' + height + ']/18/b'
+    ];
+    for (const format of formats) {
+      try {
+        const raw = await executeYtDlp([
+          '--no-config', '-g', '--no-warnings', '--no-playlist',
+          '--extractor-args', YT_EXTRACTOR_ARGS,
+          '-f', format,
+          'https://www.youtube.com/watch?v=' + id
+        ], 18000, { quiet: true, noCookies: true });
+        const urls = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('http'));
+        const candidate = urls.find(u => u.includes('googlevideo.com')) || urls[0] || '';
+        if (candidate) {
+          let parsed = null;
+          try { parsed = new URL(candidate); } catch (_) {}
+          const ua = parsed && parsed.hostname.endsWith('googlevideo.com') ? googleVideoUserAgent(parsed) : GV_UA.WEB;
+          const ok = await verifyStreamPlayable(candidate, ua).catch(() => true);
+          if (ok) {
+            rawStreamUrl = candidate;
+            break;
+          }
+        }
+      } catch (e) {
+        lastError = String((e && e.message) || e).slice(0, 160);
+      }
     }
   }
-  if (!streamUrl) {
+
+  if (!rawStreamUrl) {
     return res.end(JSON.stringify({ success: false, error: lastError || 'no video stream url' }));
   }
-  const payload = { success: true, streamUrl, videoId: id, height };
+
+  const streamUrl = toProxiedVideoUrl(rawStreamUrl);
+  const payload = { success: true, streamUrl, rawStreamUrl, videoId: id, height: resolvedHeight };
   videoCacheSet(key, payload);
   return res.end(JSON.stringify(payload));
 }
@@ -12626,6 +13004,7 @@ let activeReqSeq = 0;
 const LONG_LIVED_ROUTES = new Set([
   '/api/audio-proxy', '/api/lyrics-stream', '/api/local-track', '/api/downloaded-track',
   '/api/library-file', '/api/download', '/api/encode', '/api/stream-info',
+  '/api/video-available', '/api/video-stream', '/api/video-search',
   '/api/playlist-import', '/api/spotify-import', '/api/spotify-auth-start', '/api/spotify-library',
   '/api/apple-import', '/api/yandex-import', '/api/tiktok-import', '/api/vk-import'
 ]);
@@ -13415,11 +13794,26 @@ if (parsedUrl.pathname === '/api/spotify-auth-start') {
   }
 
   if (parsedUrl.pathname === '/api/video-available') {
-    return handleVideoAvailable(res, parsedUrl.query.title || '', parsedUrl.query.artist || '', parsedUrl.query.duration || 0);
+    return handleVideoAvailable(res, parsedUrl.query.title || '', parsedUrl.query.artist || '', parsedUrl.query.duration || 0, {
+      id: parsedUrl.query.id || '',
+      url: parsedUrl.query.url || '',
+      platform: parsedUrl.query.platform || '',
+      bust: parsedUrl.query.bust === '1'
+    });
+  }
+
+  if (parsedUrl.pathname === '/api/video-search') {
+    return handleVideoSearch(
+      res,
+      parsedUrl.query.q || '',
+      parsedUrl.query.title || '',
+      parsedUrl.query.artist || '',
+      parsedUrl.query.duration || 0
+    );
   }
 
   if (parsedUrl.pathname === '/api/video-stream') {
-    return handleVideoStream(res, parsedUrl.query.id || '', parsedUrl.query.height || '');
+    return handleVideoStream(res, parsedUrl.query.id || '', parsedUrl.query.height || '', parsedUrl.query.bust === '1');
   }
 
   if (parsedUrl.pathname === '/api/local-track') {
@@ -13842,7 +14236,7 @@ function stopServer() {
   });
 }
 
-module.exports = { startServer, stopServer, PORT, getServerToken, fetchLyricsDirect, fetchLrcLib, fetchGeniusLyrics, fetchNetEaseWords, fetchKugouLyrics, fetchMusixmatchLyrics, fetchNeteaseLyrics, fetchSoundCloudSearch, ytmusicSearch, parseYrc, cleanSearchResults, scoreImportedCandidate, findDownloadedFileName, pickBestVideo, findTrackVideo, decodeUtf8Chunks, hasBrokenLyricText, artistsCompatible, getSavedTrackSource, __setSpotifyAuthForTests };
+module.exports = { startServer, stopServer, PORT, getServerToken, fetchLyricsDirect, fetchLrcLib, fetchGeniusLyrics, fetchNetEaseWords, fetchKugouLyrics, fetchMusixmatchLyrics, fetchNeteaseLyrics, fetchSoundCloudSearch, ytmusicSearch, parseYrc, cleanSearchResults, scoreImportedCandidate, findDownloadedFileName, pickBestVideo: videoMatch.pickBestVideo, findTrackVideo, videoMatch, decodeUtf8Chunks, hasBrokenLyricText, artistsCompatible, getSavedTrackSource, __setSpotifyAuthForTests };
 
 if (require.main === module) {
   startServer();

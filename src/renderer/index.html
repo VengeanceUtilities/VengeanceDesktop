@@ -3476,6 +3476,9 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
         <div class="cover-container" id="cover-container">
           <img alt="" class="right-panel-cover" id="right-panel-cover" decoding="async">
           <video class="right-panel-cover-video hidden" id="right-panel-cover-video" muted playsinline preload="none"></video>
+          <button type="button" class="rp-video-expand-btn hidden" id="btn-rp-expand-video" title="Open Fullscreen Video Player" aria-label="Open Fullscreen Video Player">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
           <div class="right-panel-cover-fallback" id="right-panel-fallback">
             <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
           </div>
@@ -3536,8 +3539,9 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
       <button class="btn-icon-pill" id="btn-edit-current-track" title="Edit track title and artist">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
       </button>
-      <button class="btn-icon-pill hidden" id="btn-toggle-video-mode" title="Switch to video" aria-label="Switch to video">
+      <button class="btn-icon-pill hidden" id="btn-toggle-video-mode" title="Video Player (Fullscreen / Cover)" aria-label="Video Player (Fullscreen / Cover)">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="2.5"></rect><path d="m15.5 12 5-3v6l-5-3Z"></path></svg>
+        <span class="video-mode-dot hidden" id="video-mode-ready-dot" aria-hidden="true"></span>
       </button>
       <button class="btn-icon-pill" id="btn-playbar-more" title="More options" aria-label="More options">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle><circle cx="5" cy="12" r="2"></circle></svg>
@@ -5111,6 +5115,147 @@ body:not(.home-next-to-search) .bs-home-circle { display: none !important; }
         </div>
       </div>
       <div class="tv-karaoke-content" id="tv-karaoke-content"></div>
+    </div>
+  </div>
+
+  <div class="v-video-player-overlay hidden" id="v-video-player-overlay" role="dialog" aria-modal="true" aria-label="Fullscreen Video Player">
+    <div class="v-vp-backdrop-glow" id="v-vp-backdrop-glow"></div>
+    <div class="v-vp-stage" id="v-vp-stage">
+      <img alt="" class="v-vp-poster hidden" id="v-vp-poster">
+      <video class="v-vp-video" id="v-fullscreen-video" muted playsinline preload="auto"></video>
+      <div class="v-vp-loading hidden" id="v-vp-loading">
+        <span class="vengeance-dots-loader lg" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="v-vp-loading-text" id="v-vp-loading-text" data-i18n>Loading music video...</span>
+      </div>
+      <div class="v-vp-empty hidden" id="v-vp-empty">
+        <div class="v-vp-empty-card">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="13" height="13" rx="2.5"></rect><path d="m15.5 12 5-3v6l-5-3Z"></path></svg>
+          <div class="v-vp-empty-title" id="v-vp-empty-title" data-i18n>No automatic music video match</div>
+          <div class="v-vp-empty-sub" id="v-vp-empty-sub" data-i18n>Search YouTube or paste a video link to pick one manually.</div>
+          <div class="v-vp-empty-actions">
+            <button type="button" class="btn-pill-primary" id="btn-vp-empty-search" data-i18n>Pick or search video</button>
+            <button type="button" class="btn-outline-pill" id="btn-vp-empty-retry" data-i18n>Retry auto-match</button>
+          </div>
+        </div>
+      </div>
+      <div class="v-vp-lyrics-overlay hidden" id="v-vp-lyrics-overlay" aria-live="polite"></div>
+      <div class="v-vp-hud-flash hidden" id="v-vp-hud-flash"></div>
+    </div>
+
+    <div class="v-vp-top-bar" id="v-vp-top-bar">
+      <div class="v-vp-track-info">
+        <img alt="" class="v-vp-mini-cover" id="v-vp-mini-cover">
+        <div class="v-vp-track-text">
+          <div class="v-vp-track-title" id="v-vp-track-title">No track playing</div>
+          <div class="v-vp-track-meta" id="v-vp-track-meta">Artist • Official Music Video</div>
+        </div>
+      </div>
+      <div class="v-vp-top-actions">
+        <div class="v-vp-quality-group" id="v-vp-quality-group" role="group" aria-label="Video quality">
+          <button type="button" class="v-vp-pill-btn" data-vp-height="480">480p</button>
+          <button type="button" class="v-vp-pill-btn active" data-vp-height="720">720p</button>
+          <button type="button" class="v-vp-pill-btn" data-vp-height="1080">1080p</button>
+        </div>
+        <button type="button" class="v-vp-action-chip" id="btn-vp-sync" title="Adjust video sync offset">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          <span id="v-vp-sync-label">0.0s</span>
+        </button>
+        <button type="button" class="v-vp-action-chip" id="btn-vp-picker" title="Switch or search music video">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span data-i18n>Switch video</span>
+        </button>
+        <button type="button" class="v-vp-icon-btn" id="btn-vp-lyrics" title="Toggle live lyrics overlay (L)">
+          <span class="material-symbols-rounded" style="font-size:19px;line-height:1;">lyrics</span>
+        </button>
+        <button type="button" class="v-vp-icon-btn" id="btn-vp-fit" title="Toggle Fill / Fit aspect ratio">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        </button>
+        <button type="button" class="v-vp-icon-btn" id="btn-vp-minimize" title="Minimize to cover video">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="6" height="5" rx="1" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="v-vp-icon-btn" id="btn-vp-native-fs" title="Fullscreen (F)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><polyline points="21 15 21 21 15 21"/><polyline points="3 9 3 3 9 3"/></svg>
+        </button>
+        <button type="button" class="v-vp-icon-btn v-vp-close-btn" id="btn-vp-close" title="Close video player (Esc)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="v-vp-sync-popover hidden" id="v-vp-sync-popover">
+      <div class="v-vp-pop-head">
+        <span data-i18n>Video Sync Offset</span>
+        <button type="button" class="v-vp-pill-btn" id="btn-vp-sync-reset" data-i18n>Reset</button>
+      </div>
+      <div class="v-vp-sync-controls">
+        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="-1">-1s</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="-0.25">-0.25s</button>
+        <span class="v-vp-sync-readout" id="v-vp-sync-readout">0.00s</span>
+        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="0.25">+0.25s</button>
+        <button type="button" class="v-vp-pill-btn" data-vp-offset-delta="1">+1s</button>
+      </div>
+      <div class="v-vp-sync-hint" data-i18n>Shifts video timing relative to audio (intro skits).</div>
+    </div>
+
+    <div class="v-vp-picker-drawer hidden" id="v-vp-picker-drawer">
+      <div class="v-vp-picker-head">
+        <strong data-i18n>Choose Music Video</strong>
+        <button type="button" class="v-vp-icon-btn" id="btn-vp-picker-close" title="Close">✕</button>
+      </div>
+      <form class="v-vp-search-form" id="v-vp-search-form">
+        <input type="text" class="pill-text-input v-vp-search-input" id="v-vp-search-input" placeholder="Search YouTube or paste link..." autocomplete="off">
+        <button type="submit" class="btn-pill-primary v-vp-search-submit" data-i18n>Search</button>
+      </form>
+      <div class="v-vp-picker-list" id="v-vp-picker-list"></div>
+    </div>
+
+    <div class="v-vp-bottom-bar" id="v-vp-bottom-bar">
+      <div class="v-vp-seek-row">
+        <span class="v-vp-time" id="v-vp-time-current">0:00</span>
+        <div class="v-vp-seek-wrap">
+          <input type="range" class="pill-range v-vp-seek-slider" id="v-vp-seek-slider" min="0" max="1000" step="1" value="0" aria-label="Seek video and track">
+        </div>
+        <span class="v-vp-time" id="v-vp-time-duration">0:00</span>
+      </div>
+      <div class="v-vp-controls-row">
+        <div class="v-vp-controls-left">
+          <button type="button" class="v-vp-icon-btn" id="btn-vp-fav" title="Favorite">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+          </button>
+          <span class="v-vp-video-source-badge" id="v-vp-video-source-badge"></span>
+        </div>
+        <div class="v-vp-controls-center">
+          <button type="button" class="v-vp-ctrl-btn" id="btn-vp-shuffle" title="Shuffle">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+          </button>
+          <button type="button" class="v-vp-ctrl-btn" id="btn-vp-back10" title="Back 10s">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+          <button type="button" class="v-vp-ctrl-btn" id="btn-vp-prev" title="Previous track (P)">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M18 5.5v13L8.5 12z"/><line x1="6" y1="6" x2="6" y2="18"/></svg>
+          </button>
+          <button type="button" class="v-vp-play-btn" id="btn-vp-play" title="Play / Pause (Space)">
+            <svg class="v-vp-play-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 5 19 12 7 19 7 5"/></svg>
+            <svg class="v-vp-pause-icon hidden" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+          </button>
+          <button type="button" class="v-vp-ctrl-btn" id="btn-vp-next" title="Next track (N)">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M6 5.5v13L15.5 12z"/><line x1="18" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <button type="button" class="v-vp-ctrl-btn" id="btn-vp-fwd10" title="Forward 10s">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
+          <button type="button" class="v-vp-ctrl-btn" id="btn-vp-repeat" title="Repeat">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+          </button>
+        </div>
+        <div class="v-vp-controls-right">
+          <button type="button" class="v-vp-icon-btn" id="btn-vp-mute" title="Mute / Unmute (M)">
+            <svg class="v-vp-vol-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg class="v-vp-vol-off hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+          </button>
+          <input type="range" class="pill-range v-vp-volume-slider" id="v-vp-volume-slider" min="0" max="1" step="0.01" value="0.85" aria-label="Volume">
+        </div>
+      </div>
     </div>
   </div>
 
