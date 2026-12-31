@@ -2551,11 +2551,85 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
   window.addTrackToQueue = addTrackToQueue;
 
 
+  function normalizeResetText(s) {
+    return String(s || '').toLowerCase()
+      .replace(/\s*[\(\[]\s*(?:feat\.?|ft\.?|with|prod\.?|featuring|explicit|clean|bonus\s*track|deluxe|remaster(?:ed)?(?:\s+\d{4})?|radio\s*edit|album\s*version|single\s*version|official\s*(?:music\s*)?(?:video|audio|lyric\s*video|lyrics|visualizer)|lyrics?\s*video|lyrics?|visualizer|audio|music\s*video|hd|hq|4k|mv|m\/v|clip)[^\]\)]*[\)\]]/gi, ' ')
+      .replace(/\s+(?:feat\.?|ft\.?|prod\.?\s+by)\s+.*$/i, ' ')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function parseResetTargetMeta(rawArtist, rawTitle) {
+    const rawT = String(rawTitle || '').trim();
+    const cleanedTitleStep = rawT.replace(/\s*[\(\[]\s*(?:official\s*(?:music\s*)?(?:video|audio|lyric\s*video|lyrics|visualizer)|lyrics?\s*video|lyrics?|visualizer|audio|music\s*video|hd|hq|4k|mv|clip)[^\]\)]*[\)\]]/gi, ' ').replace(/\s+/g, ' ').trim();
+    let embeddedArtist = '';
+    let realTitle = cleanedTitleStep;
+    const dashMatch = cleanedTitleStep.match(/^([^-\u2013\u2014]{2,42})\s+[-\u2013\u2014]\s+(.{2,})$/);
+    if (dashMatch && !/^(?:remaster|deluxe|bonus|explicit|clean|single|album|version|part|pt)\b/i.test(dashMatch[2].trim())) {
+      embeddedArtist = dashMatch[1].split(/[,;&\/x×]|feat\.?|ft\.?/i)[0].trim();
+      realTitle = dashMatch[2].trim();
+    }
+    const cleanA = String(rawArtist || '').replace(/\s*-\s*Topic$/i, '').replace(/\bVEVO$/i, '').split(/[,;&\/]|feat\.?|ft\.?/i)[0].trim();
+    const artists = [];
+    if (cleanA && cleanA.toLowerCase() !== 'unknown artist') artists.push(cleanA);
+    if (embeddedArtist && !artists.some(a => a.toLowerCase() === embeddedArtist.toLowerCase())) artists.push(embeddedArtist);
+    return {
+      cleanTitle: normalizeResetText(realTitle) || normalizeResetText(rawT),
+      primaryQueryArtist: embeddedArtist || cleanA,
+      artists
+    };
+  }
+
+  function scoreResetAudioCandidate(cand, metaInfo, rawTargetTitle) {
+    if (!cand || !cand.title) return -999;
+    const candMeta = parseResetTargetMeta(cand.artist || '', cand.title || '');
+    const cTitle = candMeta.cleanTitle || normalizeResetText(cand.title);
+    const cRawTitle = normalizeResetText(cand.title);
+    const tTitle = metaInfo.cleanTitle;
+    if (!tTitle || !cTitle) return -999;
+
+    let score = 0;
+    if (cTitle === tTitle || cRawTitle === tTitle) score += 60;
+    else if (cTitle.includes(tTitle) || tTitle.includes(cTitle) || cRawTitle.includes(tTitle)) score += 38;
+    else {
+      const tWords = tTitle.split(' ').filter(w => w.length > 1);
+      if (!tWords.length) return -999;
+      const hits = tWords.filter(w => cTitle.includes(w) || cRawTitle.includes(w)).length;
+      const ratio = hits / tWords.length;
+      if (ratio < 0.65) return -999;
+      score += ratio * 28;
+    }
+
+    const cArtist = normalizeResetText(cand.artist || '');
+    const cEmb = normalizeResetText(candMeta.artists[1] || '');
+    const cFull = `${cArtist} ${cEmb} ${cRawTitle}`.trim();
+    const tArtists = metaInfo.artists.map(normalizeResetText).filter(Boolean);
+    if (tArtists.length) {
+      const matchDirect = tArtists.some(a =>
+        (cArtist && (cArtist === a || cArtist.includes(a) || a.includes(cArtist))) ||
+        (cEmb && (cEmb === a || cEmb.includes(a) || a.includes(cEmb)))
+      );
+      if (matchDirect) score += 45;
+      else if (tArtists.some(a => cFull.includes(a))) score += 28;
+      else score -= 120;
+    }
+
+    const rawLower = normalizeResetText(rawTargetTitle);
+    const mods = ['slowed', 'reverb', 'sped up', 'speed up', 'nightcore', 'remix', 'bootleg', 'mashup', '8d', 'karaoke', 'instrumental', 'cover', 'live', 'acoustic'];
+    for (const m of mods) {
+      const inT = rawLower.includes(m);
+      const inC = cRawTitle.includes(m) || cFull.includes(m);
+      if (inC && !inT) score -= 95;
+    }
+    return score;
+  }
+
   async function resetTrackAudioSource(track) {
     if (!track) return;
     const SOURCE_ID_RE = new RegExp('^(sp_|dz_|it_|ym_|vk_|alb_|gn_|lfm_|cand_|' + String.fromCharCode(114, 105, 102, 102) + '-)', 'i');
 
- let blockedSources = [];
+    let blockedSources = [];
     try { blockedSources = JSON.parse(localStorage.getItem('vengeance_blocked_audio_sources') || '[]'); } catch (_) {}
     const addBlock = (val) => {
       const s = String(val || '').trim();
@@ -2563,11 +2637,14 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
         blockedSources.push(s);
       }
     };
+    // Block ONLY the current/broken source (not generic clean IDs unless resolvedYtId matches)
     addBlock(track.resolvedYtId);
     addBlock(track._sourceMeta?.id);
     addBlock(track._sourceMeta?.url);
-    addBlock(track.id);
-    addBlock(track.url);
+    if (track._sourceMeta?.id === track.id || !track._sourceMeta) {
+      addBlock(track.id);
+      addBlock(track.url);
+    }
     try { localStorage.setItem('vengeance_blocked_audio_sources', JSON.stringify(blockedSources.slice(-300))); } catch (_) {}
 
     const prevId = track.resolvedYtId || track._sourceMeta?.id || track.id || '';
@@ -2589,38 +2666,71 @@ window.rememberWaveShown = window.rememberWaveShown || function(fresh) {};
     showToast(typeof t === 'function' ? t('Searching new audio source...') : 'Searching new audio source...');
 
     try {
-      const q = `${track.artist ? track.artist + ' - ' : ''}${track.title || ''}`.trim();
+      const targetMeta = parseResetTargetMeta(track.artist, track.title);
+      const queries = [];
+      if (targetMeta.primaryQueryArtist && targetMeta.cleanTitle) {
+        queries.push(`${targetMeta.primaryQueryArtist} ${targetMeta.cleanTitle}`.trim());
+      }
+      if (track.artist && targetMeta.cleanTitle) {
+        const alt = `${String(track.artist).trim()} ${targetMeta.cleanTitle}`.trim();
+        if (!queries.includes(alt)) queries.push(alt);
+      }
+      if (!queries.length) queries.push(`${track.artist ? track.artist + ' - ' : ''}${track.title || ''}`.trim());
+
       const platforms = track.fromGenius
         ? ['soundcloud', 'ytmusic', 'youtube']
-        : ['ytmusic', 'soundcloud', 'youtube'];
+        : ['ytmusic', 'youtube', 'soundcloud'];
 
-      let chosen = null;
-      for (const plat of platforms) {
-        const sRes = await fetch(`http://127.0.0.1:${state.serverPort}/api/search?q=${encodeURIComponent(q)}&platform=${plat}&limit=15`).catch(() => null);
-        if (!sRes || !sRes.ok) continue;
-        const sData = await sRes.json().catch(() => ({}));
-        const results = (sData && (sData.tracks || sData.results)) || [];
-        const cand = results.find(c => {
-          if (!c) return false;
-          const cid = String(c.id || c.videoId || '').trim();
-          const curl = String(c.url || '').trim();
-          if (!cid && !curl) return false;
-          if (cid && blockedSources.includes(cid)) return false;
-          if (curl && blockedSources.includes(curl)) return false;
-          return true;
-        });
-        if (cand) {
-          chosen = { ...cand, platform: cand.platform || plat };
+      const allVerified = [];
+      const seenCand = new Set();
+
+      for (const q of queries) {
+        for (const plat of platforms) {
+          const sRes = await fetch(`http://127.0.0.1:${state.serverPort}/api/search?q=${encodeURIComponent(q)}&platform=${plat}&limit=15`).catch(() => null);
+          if (!sRes || !sRes.ok) continue;
+          const sData = await sRes.json().catch(() => ({}));
+          const results = (sData && (sData.tracks || sData.results)) || [];
+          for (const c of results) {
+            if (!c) continue;
+            const cid = String(c.id || c.videoId || '').trim();
+            const curl = String(c.url || '').trim();
+            if (!cid && !curl) continue;
+            const key = (cid || curl);
+            if (seenCand.has(key)) continue;
+            seenCand.add(key);
+            const sc = scoreResetAudioCandidate(c, targetMeta, track.title || '');
+            if (sc < 25) continue;
+            allVerified.push({ cand: { ...c, platform: c.platform || plat }, cid, curl, score: sc });
+          }
+          if (allVerified.some(x => x.cid !== prevId && !blockedSources.includes(x.cid) && (!x.curl || !blockedSources.includes(x.curl)))) {
+            break;
+          }
+        }
+        if (allVerified.some(x => x.cid !== prevId && !blockedSources.includes(x.cid) && (!x.curl || !blockedSources.includes(x.curl)))) {
           break;
         }
       }
 
+      allVerified.sort((a, b) => b.score - a.score);
+      let pickedItem = allVerified.find(x =>
+        x.cid !== prevId &&
+        (!x.cid || !blockedSources.includes(x.cid)) &&
+        (!x.curl || !blockedSources.includes(x.curl))
+      );
+
+      // If user cycled through every valid matching upload, reset blocks for those valid matches instead of picking a wrong song!
+      if (!pickedItem && allVerified.length > 0) {
+        const validIds = new Set();
+        allVerified.forEach(x => { if (x.cid) validIds.add(x.cid); if (x.curl) validIds.add(x.curl); });
+        blockedSources = blockedSources.filter(s => s === prevId || !validIds.has(s));
+        try { localStorage.setItem('vengeance_blocked_audio_sources', JSON.stringify(blockedSources.slice(-300))); } catch (_) {}
+        pickedItem = allVerified.find(x => x.cid !== prevId) || allVerified[0];
+      }
+
+      const chosen = pickedItem ? pickedItem.cand : null;
+
       if (chosen) {
         const cid = String(chosen.id || chosen.videoId || '').trim();
-        addBlock(cid);
-        addBlock(chosen.url);
-        try { localStorage.setItem('vengeance_blocked_audio_sources', JSON.stringify(blockedSources.slice(-300))); } catch (_) {}
-
         track._sourceMeta = {
           id: cid,
           title: chosen.title || track.title,
